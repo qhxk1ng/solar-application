@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Serial Number Graph</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <h1>Device Readings</h1>
+  <p>Enter Serial Number:</p>
+  <input type="text" id="serialInput" placeholder="Enter Serial Number">
+  <button onclick="updateGraph()">Update</button>
+
+  <canvas id="myChart" width="600" height="300"></canvas>
+  <img src="device.jpg" alt="Device Image" width="300">
+
+  <script>
+    let myChart;
+
+    async function fetchData(serialNumber) {
+      try {
+        const response = await fetch("http://www.indexsolar.co.in/cgi-bin/multi_backend.py?sn=" + serialNumber);
+        if (!response.ok) {
+          console.error("Server returned status:", response.status);
+          alert("Failed to fetch data. Status: " + response.status);
+          return null;
+        }
+        const data = await response.json();
+        return data;
+      } catch (err) {
+        console.error("Fetch error:", err);
+        alert("Fetch failed: " + err);
+        return null;
+      }
+    }
+
+    async function createChart(data) {
+      const ctx = document.getElementById('myChart').getContext('2d');
+      myChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: data.labels,
+          datasets: [{
+            label: `Data for ${data.sn}`,
+            data: data.values,
+            borderColor: 'green',
+            borderWidth: 1
+          }]
+        }
+      });
+    }
+
+    async function updateGraph() {
+      const serialNumber = document.getElementById('serialInput').value;
+      if (!serialNumber) {
+        alert("Please enter a serial number");
+        return;
+      }
+      const data = await fetchData(serialNumber);
+      if (data && myChart) {
+        myChart.data.labels = data.labels;
+        myChart.data.datasets[0].label = `Data for ${data.sn}`;
+        myChart.data.datasets[0].data = data.values;
+        myChart.update();
+      }
+    }
+
+    // Load default graph on page load
+    fetchData('default').then(data => {
+      if (data) createChart(data);
+    });
+  </script>
+</body>
+</html>

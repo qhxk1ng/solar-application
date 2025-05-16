@@ -1,0 +1,399 @@
+<?php
+
+// Database configuration
+$servername = "localhost";
+$username = "basil";
+$password = "bB#686666macebasil";
+$dbname = "index_solar";
+
+// Create MySQL connection
+$conn = new mysqli($servername, $username, $password, $dbname);
+
+// Check connection
+if ($conn->connect_error) {
+    die("Connection failed: " . $conn->connect_error);
+}
+
+//===========================================================================
+echo "<p>Done</p>";		//for inverter updation
+
+//echo "<p>mainshighcut=264</p>";
+//Reset the lcd dispaly on inverter so that address etc of the Customer is sent 
+//echo "<p>WEBRESET=1</p>";
+
+/* Provision to update parameters on the system from web site*/
+/*
+
+
+echo "<p>today=1</p>";
+echo "<p>cmonth=2</p>";
+echo "<p>cyear=3</p>";
+echo "<p>lastday=4</p>";
+echo "<p>lastmonth=5</p>";
+echo "<p>lastyear=6</p>";
+echo "<p>total=7</p>";
+*/
+/*
+echo "<p>STime=10:10:10</p>";
+echo "<p>SDate=11:11:23</p>";
+echo "<p>serial=101</p>";
+echo "<p>phase=3</p>";
+echo "<p>model=xyx</p>";
+echo "<p>string=2</p>";
+*/
+
+/*
+echo "<p>Name=Ram</p>";
+echo "<p>Addrl1=Lanka</p>";
+echo "<p>Addrl2=Goa</p>";
+echo "<p>City=Chad</p>";
+echo "<p>District=Nur</p>";
+echo "<p>State=KL</p>";
+echo "<p>PIN=100111</p>";
+echo "<p>Phone=5555</p>";
+echo "<p>Email=a1@d.com</p>";
+echo "<p>Appuser=qw</p>";
+echo "<p>Apppass=123</p>";
+*/
+
+/*
+echo "<p>mainslowcut=190</p>";
+echo "<p>mainshighcut=264</p>";
+echo "<p>flowcut=49.3</p>";
+echo "<p>fhighcut=51.3</p>";
+echo "<p>islanddelay=23</p>";
+echo "<p>restartdelay=63</p>";
+echo "<p>InstDate=05/01/2023</p>";
+echo "<p>ManfDate=05/02/2022</p>";
+*/
+
+date_default_timezone_set('Asia/Kolkata');
+$c_date = date('d:m:y');
+$c_time = date('H:i:s');
+echo '<p>SDate='.$c_date.'</p>';
+echo '<p>STime='.$c_time.'</p>';
+//============================================================================
+
+
+//Read posted data
+$htmlContent = $_POST["name"];
+
+// Remove the <br> tags and split the string by line
+$lines = explode("<br>", $htmlContent);
+
+// Initialize result array
+$result = [];
+
+foreach ($lines as $line) {
+	// Skip empty lines or 'end'
+	if (trim($line) === '' || trim($line) === 'end') {
+		continue;
+	}
+	// Split key=value
+	$parts = explode("=", $line, 2);
+	if (count($parts) == 2) {
+		$key = trim($parts[0]);
+		$value = trim($parts[1]);
+		$result[$key] = $value;
+	}
+}
+
+// Convert array to JSON
+$jsonData = json_encode($result, JSON_PRETTY_PRINT);
+//=================================================================================
+
+// Decode JSON into PHP array
+$dataArray = json_decode($jsonData, true);
+
+
+//add new serial automatically
+// Check if decoding was successful and Serial is present
+
+if (json_last_error() === JSON_ERROR_NONE && isset($dataArray['Serial'])) {
+    $serial = $conn->real_escape_string($dataArray['Serial']);
+    
+    //-----------------------------------------------------------------------
+    // Generate ID and create 288-zero row if needed
+    $today = date('dmy');
+    $id = $serial . '_' . $today;
+    //$id = '0_101';
+
+    $checkSql = "SELECT id FROM inverter_day_data WHERE id = '$id'";
+    $result = $conn->query($checkSql);
+
+    if ($result->num_rows === 0) {
+        $columns = [];
+        for ($i = 0; $i < 288; $i++) {
+            $minutes = $i * 5;
+            $hh = str_pad(intdiv($minutes, 60), 2, "0", STR_PAD_LEFT);
+            $mm = str_pad($minutes % 60, 2, "0", STR_PAD_LEFT);
+            $columns[] = "p$hh$mm";  // generates p0000, p0005, ..., p2355
+        }
+    
+        $zeroValues = implode(",", array_fill(0, 288, 0));
+    
+        $insertSql = "INSERT INTO inverter_day_data (id, " . implode(", ", $columns) . 
+                     ") VALUES ('$id', $zeroValues)";
+    
+        if (!$conn->query($insertSql)) {
+            echo "Error creating zero-filled row: " . $conn->error;
+        }
+    }
+    //-----------------------------------------------------------------------
+    if (isset($dataArray['P'])) {
+        $power = floatval($dataArray['P']);  // get the power value as float
+    
+        // Round current time down to the nearest 5-minute interval
+        date_default_timezone_set('Asia/Kolkata');
+        $now = time();
+        $rounded = floor(date('i', $now) / 5) * 5;
+        $hh = date('H', $now);
+        $mm = str_pad($rounded, 2, '0', STR_PAD_LEFT);
+        $column = "p" . $hh . $mm;  // e.g., p0930
+    
+        // Build update query
+        $updateSql = "UPDATE inverter_day_data SET `$column` = $power WHERE id = '$id'";
+        
+        if (!$conn->query($updateSql)) {
+            echo "Error updating power: " . $conn->error;
+        }
+    }
+    //================ Month-level data processing ====================
+
+    if (isset($dataArray['Today'])) {
+        $monthkwh = floatval($dataArray['Today']);  // daily production
+    
+        // Generate monthly ID like 0_0525
+        $month = date('m');     // 2-digit month
+        $year = date('y');      // 2-digit year
+        $monthId = $serial . '_' . $month . $year;
+    
+        // Check if the row exists
+        $checkMonthSql = "SELECT id FROM inverter_month_data WHERE id = '$monthId'";
+        $monthResult = $conn->query($checkMonthSql);
+    
+        if ($monthResult->num_rows === 0) {
+            // Create p01 to p31 and fill with 0s
+            $monthColumns = [];
+            for ($i = 1; $i <= 31; $i++) {
+                $monthColumns[] = "p" . str_pad($i, 2, "0", STR_PAD_LEFT);
+            }
+            $monthValues = implode(",", array_fill(0, 31, 0));
+    
+            $insertMonthSql = "INSERT INTO inverter_month_data (id, " . implode(", ", $monthColumns) . 
+                              ") VALUES ('$monthId', $monthValues)";
+    
+            if (!$conn->query($insertMonthSql)) {
+                echo "Error creating month row: " . $conn->error;
+            }
+        }
+    
+        // Determine today's day number
+        $dayOfMonth = date('d'); // 2-digit day (01-31)
+        $monthCol = "p" . $dayOfMonth;
+    
+    
+    
+        // Update current day's production value
+        $updateMonthSql = "UPDATE inverter_month_data SET `$monthCol` = $monthkwh WHERE id = '$monthId'";
+           
+        if (!$conn->query($updateMonthSql)) {
+            echo "Error updating month data: " . $conn->error;
+        }
+       
+   /*
+  
+        // Fetch existing value from the database
+        $selectSql = "SELECT `$monthCol` FROM inverter_month_data WHERE id = '$monthId'";
+        $result = $conn->query($selectSql);
+        
+        if ($result && $result->num_rows > 0) {
+            $row = $result->fetch_assoc();
+            $existingValue = floatval($row[$monthCol]);
+        
+            // Only update if the new value is greater than the existing value
+            if ($monthkwh >= $existingValue) {
+                $updateSql = "UPDATE inverter_month_data SET `$monthCol` = $monthkwh WHERE id = '$monthId'";
+                $conn->query($updateSql);
+            } else {
+                echo "<p>today=$existingValue</p>";
+            }
+        }
+  
+    */
+
+    }
+
+//================ Year-level data processing ====================
+
+    if (isset($dataArray['Month'])) {
+        $yearkwh = floatval($dataArray['Month']);  // monthly production
+    
+        // Generate yearly ID like 0_25
+        $year = date('y');     // 2-digit year
+        $yearId = $serial . '_' . $year;
+    
+        // Check if the row exists
+        $checkYearSql = "SELECT id FROM inverter_year_data WHERE id = '$yearId'";
+        $yearResult = $conn->query($checkYearSql);
+    
+        if ($yearResult->num_rows === 0) {
+            // Create p01 to p12 and fill with 0s
+            $yearColumns = [];
+            for ($i = 1; $i <= 12; $i++) {
+                $yearColumns[] = "p" . str_pad($i, 2, "0", STR_PAD_LEFT);
+            }
+            $yearValues = implode(",", array_fill(0, 12, 0));
+    
+            $insertYearSql = "INSERT INTO inverter_year_data (id, " . implode(", ", $yearColumns) . 
+                             ") VALUES ('$yearId', $yearValues)";
+    
+            if (!$conn->query($insertYearSql)) {
+                echo "Error creating year row: " . $conn->error;
+            }
+        }
+    
+        // Determine current month number
+        $monthNum = date('m'); // 01 to 12
+        $yearCol = "p" . $monthNum;
+    
+        // Update current month's production value
+        $updateYearSql = "UPDATE inverter_year_data SET `$yearCol` = $yearkwh WHERE id = '$yearId'";
+    
+        if (!$conn->query($updateYearSql)) {
+            echo "Error updating year data: " . $conn->error;
+        }
+    }
+
+//================ Total-level data processing ====================
+
+    if (isset($dataArray['Year'])) {
+        $totalkwh = floatval($dataArray['Year']);  // yearly total production
+        $totalId = $serial;  // ID is just the serial
+    
+        // Check if row exists
+        $checkTotalSql = "SELECT id FROM inverter_total_data WHERE id = '$totalId'";
+        $totalResult = $conn->query($checkTotalSql);
+    
+        if ($totalResult->num_rows === 0) {
+            // Create p25 to p75 and fill with 0s
+            $totalColumns = [];
+            for ($i = 25; $i <= 75; $i++) {
+                $totalColumns[] = "p$i";
+            }
+            $totalValues = implode(",", array_fill(0, count($totalColumns), 0));
+    
+            $insertTotalSql = "INSERT INTO inverter_total_data (id, " . implode(", ", $totalColumns) . 
+                              ") VALUES ('$totalId', $totalValues)";
+    
+            if (!$conn->query($insertTotalSql)) {
+                echo "Error creating total row: " . $conn->error;
+            }
+        }
+    
+        // Choose a column to update — here we use p25 as an example
+        $targetColumn = "p25";
+        $updateTotalSql = "UPDATE inverter_total_data SET `$targetColumn` = $totalkwh WHERE id = '$totalId'";
+    
+        if (!$conn->query($updateTotalSql)) {
+            echo "Error updating total data: " . $conn->error;
+        }
+    }
+    
+
+    $jsonStr = $conn->real_escape_string($jsonData);
+
+    // Insert or update the row based on Serial number
+    $sql = "
+        INSERT INTO inverter_data (serial, data) 
+        VALUES ('$serial', '$jsonStr')
+        ON DUPLICATE KEY UPDATE data = '$jsonStr'
+    ";
+
+    if ($conn->query($sql) === TRUE) {
+        //echo "Data for Serial $serial saved successfully.";
+    } else {
+        echo "Error: " . $conn->error;
+    }
+
+} else {
+    echo "Invalid JSON or missing Serial key.";
+}
+
+// =================== Update customer_data table ===================
+if (isset($dataArray['Serial'])) {
+    $fields = [
+        'Customer', 'Today', 'Month', 'Year', 'Total', 'Fault', 'Va', 'Ia', 'Ip', 'Vp', 'f', 'T', 'P',
+        'Time', 'Date', 'Packet', 'model', 'phase', 'string', 'ManfDate', 'InstDate',
+        'mainslowcut', 'mainshighcut', 'fhighcut', 'flowcut', 'islanddelay', 'restartdelay',
+        'Addrl1', 'Addrl2', 'City', 'District', 'State', 'PIN', 'Phone', 'Email', 'Appuser',
+        'Apppass', 'Protocol', 'Host', 'File'
+    ];
+
+    $serial = $conn->real_escape_string($dataArray['Serial']);
+
+    $columns = ['Serial'];
+    $values = ["'$serial'"];
+    $setClauses = [];
+/*
+    foreach ($fields as $field) {
+        if (isset($dataArray[$field])) {
+            $escapedValue = "'" . $conn->real_escape_string($dataArray[$field]) . "'";
+            $columns[] = "`$field`";
+            $values[] = $escapedValue;
+            $setClauses[] = "`$field` = $escapedValue";
+        }
+    }
+*/
+//===========================
+    foreach ($fields as $field) {
+        if (isset($dataArray[$field])) {
+            $value = $dataArray[$field];
+    
+            // Convert only the 'Date' field from dd/mm/yy to yyyy-mm-dd
+            if ($field === 'Date' && preg_match('/^\d{2}\/\d{2}\/\d{2}$/', $value)) {
+                [$dd, $mm, $yy] = explode('/', $value);
+                $yyyy = intval($yy) < 50 ? "20$yy" : "19$yy";  // Convert to full year
+                $value = "$yyyy-$mm-$dd";
+            }
+    
+            $escapedValue = "'" . $conn->real_escape_string($value) . "'";
+            $columns[] = "`$field`";
+            $values[] = $escapedValue;
+            $setClauses[] = "`$field` = $escapedValue";
+        }
+    }
+
+
+//=====================
+
+    if (!empty($setClauses)) {
+        $updateCustomerSQL = "
+            INSERT INTO customer_data (" . implode(", ", $columns) . ")
+            VALUES (" . implode(", ", $values) . ")
+            ON DUPLICATE KEY UPDATE " . implode(", ", $setClauses);
+
+        if (!$conn->query($updateCustomerSQL)) {
+            echo "Error updating customer_data: " . $conn->error;
+        }
+    }
+}
+
+// =================== Echo web instructions if available ===================
+if (!empty($serial)) {
+    $checkEcho = "SELECT echo FROM customer_data WHERE Serial = '$serial' AND echo IS NOT NULL AND echo != ''";
+    $res = $conn->query($checkEcho);
+
+    if ($res && $res->num_rows > 0) {
+        $row = $res->fetch_assoc();
+        echo $row['echo'];  // Output the stored HTML-formatted instructions
+
+        // Clear the echo field after output
+        $clearEcho = "UPDATE customer_data SET echo = NULL WHERE Serial = '$serial'";
+        $conn->query($clearEcho);
+    }
+}
+
+
+$conn->close();
+?>

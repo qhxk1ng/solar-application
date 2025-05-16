@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Power Production Graph</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    #myChart {
+      max-height: 300px; /* Set maximum height for the canvas */
+      width: 100%; /* Ensure responsiveness for width */
+    }
+  </style>
+</head>
+<body>
+  <h1>Device Readings</h1>
+  <p>Enter Serial Number:</p>
+  <input type="text" id="serialInput" placeholder="Enter Serial Number">
+  <button onclick="updateGraph()">Update</button>
+
+  <canvas id="myChart" width="600" height="300"></canvas>
+  <img src="device.jpg" alt="Device Image" width="300">
+
+  <script>
+    let myChart;
+
+    // Generate normal distribution data
+    function generateNormalDistributionData() {
+      const n = 288; // 288 data points
+      const mean = n / 2; // Center the peak at the middle
+      const sigma = n / 12; // Standard deviation for tighter curve
+      const maxValue = 3300; // Peak value
+      const values = [];
+
+      for (let i = 0; i < n; i++) {
+        const x = i;
+        const exponent = -Math.pow(x - mean, 2) / (2 * Math.pow(sigma, 2));
+        const value = maxValue * Math.exp(exponent); // No rounding
+        values.push(value);
+      }
+
+      // Generate time labels for all 288 points (5-minute intervals)
+      const labels = Array(n).fill('').map((_, i) => {
+        const totalMinutes = i * 5; // 5 minutes per point
+        const hours = Math.floor(totalMinutes / 60);
+        const minutes = totalMinutes % 60;
+        return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
+      });
+
+      return { labels, values };
+    }
+
+    async function createChart(data) {
+      const ctx = document.getElementById('myChart').getContext('2d');
+      myChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: data.labels,
+          datasets: [{
+            label: 'Production Power',
+            data: data.values,
+            borderColor: 'green',
+            backgroundColor: 'rgba(0, 128, 0, 0.2)',
+            borderWidth: 2,
+            fill: true,
+            tension: 0.4, // Smooth curve
+            pointRadius: 0, // Remove circles on data points
+            pointHitRadius: 10 // Increase touch area for mobile
+          }]
+        },
+        options: {
+          responsive: true, // Ensure chart adapts to screen width
+          maintainAspectRatio: true, // Enforce aspect ratio
+          interaction: {
+            mode: 'nearest', // Show tooltip for nearest point
+            intersect: false // Allow tooltip even if not exactly on point
+          },
+          events: ['touchstart', 'touchmove', 'click'], // Enable touch events
+          plugins: {
+            legend: {
+              labels: {
+                font: {
+                  size: 16 // Font size for 'Production Power'
+                }
+              }
+            },
+            tooltip: {
+              enabled: true, // Enable tooltips
+              backgroundColor: 'rgba(0, 0, 0, 0.8)', // Dark background
+              titleFont: {
+                size: 16 // Font for tooltip title
+              },
+              bodyFont: {
+                size: 16 // Font for tooltip value
+              },
+              padding: 10, // Padding for readability
+              callbacks: {
+                label: function(context) {
+                  const value = context.parsed.y.toFixed(0); // Round to integer
+                  const time = context.chart.data.labels[context.dataIndex];
+                  return `${time}: ${value} W`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              title: {
+                display: true,
+                text: 'Time',
+                font: {
+                  size: 18 // Font size for x-axis title
+                }
+              },
+              ticks: {
+                maxTicksLimit: 9, // Limit to 9 ticks
+                font: {
+                  size: 16 // Font size for x-axis ticks
+                },
+                callback: function(value, index, ticks) {
+                  // Define major times at 3-hour intervals (every 36 points)
+                  const pointsPerHour = 12; // 60 minutes / 5 minutes per point
+                  const pointsPer3Hours = 3 * pointsPerHour; // 36 points
+                  const majorIndices = [0, 36, 72, 108, 144, 180, 216, 252, 288];
+                  if (majorIndices.includes(index)) {
+                    console.log('Tick index:', index, 'Label:', data.labels[index]);
+                    return data.labels[index]; // e.g., 00:00, 03:00, ..., 24:00
+                  }
+                  return '';
+                }
+              }
+            },
+            y: {
+              title: {
+                display: true,
+                text: 'W',
+                font: {
+                  size: 18 // Font size for y-axis title
+                }
+              },
+              ticks: {
+                maxTicksLimit: 5, // 5 divisions
+                font: {
+                  size: 16 // Font size for y-axis ticks
+                }
+              },
+              beginAtZero: true,
+              suggestedMax: 3500 // Ensure 3300 is visible
+            }
+          }
+        }
+      });
+    }
+
+    async function updateGraph() {
+      const serialNumber = document.getElementById('serialInput').value;
+      if (!serialNumber) {
+        alert("Please enter a serial number");
+        return;
+      }
+      // Using static data for now
+      const data = generateNormalDistributionData();
+      if (data && myChart) {
+        myChart.data.labels = data.labels;
+        myChart.data.datasets[0].label = 'Production Power';
+        myChart.data.datasets[0].data = data.values;
+        myChart.update();
+      }
+    }
+
+    // Load default graph on page load
+    createChart(generateNormalDistributionData());
+  </script>
+</body>
+</html>

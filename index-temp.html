@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<body>
+
+<body style="background-color:powderblue;">
+
+
+<h1>Index informatics systems Pvt. Ltd.</h1>
+
+<hr>
+
+<h2>Live data from INDEX2000 inverter</h2>
+
+
+<style>
+table, th, td {
+  border: 1px solid black;
+  
+}
+th, td {
+  padding: 5px;
+}
+th {
+  text-align: left;
+}
+</style>
+ 
+
+<table>
+  <tr>
+	<th>Param.</th>
+	<th>Value</th>
+	<th>Param.</th>
+	<th>Value</th>
+  </tr>
+  
+  <tr>
+	<td>Power Output</td>
+	<td>1550 W</td>
+	<td>Grid Voltage</td>
+	<td>235 V</td>
+  </tr>
+ 
+  <tr>
+	<td>Grid Current</td>
+	<td>6.59 A</td>
+	<td>Panel Voltage</td>
+	<td>260 V</td>
+  </tr>
+  
+  <tr>
+	<td>Panel Current</td>
+	<td>6.3 A</td>
+	<td>Daily Production</td>
+	<td>22.5 KWh</td>
+  </tr>
+
+  <tr>
+	<td>Monthly Production</td>
+	<td>622.5 KWh</td>
+	<td>Yearly Production</td>
+	<td>6480 KWh</td>
+  </tr>
+  
+  <tr>
+	<td>Total Production</td>
+	<td>15467 KWh</td>
+	<td>Temperature</td>
+	<td>65 C</td>
+ </tr>
+
+</table>
+
+
+<hr>
+
+<head>
+<script type="text/javascript" src="https://www.gstatic.com/charts/loader.js"></script>
+<script type="text/javascript">
+google.charts.load('current', {packages: ['corechart', 'line']});
+google.charts.setOnLoadCallback(drawBackgroundColor);
+
+function drawBackgroundColor() {
+      var data = new google.visualization.DataTable();
+      data.addColumn('number', 'X');
+      data.addColumn('number', 'Power');
+
+      data.addRows([
+        [-60, 1340], [-59, 1250], [-58, 1250], [-57, 1200], [-56, 1000], [-55, 1340],
+        [-54, 500],  [-53, 600],  [-52, 650],  [-51, 650],  [-50, 800],  [-49, 900],
+        [-48, 900],  [-47, 920],  [-46, 1000],  [-45, 1200],  [-44, 1250], [-43, 1200],
+        [-42, 1190], [-41, 1220], [-40, 1300], [-39, 1400], [-38, 1350], [-37, 1340],
+        [-36, 1300], [-35, 600], [-34, 700], [-33, 900], [-32, 1200], [-31, 1300],
+        [-30, 800], [-29, 750], [-28, 760], [-27, 800], [-26, 1200], [-25, 1250],
+        [-24, 1240], [-23, 1300], [-22,1400], [-21, 1500], [-20, 1450], [-19, 1400],
+        [-18, 1550], [-17, 1500], [-16, 1540], [-15, 1500], [-14, 1350], [-13, 1400],
+        [-12, 1430], [-11, 1470], [-10, 1480], [-9, 1350], [-8, 1400], [-7, 1000],
+        [-6, 1200], [-5, 1300], [-4, 1400], [-3, 1450], [-2, 1560], [-1, 1200],
+        [0, 1450]
+      ]);
+
+      var options = {
+        hAxis: {
+          title: 'Minutes'
+        },
+        vAxis: {
+          title: 'Power output'
+        },
+        backgroundColor: '#f1f8e9',
+		legend: 'none'
+      };
+
+      var chart = new google.visualization.LineChart(document.getElementById('chart_div'));
+      chart.draw(data, options);
+    }
+</script>
+</head>
+
+<body>
+  <div id="chart_div"></div>
+</body>
+
+<hr>
+<head>
+<script type="text/javascript" src="https://www.gstatic.com/charts/loader.js"></script>
+<script type="text/javascript">
+google.charts.load('current', {packages: ['corechart', 'line']});
+google.charts.setOnLoadCallback(drawBackgroundColor);
+
+function drawBackgroundColor() {
+      var data = new google.visualization.DataTable();
+      data.addColumn('number', 'X');
+      data.addColumn('number', 'Power');
+
+      data.addRows([
+		
+        [-24, 1240], [-23, 1300], [-22,1400], [-21, 1500], [-20, 1450], [-19, 1400],
+        [-18, 1550], [-17, 1500], [-16, 1540], [-15, 1500], [-14, 1350], [-13, 1400],
+        [-12, 1430], [-11, 1470], [-10, 1480], [-9, 1350], [-8, 1400], [-7, 1000],
+        [-6, 1200], [-5, 1300], [-4, 1400], [-3, 1450], [-2, 1560], [-1, 1200],
+        [0, 1450]
+      ]);
+
+      var options = {
+        hAxis: {
+          title: 'Hours'
+        },
+        vAxis: {
+          title: 'Power output'
+        },
+        backgroundColor: '#f1f8e9',
+		legend: 'none'
+      };
+
+      var chart = new google.visualization.LineChart(document.getElementById('chart_div_hr'));
+      chart.draw(data, options);
+    }
+</script>
+</head>
+
+<body>
+  <div id="chart_div_hr"></div>
+</body>
+
+<hr>
+
+<head>
+<script type="text/javascript" src="https://www.gstatic.com/charts/loader.js"></script>
+<script type="text/javascript">
+google.charts.load('current', {packages: ['corechart', 'line']});
+google.charts.setOnLoadCallback(drawBackgroundColor);
+
+function drawBackgroundColor() {
+      var data = new google.visualization.DataTable();
+      data.addColumn('number', 'X');
+      data.addColumn('number', 'Power');
+
+      data.addRows([
+		[-40, 1300], [-39, 1400], [-38, 1350], [-37, 1340],
+        [-36, 1300], [-35, 600], [-34, 700], [-33, 900], [-32, 1200], [-31, 1300],
+        [-30, 800], [-29, 750], [-28, 760], [-27, 800], [-26, 1200], [-25, 1250],
+        [-24, 1240], [-23, 1300], [-22,1400], [-21, 1500], [-20, 1450], [-19, 1400],
+        [-18, 1550], [-17, 1500], [-16, 1540], [-15, 1500], [-14, 1350], [-13, 1400],
+        [-12, 1430], [-11, 1470], [-10, 1480], [-9, 1350], [-8, 1400], [-7, 1000],
+        [-6, 1200], [-5, 1300], [-4, 1400], [-3, 1450], [-2, 1560], [-1, 1200],
+        [0, 1450]
+      ]);
+
+      var options = {
+        hAxis: {
+          title: 'Days'
+        },
+        vAxis: {
+          title: 'Power output'
+        },
+        backgroundColor: '#f1f8e9',
+		legend: 'none'
+      };
+
+      var chart = new google.visualization.LineChart(document.getElementById('chart_div_day'));
+      chart.draw(data, options);
+    }
+</script>
+</head>
+
+<body>
+  <div id="chart_div_day"></div>
+</body>
+
+<hr>
+
+
+<head>
+<script type="text/javascript" src="https://www.gstatic.com/charts/loader.js"></script>
+<script type="text/javascript">
+google.charts.load('current', {packages: ['corechart', 'line']});
+google.charts.setOnLoadCallback(drawBackgroundColor);
+
+function drawBackgroundColor() {
+      var data = new google.visualization.DataTable();
+      data.addColumn('number', 'X');
+      data.addColumn('number', 'Power');
+
+      data.addRows([
+		[-20, 1450], [-19, 1400],
+        [-18, 1550], [-17, 1500], [-16, 1540], [-15, 1500], [-14, 1350], [-13, 1400],
+        [-12, 1430], [-11, 1470], [-10, 1480], [-9, 1350], [-8, 1400], [-7, 1000],
+        [-6, 1200], [-5, 1300], [-4, 1400], [-3, 1450], [-2, 1560], [-1, 1200],
+        [0, 1450]
+      ]);
+
+      var options = {
+        hAxis: {
+          title: 'Months'
+        },
+        vAxis: {
+          title: 'Power output'
+        },
+        backgroundColor: '#f1f8e9',
+		legend: 'none'
+      };
+
+      var chart = new google.visualization.LineChart(document.getElementById('chart_div_month'));
+      chart.draw(data, options);
+    }
+</script>
+</head>
+
+<body>
+  <div id="chart_div_month"></div>
+</body>
+
+<hr>
+
+<h3>Contact us</h3>
+
+<address>
+Index informatics systems Pvt. Ltd.<br>
+HIG-25, Panampilly Nagar<br>
+Cochin 682036<br>
+GST- 32AABCI0963N1ZJ
+</address>
+
+<body>
+
+<h3>Data updated on</h3>
+
+<p id="demo"></p>
+
+<script>
+var d = new Date();
+document.getElementById("demo").innerHTML = d;
+</script>
+
+</body>
+
+
+</html>
