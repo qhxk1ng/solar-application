@@ -1,5 +1,5 @@
 <?php
-$conn = new mysqli("localhost", "basil", "bB#686666macebasil", "index_solar");
+$conn = new mysqli("awseb-e-6bakv6wtxs-stack-awsebrdsdatabase-9n0byfktbipu.cenucg2a8wsq.us-east-1.rds.amazonaws.com", "admin", "zeroday3259", "dbsolar");
 if ($conn->connect_error) {
     die("[]");
 }

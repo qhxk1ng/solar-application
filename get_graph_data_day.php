@@ -2,10 +2,10 @@
 header('Content-Type: application/json');
 
 // Database credentials
-$host = 'localhost';
-$user = 'basil';
-$password = 'bB#686666macebasil';
-$dbname = 'index_solar';
+$host = 'awseb-e-6bakv6wtxs-stack-awsebrdsdatabase-9n0byfktbipu.cenucg2a8wsq.us-east-1.rds.amazonaws.com';
+$user = 'admin';
+$password = 'zeroday3259';
+$dbname = 'dbsolar';
 
 // Check if 'id' parameter is present
 if (!isset($_GET['id'])) {

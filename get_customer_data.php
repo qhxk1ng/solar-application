@@ -4,10 +4,10 @@ ini_set('display_errors', 1);
 error_reporting(E_ALL);
 
 // Database credentials
-$host = 'localhost';
-$user = 'basil';
-$password = 'bB#686666macebasil';
-$dbname = 'index_solar';
+$host = 'awseb-e-6bakv6wtxs-stack-awsebrdsdatabase-9n0byfktbipu.cenucg2a8wsq.us-east-1.rds.amazonaws.com';
+$user = 'admin';
+$password = 'zeroday3259';
+$dbname = 'dbsolar';
 
 // Create connection
 $conn = new mysqli($host, $user, $password, $dbname);
