@@ -17,10 +17,10 @@ $serial = $data['serial'];
 $echo = $data['echo'];
 
 // Database credentials
-$servername = "localhost";
-$username = "basil";
-$password = "bB#686666macebasil";
-$dbname = "index_solar";
+$servername = "awseb-e-6bakv6wtxs-stack-awsebrdsdatabase-9n0byfktbipu.cenucg2a8wsq.us-east-1.rds.amazonaws.com";
+$username = "admin";
+$password = "zeroday3259";
+$dbname = "dbsolar";
 
 // Connect to database
 $conn = new mysqli($servername, $username, $password, $dbname);
