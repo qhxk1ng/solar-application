@@ -15,7 +15,14 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     }
 
     // Connect to DB
-    $conn = new mysqli("localhost", "basil", "bB#686666macebasil", "index_solar");
+   // Connect to AWS RDS
+     $conn = new mysqli(
+    "awseb-e-6bakv6wtxs-stack-awsebrdsdatabase-9n0byfktbipu.cenucg2a8wsq.us-east-1.rds.amazonaws.com", // RDS endpoint
+    "admin",           // RDS username
+    "zeroday3259",     // RDS password
+    "dbsolar"          // Database name
+    );
+
     if ($conn->connect_error) {
         die("Connection failed: " . $conn->connect_error);
     }
