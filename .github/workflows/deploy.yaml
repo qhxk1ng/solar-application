@@ -1,4 +1,4 @@
-name: Deploy to Elastic Beanstalk
+name: Deploy to EC2
 
 on:
   push:
@@ -7,32 +7,36 @@ on:
 
 jobs:
   deploy:
-    name: Deploy Application
+    name: Deploy Application to EC2
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v3
 
-      - name: Set up Python
+      - name: Set up Python (if needed for build steps)
         uses: actions/setup-python@v5
         with:
           python-version: '3.9'
 
-      - name: Install EB CLI
-        run: |
-          pip install --upgrade pip
-          pip install awsebcli
-
-      - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v4
+      - name: Copy files to EC2
+        uses: appleboy/scp-action@v0.1.4
         with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: us-east-1  
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          source: "."
+          target: "/home/ubuntu/app"  # change path as needed
 
-      - name: Deploy to Elastic Beanstalk
-        run: |
-          eb init -p python-3.8 flask-app --region us-east-1
-          eb use flask-env
-          eb deploy
+      - name: Run deployment commands on EC2
+        uses: appleboy/ssh-action@v0.1.7
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            cd /home/ubuntu/app
+            # Example commands: install dependencies, restart app, etc.
+            pip install -r requirements.txt
+            # If you use systemd or supervisor to manage your app:
+            sudo systemctl restart myapp.service
