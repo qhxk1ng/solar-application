@@ -7,7 +7,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $password = $_POST['password'];
 
     // Manufacturer login
-    if ($phone === "9349299199" && $password === "admin") {
+    if ($phone === "9349299199" && $password === "!stm_solar_production!") {
         $_SESSION['username'] = $phone;
         $_SESSION['role'] = "manufacturer";
         header("Location: manufacturer.php");
@@ -70,7 +70,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     <meta charset="UTF-8">
     <meta name="viewport"
           content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Solar Login</title>
+    <title>Index Informatics Login</title>
     <style>
         body {
             margin: 0;
