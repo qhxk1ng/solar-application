@@ -1,42 +1,31 @@
-name: Deploy to EC2
-
-on:
-  push:
-    branches:
-      - master
-
 jobs:
   deploy:
-    name: Deploy Application to EC2
+    name: Deploy PHP app to EC2
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v3
 
-      - name: Set up Python (if needed for build steps)
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.9'
+      - name: Prepare deployment package excluding .git
+        run: |
+          mkdir deploy
+          rsync -av --progress --exclude='.git' ./ deploy/
 
-      - name: Copy files to EC2
+      - name: Copy PHP files to EC2
         uses: appleboy/scp-action@v0.1.4
         with:
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
-          source: "."
-          target: "/var/www/html"  # change path as needed
+          source: "deploy/"
+          target: "/var/www/html"  # adjust if needed
 
-      - name: Run deployment commands on EC2
+      - name: Restart Nginx on EC2
         uses: appleboy/ssh-action@v0.1.7
         with:
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
           script: |
-            cd /home/ubuntu/app
-            # Example commands: install dependencies, restart app, etc.
-            pip install -r requirements.txt
-            # If you use systemd or supervisor to manage your app:
-            sudo systemctl restart myapp.service
+            sudo systemctl restart nginx
