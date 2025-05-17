@@ -26,7 +26,7 @@ jobs:
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
           source: "."
-          target: "/home/ubuntu/app"  # change path as needed
+          target: "/var/www/html"  # change path as needed
 
       - name: Run deployment commands on EC2
         uses: appleboy/ssh-action@v0.1.7
