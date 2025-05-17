@@ -14,19 +14,20 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v3
 
-      - name: Prepare deployment package excluding .git
+      - name: Prepare deployment folder excluding .git
         run: |
           mkdir deploy
-          rsync -av --progress --exclude='.git' ./ deploy/
+          rsync -av --exclude='.git' ./ deploy/
 
-      - name: Copy PHP files to EC2
-        uses: appleboy/scp-action@v0.1.4
-        with:
-          host: ${{ secrets.EC2_HOST }}
-          username: ${{ secrets.EC2_USER }}
-          key: ${{ secrets.EC2_SSH_KEY }}
-          source: "deploy/"
-          target: "/var/www/html"
+      - name: Setup SSH key
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.EC2_SSH_KEY }}" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+
+      - name: Sync files to EC2 with rsync
+        run: |
+          rsync -avz --delete --exclude='.git' -e "ssh -o StrictHostKeyChecking=no -i ~/.ssh/id_rsa" ./deploy/ ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }}:/var/www/html/
 
       - name: Restart Nginx on EC2
         uses: appleboy/ssh-action@v0.1.7
