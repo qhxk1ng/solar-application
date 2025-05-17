@@ -1,8 +1,8 @@
 <?php
-$servername = "localhost";
-$username = "basil";
-$password = "bB#686666macebasil";
-$dbname = "index_solar";
+$servername = "database-1.cenucg2a8wsq.us-east-1.rds.amazonaws.com";
+$username = "admin";
+$password = "zeroday3259";
+$dbname = "dbsolar";
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $input = json_decode(file_get_contents("php://input"), true);

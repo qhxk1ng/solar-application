@@ -1,7 +1,7 @@
 <?php
 
 // Database configuration
-$servername = "awseb-e-6bakv6wtxs-stack-awsebrdsdatabase-9n0byfktbipu.cenucg2a8wsq.us-east-1.rds.amazonaws.com";
+$servername = "database-1.cenucg2a8wsq.us-east-1.rds.amazonaws.com";
 $username = "admin";
 $password = "zeroday3259";
 $dbname = "dbsolar";

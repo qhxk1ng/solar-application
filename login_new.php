@@ -17,7 +17,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     // Connect to DB
    // Connect to AWS RDS
      $conn = new mysqli(
-    "awseb-e-6bakv6wtxs-stack-awsebrdsdatabase-9n0byfktbipu.cenucg2a8wsq.us-east-1.rds.amazonaws.com", // RDS endpoint
+    "database-1.cenucg2a8wsq.us-east-1.rds.amazonaws.com", // RDS endpoint
     "admin",           // RDS username
     "zeroday3259",     // RDS password
     "dbsolar"          // Database name
