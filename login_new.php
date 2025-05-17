@@ -7,7 +7,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $password = $_POST['password'];
 
     // Manufacturer login
-    if ($phone === "9349299199" && $password === "!stm_solar_production!") {
+    if ($phone === "9349299199" && $password === "admin") {
         $_SESSION['username'] = $phone;
         $_SESSION['role'] = "manufacturer";
         header("Location: manufacturer.php");
