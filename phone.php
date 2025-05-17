@@ -78,7 +78,7 @@
   </div>
 
   <div class="back">
-    <button onclick="history.back()">← Back</button>
+    <button onclick="history.back()">Back</button>
   </div>
 
   <script>
