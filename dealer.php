@@ -110,7 +110,7 @@
         document.getElementById("dealerInfo").innerText = `Dealer Code: ${dealerCode} | Name: Error fetching name`;
       }
 
-      const response = await fetch(`http://www.indexsolar.co.in/get_customer_data.php?appuser=${dealerCode}`);
+      const response = await fetch(`http://34.195.239.143/get_customer_data.php?appuser=${dealerCode}`);
       const result = await response.json();
       if (result.status !== "success") return;
 
