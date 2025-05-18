@@ -90,7 +90,7 @@
       // 🔹 Set phone number in heading
       document.getElementById('phoneHeading').innerText = `Inverters Under Phone: ${phone}`;
 
-      const response = await fetch(`http://www.indexsolar.co.in/get_customer_data.php?phone=${phone}`);
+      const response = await fetch(`http://34.195.239.143/get_customer_data.php?phone=${phone}`);
       const result = await response.json();
       if (result.status !== 'success') return;
 
