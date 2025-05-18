@@ -340,7 +340,7 @@ if (!isset($_SESSION['username'])) {
     async function fetchData() {
       try {
 
-        const response = await fetch('http://www.indexsolar.co.in/get_customer_data.php?serial=<?php echo htmlspecialchars($_SESSION['serial'] ?? '0'); ?>');
+        const response = await fetch('http://34.195.239.143/get_customer_data.php?serial=<?php echo htmlspecialchars($_SESSION['serial'] ?? '0'); ?>');
         const result = await response.json();
         const data = result.data[0];  // Access the first data entry
 
@@ -549,7 +549,7 @@ if (!isset($_SESSION['username'])) {
       const key = `${serial}_${formattedDate}`;
 
       try {
-        const response = await fetch(`http://www.indexsolar.co.in/get_graph_data_day.php?id=${key}`);
+        const response = await fetch(`http://34.195.239.143/get_graph_data_day.php?id=${key}`);
         const result = await response.json();
 
         const labels = Array.from({ length: 288 }, (_, i) => {
@@ -662,7 +662,7 @@ if (!isset($_SESSION['username'])) {
       
 
       try {
-        const response = await fetch(`http://www.indexsolar.co.in/get_graph_data_month.php?id=${key}`);
+        const response = await fetch(`http://34.195.239.143/get_graph_data_month.php?id=${key}`);
         const result = await response.json();  // expected to be an array of 31 values
 
         const labels = Array.from({ length: 31 }, (_, i) => `Day ${i + 1}`);
@@ -761,7 +761,7 @@ if (!isset($_SESSION['username'])) {
       const key = `${serial}_${year}`;
 
       try {
-        const response = await fetch(`http://www.indexsolar.co.in/get_graph_data_year.php?id=${key}`);
+        const response = await fetch(`http://34.195.239.143/get_graph_data_year.php?id=${key}`);
         const result = await response.json();  // Expected: array of 12 values
 
         const labels = [
@@ -841,7 +841,7 @@ if (!isset($_SESSION['username'])) {
       const serial = '<?php echo $_SESSION['serial']; ?>';
 
       try {
-        const response = await fetch(`http://www.indexsolar.co.in/get_graph_data_total.php?id=${serial}`);
+        const response = await fetch(`http://34.195.239.143/get_graph_data_total.php?id=${serial}`);
         const result = await response.json(); // Full array: 51 years from 2025 to 2075
 
         const baseYear = 2025;
