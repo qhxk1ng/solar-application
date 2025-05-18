@@ -163,7 +163,7 @@
     }
 
     async function loadDealerData() {
-      const response = await fetch("http://www.indexsolar.co.in/get_customer_data.php");
+      const response = await fetch("http://34.195.239.143/get_customer_data.php");
       const result = await response.json();
       if (result.status !== "success") return;
 
