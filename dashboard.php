@@ -467,7 +467,7 @@ if (!isset($_SESSION["username"])) {
 
         async function fetchData() {
             try {
-                const response = await fetch('http://34.195.239.143/get_customer_data.php?serial=<?php echo htmlspecialchars($_SESSION["serial"] ?? "0"); ?>');
+                const response = await fetch('http://34.195.239.143/get_live_inverter_data.php?serial=<?php echo htmlspecialchars($_SESSION["serial"] ?? "0"); ?>');
                 const result = await response.json();
                 const data = result.data[0];
 
