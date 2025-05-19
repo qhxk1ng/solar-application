@@ -16,5 +16,12 @@
 	else{
 		echo "<p>Success</p>";
 	}	
+
+	date_default_timezone_set('Asia/Kolkata');
+	$c_date = date('d:m:y');
+	$c_time = date('H:i:s');
+	echo '<p>SDate='.$c_date.'</p>';
+	echo '<p>STime='.$c_time.'</p>';
+
 	$conn->close();
 ?>
