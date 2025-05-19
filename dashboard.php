@@ -445,7 +445,7 @@ if (!isset($_SESSION['username'])) {
         const faultCode = parseInt(data.Fault);
         //const faultCode = 1;
 
-        let faultMessage = "No Fault";
+        let faultMessage = "No Fault-0";
         let faultClass = "";
 
         if (faultMap[faultCode]) {
