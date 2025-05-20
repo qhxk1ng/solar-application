@@ -1,92 +1,206 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Dealer Dashboard</title>
   <style>
-    body {
-      font-family: Arial, sans-serif;
+    :root {
+      --primary-color: #6C63FF;
+      --primary-light: rgba(108, 99, 255, 0.1);
+      --text-color: #2D3748;
+      --light-gray: #F7FAFC;
+      --gray: #E2E8F0;
+      --dark-gray: #718096;
+      --online-color: #38A169;
+      --offline-color: #E53E3E;
+      --fault-color: #DD6B20;
+    }
+    
+    * {
       margin: 0;
       padding: 0;
-      background: #f8f9fa;
+      box-sizing: border-box;
+      font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
     }
+    
+    body {
+      background-color: var(--light-gray);
+      color: var(--text-color);
+      padding: 20px;
+    }
+    
+    .dashboard-container {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+    
     .header {
-      position: relative;
-      height: 20vh;
-      background-image: url('solar.webp');
-      background-size: cover;
-      background-position: center;
-    }
-    .title {
+      background: var(--primary-color);
+      color: white;
+      padding: 24px;
+      border-radius: 12px;
+      margin-bottom: 24px;
       text-align: center;
-      font-size: 1.4rem;
-      font-weight: bold;
-      margin: 1rem 0;
+      position: relative;
     }
+    
+    .header h1 {
+      font-size: 24px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    
+    .header p {
+      font-size: 16px;
+      opacity: 0.9;
+    }
+    
+    .dealer-info {
+      background: white;
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+      margin-bottom: 24px;
+      text-align: center;
+      font-size: 1.1rem;
+      font-weight: 500;
+    }
+    
+    .table-container {
+      background: white;
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+      margin-bottom: 24px;
+      overflow-x: auto;
+    }
+    
     table {
       width: 100%;
       border-collapse: collapse;
-      margin: 1rem;
     }
-    th, td {
-      border: 1px solid #ccc;
-      padding: 0.5rem;
-      text-align: center;
-    }
+    
     th {
-      background-color: #007bff;
+      background-color: var(--primary-color);
       color: white;
+      padding: 12px;
+      text-align: left;
     }
+    
+    td {
+      padding: 12px;
+      border-bottom: 1px solid var(--gray);
+    }
+    
+    tr:last-child td {
+      border-bottom: none;
+    }
+    
     .total-row {
-      background-color: #dff0d8;
-      font-weight: bold;
+      background-color: var(--primary-light);
+      font-weight: 600;
     }
-    .back-button {
-      display: flex;
-      justify-content: center;
-      margin: 2rem;
+    
+    .status-online {
+      color: var(--online-color);
+      font-weight: 600;
     }
-    .back-button button {
-      padding: 0.6rem 1.2rem;
-      font-size: 1rem;
-      border-radius: 8px;
-      background-color: #007bff;
+    
+    .status-offline {
+      color: var(--offline-color);
+      font-weight: 600;
+    }
+    
+    .status-fault {
+      color: var(--fault-color);
+      font-weight: 600;
+    }
+    
+    .link {
+      color: var(--primary-color);
+      text-decoration: none;
+      font-weight: 500;
+    }
+    
+    .link:hover {
+      text-decoration: underline;
+    }
+    
+    .btn {
+      display: inline-block;
+      padding: 12px 24px;
+      background-color: var(--primary-color);
       color: white;
       border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
       cursor: pointer;
+      transition: background-color 0.2s;
+      text-decoration: none;
+      margin-top: 16px;
+    }
+    
+    .btn:hover {
+      background-color: #5a52e0;
+    }
+    
+    .btn-container {
+      text-align: center;
+      margin-top: 24px;
+    }
+    
+    @media (max-width: 768px) {
+      th, td {
+        padding: 8px;
+        font-size: 14px;
+      }
+      
+      .header h1 {
+        font-size: 20px;
+      }
+      
+      .dealer-info {
+        font-size: 1rem;
+      }
     }
   </style>
 </head>
 <body>
-  <div class="header"></div>
-  <div id="dealerInfo" class="title">Loading Dealer Info...</div>
-  <div class="title">Dealer Inverter Overview</div>
-
-  <div style="overflow-x: auto;">
-    <table id="dealerTable">
-      <thead>
-        <tr>
-          <th>No</th>
-          <th>Phone</th>
-          <th>Password</th>
-          <th># Inverters</th>
-          <th>Serial</th>
-          <th>Customer</th>
-          <th>Model</th>
-          <th>Installed Capacity (KW)</th>
-          <th>Fault</th>
-          <th>Status</th>
-          <th>Today's Production (kWh)</th>
-          <th>Total Production (kWh)</th>
-        </tr>
-      </thead>
-      <tbody></tbody>
-    </table>
-  </div>
-
-  <div class="back-button">
-    <button onclick="history.back()">&larr; Back</button>
+  <div class="dashboard-container">
+    <div class="header">
+      <h1>Dealer Dashboard</h1>
+      <p>Inverter Overview</p>
+    </div>
+    
+    <div id="dealerInfo" class="dealer-info">Loading dealer information...</div>
+    
+    <div class="table-container">
+      <table id="dealerTable">
+        <thead>
+          <tr>
+            <th>No</th>
+            <th>Phone</th>
+            <th>Password</th>
+            <th># Inverters</th>
+            <th>Serial</th>
+            <th>Customer</th>
+            <th>Model</th>
+            <th>Capacity (KW)</th>
+            <th>Fault</th>
+            <th>Status</th>
+            <th>Today (kWh)</th>
+            <th>Total (kWh)</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    
+    <div class="btn-container">
+      <button class="btn" onclick="history.back()">← Back</button>
+    </div>
   </div>
 
   <script>
@@ -101,98 +215,131 @@
         const dealerResponse = await fetch(`get_dealer_name.php?dealer_code=${dealerCode}`);
         const dealerResult = await dealerResponse.json();
         if (dealerResult.status === "success") {
-          document.getElementById("dealerInfo").innerText =
-            `Dealer Code: ${dealerCode} | Name: ${dealerResult.name}`;
+          document.getElementById("dealerInfo").innerHTML = `
+            <strong>Dealer Code:</strong> ${dealerCode} | <strong>Name:</strong> ${dealerResult.name}
+          `;
         } else {
-          document.getElementById("dealerInfo").innerText = `Dealer Code: ${dealerCode} | Name: Not Found`;
+          document.getElementById("dealerInfo").innerHTML = `
+            <strong>Dealer Code:</strong> ${dealerCode} | <strong>Name:</strong> Not Found
+          `;
         }
       } catch (error) {
-        document.getElementById("dealerInfo").innerText = `Dealer Code: ${dealerCode} | Name: Error fetching name`;
+        document.getElementById("dealerInfo").innerHTML = `
+          <strong>Dealer Code:</strong> ${dealerCode} | <strong>Name:</strong> Error fetching name
+        `;
       }
 
-      const response = await fetch(`http://34.195.239.143/get_customer_data.php?appuser=${dealerCode}`);
-      const result = await response.json();
-      if (result.status !== "success") return;
-
-      const now = new Date();
-      const tbody = document.querySelector("#dealerTable tbody");
-      tbody.innerHTML = "";
-
-      const stats = {
-        count: 0,
-        capacity: 0,
-        today: 0,
-        total: 0
-      };
-
-      phoneMap = {};
-      let rowNo = 1;
-
-      result.data.forEach(entry => {
-        const phone = entry.Phone;
-        if (!phoneMap[phone]) {
-          phoneMap[phone] = {
-            count: 0,
-            entries: []
-          };
+      try {
+        const response = await fetch(`http://34.195.239.143/get_customer_data.php?appuser=${dealerCode}`);
+        const result = await response.json();
+        if (result.status !== "success") {
+          throw new Error("No data available");
         }
-        phoneMap[phone].count++;
-        phoneMap[phone].entries.push(entry);
-      });
 
-      for (const phone in phoneMap) {
-        phoneMap[phone].entries.forEach((entry, index) => {
-          const capacity = parseFloat(entry.model) || 0;
-          const today = parseFloat(entry.Today) || 0;
-          const total = parseFloat(entry.Total) || 0;
-          const fault = parseInt(entry.Fault);
+        const now = new Date();
+        const tbody = document.querySelector("#dealerTable tbody");
+        tbody.innerHTML = "";
 
-          const dataDate = new Date(entry.Date + 'T' + entry.Time);
-          const diffMins = (now - dataDate) / 1000 / 60;
-          const status = diffMins > 5 ? "Offline" : (fault !== 0 ? "Fault" : "Online");
+        const stats = {
+          count: 0,
+          capacity: 0,
+          today: 0,
+          total: 0
+        };
 
-          stats.count++;
-          stats.capacity += capacity;
-          stats.today += today;
-          stats.total += total;
+        phoneMap = {};
+        let rowNo = 1;
 
-          const row = `
-            <tr>
-              <td>${rowNo++}</td>
-              <td>${index === 0 ? `<a href="phone.php?phone=${phone}">${phone}</a>` : ''}</td>
-              <td>${index === 0 ? entry.Apppass : ''}</td>
-              <td>${index === 0 ? phoneMap[phone].count : ''}</td>
-              <td><a href="settings.php?serial=${entry.Serial}&customer=${encodeURIComponent(entry.Customer)}">${entry.Serial}</a></td>
-              <td>${entry.Customer}</td>
-              <td>${entry.model}</td>
-              <td>${capacity.toFixed(2)}</td>
-              <td>${fault}</td>
-              <td>${status}</td>
-              <td>${today.toFixed(2)}</td>
-              <td>${total.toFixed(2)}</td>
-            </tr>
-          `;
-          tbody.insertAdjacentHTML("beforeend", row);
+        // Group entries by phone number
+        result.data.forEach(entry => {
+          const phone = entry.Phone;
+          if (!phoneMap[phone]) {
+            phoneMap[phone] = {
+              count: 0,
+              entries: []
+            };
+          }
+          phoneMap[phone].count++;
+          phoneMap[phone].entries.push(entry);
         });
-      }
 
-      const totalRow = `
-        <tr class="total-row">
-          <td>Total</td>
-          <td>-</td>
-          <td>-</td>
-          <td>${stats.count}</td>
-          <td>-</td>
-          <td>-</td>
-          <td>-</td>
-          <td>${stats.capacity.toFixed(2)}</td>
-          <td>-</td>
-          <td>-</td>
-          <td>${stats.today.toFixed(2)}</td>
-          <td>${stats.total.toFixed(2)}</td>
-        </tr>
-      `;
-      tbody.insertAdjacentHTML("beforeend", totalRow);
+        // Create table rows
+        for (const phone in phoneMap) {
+          phoneMap[phone].entries.forEach((entry, index) => {
+            const capacity = parseFloat(entry.model) || 0;
+            const today = parseFloat(entry.Today) || 0;
+            const total = parseFloat(entry.Total) || 0;
+            const fault = parseInt(entry.Fault);
+
+            const dataDate = new Date(entry.Date + 'T' + entry.Time);
+            const diffMins = (now - dataDate) / 1000 / 60;
+            let status, statusClass;
+            
+            if (diffMins > 5) {
+              status = "Offline";
+              statusClass = "status-offline";
+            } else if (fault !== 0) {
+              status = "Fault";
+              statusClass = "status-fault";
+            } else {
+              status = "Online";
+              statusClass = "status-online";
+            }
+
+            stats.count++;
+            stats.capacity += capacity;
+            stats.today += today;
+            stats.total += total;
+
+            const row = `
+              <tr>
+                <td>${rowNo++}</td>
+                <td>${index === 0 ? `<a href="phone.php?phone=${phone}" class="link">${phone}</a>` : ''}</td>
+                <td>${index === 0 ? entry.Apppass : ''}</td>
+                <td>${index === 0 ? phoneMap[phone].count : ''}</td>
+                <td><a href="settings.php?serial=${entry.Serial}&customer=${encodeURIComponent(entry.Customer)}" class="link">${entry.Serial}</a></td>
+                <td>${entry.Customer}</td>
+                <td>${entry.model}</td>
+                <td>${capacity.toFixed(2)}</td>
+                <td>${fault}</td>
+                <td class="${statusClass}">${status}</td>
+                <td>${today.toFixed(2)}</td>
+                <td>${total.toFixed(2)}</td>
+              </tr>
+            `;
+            tbody.insertAdjacentHTML("beforeend", row);
+          });
+        }
+
+        // Add total row
+        const totalRow = `
+          <tr class="total-row">
+            <td>Total</td>
+            <td>-</td>
+            <td>-</td>
+            <td>${stats.count}</td>
+            <td>-</td>
+            <td>-</td>
+            <td>-</td>
+            <td>${stats.capacity.toFixed(2)}</td>
+            <td>-</td>
+            <td>-</td>
+            <td>${stats.today.toFixed(2)}</td>
+            <td>${stats.total.toFixed(2)}</td>
+          </tr>
+        `;
+        tbody.insertAdjacentHTML("beforeend", totalRow);
+
+      } catch (error) {
+        console.error("Error loading dealer data:", error);
+        document.querySelector("#dealerTable tbody").innerHTML = `
+          <tr>
+            <td colspan="12" style="text-align: center; padding: 24px; color: var(--offline-color);">
+              Error loading data. Please try again later.
+            </td>
+          </tr>
+        `;
+      }
     }
 
     window.onload = loadDealerData;
