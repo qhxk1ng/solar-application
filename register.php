@@ -90,74 +90,274 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Register</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Register - Solar System</title>
     <style>
+        :root {
+            --primary-color: #6C63FF;
+            --text-color: #2D3748;
+            --light-gray: #F7FAFC;
+            --gray: #E2E8F0;
+            --dark-gray: #718096;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+        }
+        
         body {
-            font-family: 'Segoe UI', sans-serif;
-            background-color: #f9f9f9;
+            background-color: white;
+            color: var(--text-color);
+            display: flex;
+            min-height: 100vh;
+        }
+        
+        .image-section {
+            flex: 1;
+            background-image: url('solar.png');
+            background-size: cover;
+            background-position: center;
+            display: none;
+        }
+        
+        .register-section {
+            flex: 1;
             display: flex;
             justify-content: center;
-            padding-top: 40px;
+            align-items: center;
+            padding: 40px;
         }
-        .form-container {
+        
+        .register-container {
             background: white;
-            padding: 20px;
-            border-radius: 12px;
             width: 100%;
-            max-width: 450px;
-            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            max-width: 500px;
+            text-align: center;
         }
-        input, select {
+        
+        .register-header {
+            margin-bottom: 32px;
+        }
+        
+        .register-header h1 {
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--primary-color);
+            margin-bottom: 8px;
+        }
+        
+        .register-header p {
+            color: var(--dark-gray);
+            font-size: 16px;
+        }
+        
+        .progress-bar {
+            display: flex;
+            justify-content: space-between;
+            position: relative;
+            margin-bottom: 30px;
+        }
+        
+        .progress-bar::before {
+            content: "";
+            position: absolute;
+            top: 50%;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background-color: var(--gray);
+            z-index: 1;
+            transform: translateY(-50%);
+        }
+        
+        .progress-step {
+            position: relative;
+            z-index: 2;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            background-color: var(--gray);
+            color: var(--dark-gray);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+        }
+        
+        .progress-step.active {
+            background-color: var(--primary-color);
+            color: white;
+        }
+        
+        .progress-step.completed {
+            background-color: var(--primary-color);
+            color: white;
+        }
+        
+        .progress-step.completed::after {
+            content: "✓";
+        }
+        
+        .register-form {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        
+        .form-group {
+            text-align: left;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+            color: var(--text-color);
+        }
+        
+        .form-group input, 
+        .form-group select {
             width: 100%;
-            padding: 12px;
-            margin: 8px 0;
-            font-size: 1rem;
+            padding: 12px 16px;
+            border: 1px solid var(--gray);
             border-radius: 8px;
-            border: 1px solid #ccc;
+            font-size: 16px;
+            transition: border-color 0.2s;
         }
-        button {
+        
+        .form-group input:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: var(--primary-color);
+        }
+        
+        .btn {
             width: 100%;
             padding: 14px;
-            background: #2196F3;
-            color: white;
             border: none;
-            font-size: 1rem;
             border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
             cursor: pointer;
-            margin-top: 10px;
+            transition: background-color 0.2s;
+        }
+        
+        .btn-primary {
+            background-color: var(--primary-color);
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background-color: #5a52e0;
+        }
+        
+        .login-link {
+            margin-top: 20px;
+            font-size: 14px;
+            color: var(--dark-gray);
+        }
+        
+        .login-link a {
+            color: var(--primary-color);
+            text-decoration: none;
+            font-weight: 500;
+        }
+        
+        .error {
+            color: #E53E3E;
+            font-size: 14px;
+            margin-top: -10px;
+            text-align: left;
+        }
+        
+        @media (min-width: 768px) {
+            .image-section {
+                display: block;
+            }
         }
     </style>
 </head>
 <body>
-
-<div class="form-container">
-    <form method="POST">
-        <h2>Register</h2>
-        <label for="role">Register as:</label>
-        <select name="role" id="role" onchange="toggleDealerFields()" required>
-            <option value="customer">Owner</option>
-            <option value="dealer">Dealer</option>
-        </select>
-
-        <input type="email" name="email" placeholder="Email" required>
-        <input type="password" name="password" placeholder="Password" required>
-
-        <div id="dealerFields" style="display:none;">
-            <input type="text" name="phone" placeholder="Phone Number">
-            <input type="text" name="company_name" placeholder="Company Name">
+    <div class="image-section"></div>
+    
+    <div class="register-section">
+        <div class="register-container">
+            <div class="register-header">
+                <h1>Create Your Account</h1>
+                <p>Join our solar monitoring system</p>
+            </div>
+            
+            <div class="progress-bar">
+                <div class="progress-step active">1</div>
+                <div class="progress-step">2</div>
+                <div class="progress-step">3</div>
+            </div>
+            
+            <form method="POST" class="register-form">
+                <div class="form-group">
+                    <label for="role">Account Type</label>
+                    <select name="role" id="role" onchange="toggleDealerFields()" required>
+                        <option value="customer">Owner</option>
+                        <option value="dealer">Dealer</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="email">Email Address</label>
+                    <input type="email" id="email" name="email" placeholder="Enter your email" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <input type="password" id="password" name="password" placeholder="Create a password" required>
+                </div>
+                
+                <div id="dealerFields" style="display:none;">
+                    <div class="form-group">
+                        <label for="phone">Phone Number</label>
+                        <input type="text" id="phone" name="phone" placeholder="Enter phone number">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="company_name">Company Name</label>
+                        <input type="text" id="company_name" name="company_name" placeholder="Enter company name">
+                    </div>
+                </div>
+                
+                <button type="submit" class="btn btn-primary">Create Account</button>
+            </form>
+            
+            <div class="login-link">
+                Already have an account? <a href="login_new.php">Sign in</a>
+            </div>
         </div>
+    </div>
 
-        <button type="submit">Register</button>
-    </form>
-</div>
-
-<script>
-function toggleDealerFields() {
-    const role = document.getElementById('role').value;
-    document.getElementById('dealerFields').style.display = role === 'dealer' ? 'block' : 'none';
-}
-window.onload = toggleDealerFields;
-</script>
-
+    <script>
+    function toggleDealerFields() {
+        const role = document.getElementById('role').value;
+        document.getElementById('dealerFields').style.display = role === 'dealer' ? 'block' : 'none';
+        
+        // Update progress steps based on form state
+        const progressSteps = document.querySelectorAll('.progress-step');
+        if (role === 'dealer') {
+            progressSteps[0].classList.add('completed');
+            progressSteps[1].classList.add('active');
+            progressSteps[2].classList.remove('active');
+        } else {
+            progressSteps[0].classList.add('completed');
+            progressSteps[1].classList.remove('active');
+            progressSteps[2].classList.remove('active');
+        }
+    }
+    
+    // Initialize form state
+    window.onload = function() {
+        toggleDealerFields();
+    };
+    </script>
 </body>
 </html>
