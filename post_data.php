@@ -267,6 +267,7 @@ if (json_last_error() === JSON_ERROR_NONE && isset($dataArray['Serial'])) {
 
 //================ Total-level data processing ====================
 
+
     if (isset($dataArray['Year'])) {
         $totalkwh = floatval($dataArray['Year']);  // yearly total production
         $totalId = $serial;  // ID is just the serial
@@ -278,7 +279,7 @@ if (json_last_error() === JSON_ERROR_NONE && isset($dataArray['Serial'])) {
         if ($totalResult->num_rows === 0) {
             // Create p25 to p75 and fill with 0s
             $totalColumns = [];
-            for ($i = 25; $i <= 75; $i++) {
+            for ($i = 15; $i <= 65; $i++) {
                 $totalColumns[] = "p$i";
             }
             $totalValues = implode(",", array_fill(0, count($totalColumns), 0));
@@ -291,8 +292,11 @@ if (json_last_error() === JSON_ERROR_NONE && isset($dataArray['Serial'])) {
             }
         }
     
-        // Choose a column to update — here we use p25 as an example
-        $targetColumn = "p25";
+        // Choose a column 
+        $year = date('y'); 
+        $targetColumn = 'p'.$year;
+        
+        
         $updateTotalSql = "UPDATE inverter_total_data SET `$targetColumn` = $totalkwh WHERE id = '$totalId'";
     
         if (!$conn->query($updateTotalSql)) {
@@ -319,6 +323,7 @@ if (json_last_error() === JSON_ERROR_NONE && isset($dataArray['Serial'])) {
 } else {
     echo "Invalid JSON or missing Serial key.";
 }
+
 
 // =================== Update customer_data table ===================
 if (isset($dataArray['Serial'])) {
