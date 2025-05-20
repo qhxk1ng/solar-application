@@ -281,7 +281,7 @@
         <tbody></tbody>
       </table>
       <div style="text-align: center; margin-top: 24px;">
-        <button class="btn btn-back" onclick="window.location.href='login_new.php'">🔙 Back</button>
+        <button class="btn btn-back" onclick="window.location.href='login_new.php'">Back</button>
       </div>
     </div>
     
