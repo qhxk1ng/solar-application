@@ -7,6 +7,7 @@
   <style>
     :root {
       --primary-color: #6C63FF;
+      --primary-light: rgba(108, 99, 255, 0.1);
       --text-color: #2D3748;
       --light-gray: #F7FAFC;
       --gray: #E2E8F0;
@@ -14,6 +15,7 @@
       --offline-color: #E53E3E;
       --online-color: #38A169;
       --fault-color: #DD6B20;
+      --sidebar-width: 250px;
     }
     
     * {
@@ -27,29 +29,63 @@
       background-color: var(--light-gray);
       color: var(--text-color);
       min-height: 100vh;
-    }
-    
-    .container {
       display: flex;
-      min-height: 100vh;
     }
     
-    .image-section {
-      flex: 1;
-      background-image: url('solar.png');
-      background-size: cover;
-      background-position: center;
+    .sidebar {
+      width: var(--sidebar-width);
+      background: white;
+      box-shadow: 2px 0 10px rgba(0, 0, 0, 0.05);
+      padding: 40px 20px;
       display: none;
     }
     
-    .content-section {
+    .sidebar-header {
+      margin-bottom: 40px;
+      text-align: center;
+    }
+    
+    .sidebar-header h2 {
+      color: var(--primary-color);
+      font-size: 20px;
+    }
+    
+    .nav-menu {
+      list-style: none;
+    }
+    
+    .nav-item {
+      margin-bottom: 8px;
+    }
+    
+    .nav-link {
+      display: flex;
+      align-items: center;
+      padding: 12px 16px;
+      border-radius: 8px;
+      color: var(--text-color);
+      text-decoration: none;
+      transition: all 0.2s;
+    }
+    
+    .nav-link:hover, .nav-link.active {
+      background-color: var(--primary-light);
+      color: var(--primary-color);
+    }
+    
+    .nav-link i {
+      margin-right: 12px;
+      width: 20px;
+      text-align: center;
+    }
+    
+    .main-content {
       flex: 1;
       padding: 40px;
     }
     
     .header {
       margin-bottom: 32px;
-      text-align: center;
     }
     
     .header h1 {
@@ -110,11 +146,11 @@
     }
     
     .total-row {
-      background-color: rgba(108, 99, 255, 0.1);
+      background-color: var(--primary-light);
       font-weight: 600;
     }
     
-    .back-btn {
+    .btn {
       display: inline-block;
       padding: 12px 24px;
       background-color: var(--primary-color);
@@ -128,11 +164,11 @@
       text-decoration: none;
     }
     
-    .back-btn:hover {
+    .btn:hover {
       background-color: #5a52e0;
     }
     
-    .back-container {
+    .btn-container {
       text-align: center;
       margin-top: 24px;
     }
@@ -148,17 +184,50 @@
       text-decoration: underline;
     }
     
-    @media (min-width: 768px) {
-      .image-section {
+    .mobile-menu-btn {
+      display: none;
+      position: fixed;
+      top: 20px;
+      left: 20px;
+      background: var(--primary-color);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 10px;
+      z-index: 1000;
+    }
+    
+    @media (min-width: 992px) {
+      .sidebar {
         display: block;
       }
     }
     
-    @media (max-width: 768px) {
-      .content-section {
-        padding: 24px;
+    @media (max-width: 991px) {
+      .mobile-menu-btn {
+        display: block;
       }
       
+      .sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        height: 100vh;
+        z-index: 999;
+        transform: translateX(-100%);
+        transition: transform 0.3s ease;
+      }
+      
+      .sidebar.open {
+        transform: translateX(0);
+      }
+      
+      .main-content {
+        padding: 80px 24px 24px;
+      }
+    }
+    
+    @media (max-width: 768px) {
       th, td {
         padding: 8px 12px;
         font-size: 14px;
@@ -167,41 +236,87 @@
   </style>
 </head>
 <body>
-  <div class="container">
-    <div class="image-section"></div>
+  <button class="mobile-menu-btn" id="menuToggle">
+    ☰
+  </button>
+  
+  <div class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <h2>UI Unicorn</h2>
+    </div>
+    <ul class="nav-menu">
+      <li class="nav-item">
+        <a href="#" class="nav-link active">
+          <i>📊</i> Dashboard
+        </a>
+      </li>
+      <li class="nav-item">
+        <a href="#" class="nav-link">
+          <i>➕</i> Create New Plant
+        </a>
+      </li>
+      <li class="nav-item">
+        <a href="#" class="nav-link">
+          <i>👤</i> View Account Info
+        </a>
+      </li>
+      <li class="nav-item">
+        <a href="#" class="nav-link">
+          <i>⚙️</i> Settings
+        </a>
+      </li>
+      <li class="nav-item">
+        <a href="#" class="nav-link">
+          <i>📈</i> Reports
+        </a>
+      </li>
+      <li class="nav-item">
+        <a href="#" class="nav-link">
+          <i>🔔</i> Notifications
+        </a>
+      </li>
+    </ul>
+  </div>
+  
+  <div class="main-content">
+    <div class="header">
+      <h1>Inverter Details</h1>
+      <p id="phoneHeading">Loading data...</p>
+    </div>
     
-    <div class="content-section">
-      <div class="header">
-        <h1>Inverter Details</h1>
-        <p id="phoneHeading">Loading data...</p>
-      </div>
-      
-      <div class="table-container">
-        <table id="phoneTable">
-          <thead>
-            <tr>
-              <th>No</th>
-              <th>Serial</th>
-              <th>Customer</th>
-              <th>Model</th>
-              <th>Capacity (KW)</th>
-              <th>Fault</th>
-              <th>Status</th>
-              <th>Today (kWh)</th>
-              <th>Total (kWh)</th>
-            </tr>
-          </thead>
-          <tbody></tbody>
-        </table>
-      </div>
-      
-      <div class="back-container">
-        <button class="back-btn" onclick="history.back()">Back</button>
-      </div>
+    <div class="table-container">
+      <table id="phoneTable">
+        <thead>
+          <tr>
+            <th>No</th>
+            <th>Serial</th>
+            <th>Customer</th>
+            <th>Model</th>
+            <th>Capacity (KW)</th>
+            <th>Fault</th>
+            <th>Status</th>
+            <th>Today (kWh)</th>
+            <th>Total (kWh)</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    
+    <div class="btn-container">
+      <button class="btn" onclick="history.back()">Back</button>
     </div>
   </div>
 
   <script>
+    // Mobile menu toggle
+    const menuToggle = document.getElementById('menuToggle');
+    const sidebar = document.getElementById('sidebar');
+    
+    menuToggle.addEventListener('click', () => {
+      sidebar.classList.toggle('open');
+    });
+
     async function loadPhoneData() {
       const urlParams = new URLSearchParams(window.location.search);
       const phone = urlParams.get('phone');
