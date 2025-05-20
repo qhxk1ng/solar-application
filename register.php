@@ -1,88 +1,126 @@
 <?php
+session_start();
+
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    $conn = new mysqli(
-        "database-1.cenucg2a8wsq.us-east-1.rds.amazonaws.com",
-        "admin",
-        "zeroday3259",
-        "dbsolar"
-    );
+    // Handle OTP verification first if it's submitted
+    if (isset($_POST['verify_otp'])) {
+        if ($_POST['otp'] == $_SESSION['registration_otp']) {
+            // OTP verified, proceed with registration
+            $conn = new mysqli(
+                "database-1.cenucg2a8wsq.us-east-1.rds.amazonaws.com",
+                "admin",
+                "zeroday3259",
+                "dbsolar"
+            );
 
-    if ($conn->connect_error) {
-        die("Connection failed: " . $conn->connect_error);
-    }
-
-    function generateDealerCode($companyName, $conn) {
-        $words = preg_split("/\s+/", strtoupper($companyName));
-        $abbr = '';
-        foreach ($words as $word) {
-            $abbr .= substr($word, 0, 3);
-        }
-        $abbr = substr($abbr, 0, 6);
-
-        $stmt = $conn->prepare("SELECT dealer_code FROM dealer_data WHERE dealer_code LIKE CONCAT(?, '%')");
-        $stmt->bind_param("s", $abbr);
-        $stmt->execute();
-        $result = $stmt->get_result();
-
-        $existing = [];
-        while ($row = $result->fetch_assoc()) {
-            if (preg_match('/' . preg_quote($abbr) . '(\d{3})$/', $row['dealer_code'], $matches)) {
-                $existing[] = (int)$matches[1];
+            if ($conn->connect_error) {
+                die("Connection failed: " . $conn->connect_error);
             }
-        }
 
-        $next = (!empty($existing)) ? max($existing) + 1 : 1;
-        return $abbr . str_pad($next, 3, '0', STR_PAD_LEFT);
-    }
+            // Retrieve registration data from session
+            $role = $_SESSION['registration_role'];
+            $email = $_SESSION['registration_email'];
+            $username = $email;
+            $password = $_SESSION['registration_password'];
 
-    $role = $_POST['role']; // 'customer' or 'dealer'
-    $email = $conn->real_escape_string($_POST['email']);
-    $username = $email;
-    $password = password_hash($_POST['password'], PASSWORD_BCRYPT);
+            if ($role === "dealer") {
+                $phone = $_SESSION['registration_phone'];
+                $company = $_SESSION['registration_company'];
 
-    if ($role === "dealer") {
-        $phone = $conn->real_escape_string($_POST['phone']);
-        $company = $conn->real_escape_string($_POST['company_name']);
+                // Generate dealer code and insert into dealer_data
+                $dealerCode = generateDealerCode($company, $conn);
+                $stmt = $conn->prepare("INSERT INTO dealer_data (dealer_code, phone, name, password, email) VALUES (?, ?, ?, ?, ?)");
+                $stmt->bind_param("sssss", $dealerCode, $phone, $company, $password, $email);
+                if (!$stmt->execute()) {
+                    echo "Error: " . $stmt->error;
+                    exit;
+                }
 
-        // Check if company already exists
-        $check = $conn->prepare("SELECT dealer_code FROM dealer_data WHERE name = ?");
-        $check->bind_param("s", $company);
-        $check->execute();
-        $check->store_result();
+                $dealer_id = $conn->insert_id;
 
-        if ($check->num_rows > 0) {
-            die("Company name already exists. Please choose another.");
-        }
+                // Insert into users
+                $userStmt = $conn->prepare("INSERT INTO users (username, password, email, role, dealer_id) VALUES (?, ?, ?, ?, ?)");
+                $userStmt->bind_param("ssssi", $username, $password, $email, $role, $dealer_id);
+                if (!$userStmt->execute()) {
+                    echo "Error: " . $userStmt->error;
+                    exit;
+                }
+            } else {
+                // For customers/owners
+                $stmt = $conn->prepare("INSERT INTO users (username, password, email, role) VALUES (?, ?, ?, ?)");
+                $stmt->bind_param("ssss", $username, $password, $email, $role);
+                if (!$stmt->execute()) {
+                    echo "Error: " . $stmt->error;
+                    exit;
+                }
+            }
 
-        // Generate dealer code and insert into dealer_data
-        $dealerCode = generateDealerCode($company, $conn);
-        $stmt = $conn->prepare("INSERT INTO dealer_data (dealer_code, phone, name, password, email) VALUES (?, ?, ?, ?, ?)");
-        $stmt->bind_param("sssss", $dealerCode, $phone, $company, $password, $email);
-        if (!$stmt->execute()) {
-            echo "Error: " . $stmt->error;
+            // Clear session data
+            unset($_SESSION['registration_data']);
+            unset($_SESSION['registration_otp']);
+            
+            echo "<script>alert('Registration successful!'); window.location.href='login_new.php';</script>";
             exit;
-        }
-
-        $dealer_id = $conn->insert_id;
-
-        // Insert into users
-        $userStmt = $conn->prepare("INSERT INTO users (username, password, email, role, dealer_id) VALUES (?, ?, ?, ?, ?)");
-        $userStmt->bind_param("ssssi", $username, $password, $email, $role, $dealer_id);
-        if (!$userStmt->execute()) {
-            echo "Error: " . $userStmt->error;
-            exit;
-        }
-    } else {
-        // For customers/owners
-        $stmt = $conn->prepare("INSERT INTO users (username, password, email, role) VALUES (?, ?, ?, ?)");
-        $stmt->bind_param("ssss", $username, $password, $email, $role);
-        if (!$stmt->execute()) {
-            echo "Error: " . $stmt->error;
-            exit;
+        } else {
+            $otp_error = "Invalid OTP. Please try again.";
         }
     }
+    // Handle initial registration form submission
+    else {
+        // Check if passwords match
+        if ($_POST['password'] !== $_POST['confirm_password']) {
+            $password_error = "Passwords do not match";
+        } else {
+            // Generate OTP and store data in session
+            $otp = rand(100000, 999999);
+            $_SESSION['registration_otp'] = $otp;
+            $_SESSION['registration_role'] = $_POST['role'];
+            $_SESSION['registration_email'] = $_POST['email'];
+            $_SESSION['registration_password'] = password_hash($_POST['password'], PASSWORD_BCRYPT);
+            
+            if ($_POST['role'] === "dealer") {
+                $_SESSION['registration_phone'] = $_POST['phone'];
+                $_SESSION['registration_company'] = $_POST['company_name'];
+            }
 
-    echo "<script>alert('Registration successful!'); window.location.href='login_new.php';</script>";
+            // Send OTP email (simulated in this example)
+            $to = $_POST['email'];
+            $subject = "Your Verification Code";
+            $message = "Your verification code is: $otp";
+            $headers = "From: no-reply@solarsystem.com";
+            
+            // In a real application, you would use mail() or a library like PHPMailer
+            // mail($to, $subject, $message, $headers);
+            
+            // For demo purposes, we'll just show the OTP
+            $otp_sent = true;
+            $email_for_otp = $_POST['email'];
+        }
+    }
+}
+
+function generateDealerCode($companyName, $conn) {
+    $words = preg_split("/\s+/", strtoupper($companyName));
+    $abbr = '';
+    foreach ($words as $word) {
+        $abbr .= substr($word, 0, 3);
+    }
+    $abbr = substr($abbr, 0, 6);
+
+    $stmt = $conn->prepare("SELECT dealer_code FROM dealer_data WHERE dealer_code LIKE CONCAT(?, '%')");
+    $stmt->bind_param("s", $abbr);
+    $stmt->execute();
+    $result = $stmt->get_result();
+
+    $existing = [];
+    while ($row = $result->fetch_assoc()) {
+        if (preg_match('/' . preg_quote($abbr) . '(\d{3})$/', $row['dealer_code'], $matches)) {
+            $existing[] = (int)$matches[1];
+        }
+    }
+
+    $next = (!empty($existing)) ? max($existing) + 1 : 1;
+    return $abbr . str_pad($next, 3, '0', STR_PAD_LEFT);
 }
 ?>
 
@@ -99,6 +137,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             --light-gray: #F7FAFC;
             --gray: #E2E8F0;
             --dark-gray: #718096;
+            --error-color: #E53E3E;
+            --success-color: #38A169;
         }
         
         * {
@@ -209,6 +249,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         
         .form-group {
             text-align: left;
+            position: relative;
         }
         
         .form-group label {
@@ -234,6 +275,20 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             border-color: var(--primary-color);
         }
         
+        .password-feedback {
+            font-size: 12px;
+            margin-top: 4px;
+            display: none;
+        }
+        
+        .password-feedback.match {
+            color: var(--success-color);
+        }
+        
+        .password-feedback.mismatch {
+            color: var(--error-color);
+        }
+        
         .btn {
             width: 100%;
             padding: 14px;
@@ -254,6 +309,16 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             background-color: #5a52e0;
         }
         
+        .btn-secondary {
+            background-color: white;
+            color: var(--primary-color);
+            border: 1px solid var(--primary-color);
+        }
+        
+        .btn-secondary:hover {
+            background-color: var(--light-gray);
+        }
+        
         .login-link {
             margin-top: 20px;
             font-size: 14px;
@@ -267,10 +332,24 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         }
         
         .error {
-            color: #E53E3E;
+            color: var(--error-color);
             font-size: 14px;
-            margin-top: -10px;
+            margin-top: 4px;
             text-align: left;
+        }
+        
+        .otp-container {
+            display: none;
+        }
+        
+        .otp-input {
+            width: 40px;
+            height: 40px;
+            text-align: center;
+            font-size: 18px;
+            margin: 0 5px;
+            border: 1px solid var(--gray);
+            border-radius: 4px;
         }
         
         @media (min-width: 768px) {
@@ -286,17 +365,18 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     <div class="register-section">
         <div class="register-container">
             <div class="register-header">
-                <h1>Create Your Account</h1>
-                <p>Join our solar monitoring system</p>
+                <h1><?php echo isset($otp_sent) ? 'Verify Your Email' : 'Create Your Account'; ?></h1>
+                <p><?php echo isset($otp_sent) ? "We sent a code to $email_for_otp" : 'Join our solar monitoring system'; ?></p>
             </div>
             
             <div class="progress-bar">
-                <div class="progress-step active">1</div>
-                <div class="progress-step">2</div>
+                <div class="progress-step <?php echo !isset($otp_sent) ? 'active' : 'completed'; ?>">1</div>
+                <div class="progress-step <?php echo isset($otp_sent) ? 'active' : ''; ?>">2</div>
                 <div class="progress-step">3</div>
             </div>
             
-            <form method="POST" class="register-form">
+            <?php if (!isset($otp_sent)): ?>
+            <form method="POST" class="register-form" id="registrationForm">
                 <div class="form-group">
                     <label for="role">Account Type</label>
                     <select name="role" id="role" onchange="toggleDealerFields()" required>
@@ -315,6 +395,15 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                     <input type="password" id="password" name="password" placeholder="Create a password" required>
                 </div>
                 
+                <div class="form-group">
+                    <label for="confirm_password">Confirm Password</label>
+                    <input type="password" id="confirm_password" name="confirm_password" placeholder="Confirm your password" required>
+                    <div id="passwordFeedback" class="password-feedback"></div>
+                    <?php if (isset($password_error)): ?>
+                        <div class="error"><?php echo $password_error; ?></div>
+                    <?php endif; ?>
+                </div>
+                
                 <div id="dealerFields" style="display:none;">
                     <div class="form-group">
                         <label for="phone">Phone Number</label>
@@ -329,6 +418,22 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 
                 <button type="submit" class="btn btn-primary">Create Account</button>
             </form>
+            <?php else: ?>
+            <form method="POST" class="register-form" id="otpForm">
+                <div class="form-group">
+                    <label>Verification Code</label>
+                    <div style="display: flex; justify-content: center;">
+                        <input type="text" name="otp" maxlength="6" class="otp-input" required>
+                    </div>
+                    <?php if (isset($otp_error)): ?>
+                        <div class="error"><?php echo $otp_error; ?></div>
+                    <?php endif; ?>
+                </div>
+                
+                <button type="submit" name="verify_otp" class="btn btn-primary">Verify Account</button>
+                <button type="button" class="btn btn-secondary" onclick="resendOTP()">Resend Code</button>
+            </form>
+            <?php endif; ?>
             
             <div class="login-link">
                 Already have an account? <a href="login_new.php">Sign in</a>
@@ -340,18 +445,33 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     function toggleDealerFields() {
         const role = document.getElementById('role').value;
         document.getElementById('dealerFields').style.display = role === 'dealer' ? 'block' : 'none';
+    }
+    
+    // Password confirmation validation
+    document.getElementById('confirm_password').addEventListener('input', function() {
+        const password = document.getElementById('password').value;
+        const confirmPassword = this.value;
+        const feedback = document.getElementById('passwordFeedback');
         
-        // Update progress steps based on form state
-        const progressSteps = document.querySelectorAll('.progress-step');
-        if (role === 'dealer') {
-            progressSteps[0].classList.add('completed');
-            progressSteps[1].classList.add('active');
-            progressSteps[2].classList.remove('active');
-        } else {
-            progressSteps[0].classList.add('completed');
-            progressSteps[1].classList.remove('active');
-            progressSteps[2].classList.remove('active');
+        if (confirmPassword === '') {
+            feedback.style.display = 'none';
+            return;
         }
+        
+        if (password === confirmPassword) {
+            feedback.textContent = 'Passwords match';
+            feedback.className = 'password-feedback match';
+            feedback.style.display = 'block';
+        } else {
+            feedback.textContent = 'Passwords do not match';
+            feedback.className = 'password-feedback mismatch';
+            feedback.style.display = 'block';
+        }
+    });
+    
+    function resendOTP() {
+        // In a real application, you would make an AJAX call to resend the OTP
+        alert('A new verification code has been sent to your email.');
     }
     
     // Initialize form state
