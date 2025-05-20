@@ -308,7 +308,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 
                 <button type="submit" class="btn btn-primary">Sign in</button>
                 
-                <div class="divider">Or</div>
+                
                 
                 
                 
