@@ -295,7 +295,10 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                     
                     <div class="form-options">
                         
-                        <a href="#" class="forgot-password">             Forgot password?</a>
+                     <a href="#" class="forgot-password" style="margin-top: 10px; display: inline-block;">
+                                Forgot password?
+                     </a>
+
                     </div>
                 </div>
                 
