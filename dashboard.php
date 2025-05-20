@@ -52,6 +52,7 @@ if (!isset($_SESSION["username"])) {
             border-radius: 12px;
             margin-bottom: 24px;
             text-align: center;
+            position: relative;
         }
         
         .header h1 {
@@ -332,11 +333,344 @@ if (!isset($_SESSION["username"])) {
     </div>
 
     <script>
-        // Your existing JavaScript code remains unchanged
-        // Only the HTML/CSS structure has been updated
-        // ...
-        // [Rest of your existing JavaScript code]
-        // ...
+        // Global chart references
+        let dailyChart, monthlyChart, yearlyChart, totalChart;
+
+        // Initialize dashboard
+        document.addEventListener('DOMContentLoaded', function() {
+            setDatePickerToToday();
+            fetchData();
+            loadGraphData();
+            loadMonthlyChartData();
+            loadYearlyChartData();
+            loadTotalChartData();
+        });
+
+        // Set date picker to today's date
+        function setDatePickerToToday() {
+            const today = new Date();
+            const yyyy = today.getFullYear();
+            const mm = String(today.getMonth() + 1).padStart(2, '0');
+            const dd = String(today.getDate()).padStart(2, '0');
+            const todayStr = `${yyyy}-${mm}-${dd}`;
+            document.getElementById('datePicker').value = todayStr;
+        }
+
+        // Change date by days
+        function changeDate(days) {
+            const datePicker = document.getElementById('datePicker');
+            const currentDate = new Date(datePicker.value);
+            currentDate.setDate(currentDate.getDate() + days);
+            datePicker.value = currentDate.toISOString().split('T')[0];
+            loadGraphData();
+            loadMonthlyChartData();
+            loadYearlyChartData();
+            loadTotalChartData();
+        }
+
+        // Fetch system data
+        async function fetchData() {
+            try {
+                const response = await fetch(`http://34.195.239.143/get_customer_data.php?serial=<?php echo htmlspecialchars($_SESSION["serial"] ?? "0"); ?>`);
+                const result = await response.json();
+                
+                if (result.status !== 'success' || !result.data || result.data.length === 0) {
+                    throw new Error('No data available');
+                }
+
+                const data = result.data[0];
+                
+                // Update header information
+                document.getElementById("lastUpdate").textContent = `Last updated: ${data.Date} ${data.Time}`;
+                
+                // Update power circle
+                const power = parseFloat(data.P);
+                const modelKW = parseFloat(data.model || "5");
+                const percentage = modelKW > 0 ? (100 * power) / (modelKW * 1000) : 0;
+                
+                document.getElementById("powerCircle").style.setProperty('--percent', percentage);
+                document.getElementById("powerCircle").textContent = `${Math.round(percentage)}%`;
+                document.getElementById("powerWatts").textContent = `${power} W`;
+                document.getElementById("capacity").textContent = `${modelKW} KW`;
+                document.getElementById("todayKwh").textContent = `${data.Today} kWh`;
+                document.getElementById("totalKwh").textContent = `${data.Total} kWh`;
+                
+                // Update system status
+                const now = new Date();
+                const [year, month, day] = data.Date.split("-").map(Number);
+                const [hour, minute, second] = data.Time.split(":").map(Number);
+                const dataTimestamp = new Date(year, month - 1, day, hour, minute, second);
+                const diffMinutes = (now - dataTimestamp) / 1000 / 60;
+                
+                const statusElement = document.getElementById("systemStatus");
+                if (diffMinutes > 5) {
+                    statusElement.textContent = "OFFLINE";
+                    statusElement.className = "status-badge status-offline";
+                } else {
+                    statusElement.textContent = "ONLINE";
+                    statusElement.className = "status-badge status-online";
+                }
+                
+                // Update system parameters
+                const faultMap = {
+                    1: "Communication error with display processor",
+                    2: "Grid voltage spike detected",
+                    3: "Grid under-voltage condition",
+                    4: "Grid over-voltage condition",
+                    5: "Over-temperature warning",
+                    6: "Panel voltage too high",
+                    7: "Panel voltage too low",
+                    8: "Grid power failure",
+                    9: "Grid frequency out of upper limit",
+                    11: "DC bus voltage too high",
+                    12: "Grid current spike detected",
+                    14: "Panel current too high",
+                    15: "Panel leakage detected",
+                    16: "Earth leakage detected",
+                    17: "DC injection into grid detected",
+                    18: "Communication error with slave processor",
+                    20: "Critical DC bus overvoltage"
+                };
+
+                const faultCode = parseInt(data.Fault);
+                const faultMessage = faultMap[faultCode] || "No Fault";
+                const faultClass = faultCode > 0 ? "fault-alert blink" : "";
+
+                const paramsHTML = `
+                    <div class="param-item">
+                        <div class="param-label">Grid Voltage</div>
+                        <div class="param-value">${data.Va} V</div>
+                    </div>
+                    <div class="param-item">
+                        <div class="param-label">Grid Current</div>
+                        <div class="param-value">${data.Ia} A</div>
+                    </div>
+                    <div class="param-item">
+                        <div class="param-label">Panel Voltage</div>
+                        <div class="param-value">${data.Vp} V</div>
+                    </div>
+                    <div class="param-item">
+                        <div class="param-label">Panel Current</div>
+                        <div class="param-value">${data.Ip} A</div>
+                    </div>
+                    <div class="param-item">
+                        <div class="param-label">Grid Frequency</div>
+                        <div class="param-value">${data.f} Hz</div>
+                    </div>
+                    <div class="param-item">
+                        <div class="param-label">Temperature</div>
+                        <div class="param-value">${data.T} °C</div>
+                    </div>
+                    <div class="param-item">
+                        <div class="param-label">Fault Status</div>
+                        <div class="param-value ${faultClass}">${faultMessage}</div>
+                    </div>
+                `;
+
+                document.getElementById("paramDisplay").innerHTML = paramsHTML;
+                
+            } catch (error) {
+                console.error('Error fetching data:', error);
+                document.getElementById("systemStatus").textContent = "ERROR";
+                document.getElementById("systemStatus").className = "status-badge status-offline";
+            }
+        }
+
+        // Load daily production chart
+        async function loadGraphData() {
+            const dateInput = document.getElementById('datePicker').value;
+            if (!dateInput) return;
+
+            const dateParts = dateInput.split("-");
+            const formattedDate = `${dateParts[2]}${dateParts[1]}${dateParts[0].slice(2)}`;
+            const serial = '<?php echo $_SESSION["serial"]; ?>';
+            const key = `${serial}_${formattedDate}`;
+
+            try {
+                const response = await fetch(`http://34.195.239.143/get_graph_data_day.php?id=${key}`);
+                const result = await response.json();
+
+                const labels = Array.from({ length: 288 }, (_, i) => {
+                    const hours = Math.floor(i * 5 / 60).toString().padStart(2, '0');
+                    const minutes = (i * 5 % 60).toString().padStart(2, '0');
+                    return `${hours}:${minutes}`;
+                });
+
+                const data = {
+                    labels,
+                    datasets: [{
+                        label: 'Production Power',
+                        data: result,
+                        fill: true,
+                        tension: 0.4,
+                        borderColor: 'blue',
+                        borderWidth: 1,
+                        backgroundColor: 'rgba(0,123,255,0.1)',
+                        pointRadius: 0
+                    }]
+                };
+
+                const options = {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            title: { display: true, text: 'Time' },
+                            grid: { display: false },
+                            ticks: {
+                                callback: function(value, index) {
+                                    return index % 12 === 0 ? this.getLabelForValue(value) : '';
+                                }
+                            }
+                        },
+                        y: {
+                            title: { display: true, text: 'kW' },
+                            ticks: { callback: value => (value / 1000).toFixed(1) },
+                            min: 0,
+                            grid: { display: false }
+                        }
+                    }
+                };
+
+                if (dailyChart) dailyChart.destroy();
+                const ctx = document.getElementById('powerChart').getContext('2d');
+                dailyChart = new Chart(ctx, { type: 'line', data, options });
+
+            } catch (error) {
+                console.error('Failed to load daily graph data:', error);
+            }
+        }
+
+        // Load monthly production chart
+        async function loadMonthlyChartData() {
+            const dateInput = document.getElementById('datePicker').value;
+            if (!dateInput) return;
+
+            const dateParts = dateInput.split("-");
+            const month = dateParts[1];
+            const year = dateParts[0].slice(2);
+            const serial = '<?php echo $_SESSION["serial"]; ?>';
+            const key = `${serial}_${month}${year}`;
+
+            try {
+                const response = await fetch(`http://34.195.239.143/get_graph_data_month.php?id=${key}`);
+                const result = await response.json();
+
+                const labels = Array.from({ length: 31 }, (_, i) => `Day ${i + 1}`);
+                const data = {
+                    labels,
+                    datasets: [{
+                        label: 'Daily kWh',
+                        data: result,
+                        backgroundColor: 'rgba(0,123,255,0.5)',
+                        borderColor: 'blue',
+                        borderWidth: 1
+                    }]
+                };
+
+                const options = {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: { title: { display: true, text: 'kWh' }, beginAtZero: true },
+                        x: { title: { display: true, text: 'Day of Month' } }
+                    }
+                };
+
+                if (monthlyChart) monthlyChart.destroy();
+                const ctx = document.getElementById('monthlyChart').getContext('2d');
+                monthlyChart = new Chart(ctx, { type: 'bar', data, options });
+
+            } catch (error) {
+                console.error('Failed to load monthly chart data:', error);
+            }
+        }
+
+        // Load yearly production chart
+        async function loadYearlyChartData() {
+            const dateInput = document.getElementById('datePicker').value;
+            if (!dateInput) return;
+
+            const year = dateInput.split("-")[0].slice(2);
+            const serial = '<?php echo $_SESSION["serial"]; ?>';
+            const key = `${serial}_${year}`;
+
+            try {
+                const response = await fetch(`http://34.195.239.143/get_graph_data_year.php?id=${key}`);
+                const result = await response.json();
+
+                const labels = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                const data = {
+                    labels,
+                    datasets: [{
+                        label: 'Monthly kWh',
+                        data: result,
+                        backgroundColor: 'rgba(255,165,0,0.5)',
+                        borderColor: 'orange',
+                        borderWidth: 1
+                    }]
+                };
+
+                const options = {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: { title: { display: true, text: 'kWh' }, beginAtZero: true },
+                        x: { title: { display: true, text: 'Month' } }
+                    }
+                };
+
+                if (yearlyChart) yearlyChart.destroy();
+                const ctx = document.getElementById('yearlyChart').getContext('2d');
+                yearlyChart = new Chart(ctx, { type: 'bar', data, options });
+
+            } catch (error) {
+                console.error('Failed to load yearly chart data:', error);
+            }
+        }
+
+        // Load total production chart
+        async function loadTotalChartData() {
+            const serial = '<?php echo $_SESSION["serial"]; ?>';
+
+            try {
+                const response = await fetch(`http://34.195.239.143/get_graph_data_total.php?id=${serial}`);
+                const result = await response.json();
+
+                // Get last 5 years of data
+                const currentYear = new Date().getFullYear();
+                const startYear = currentYear - 4;
+                const labels = Array.from({ length: 5 }, (_, i) => (startYear + i).toString());
+                const dataValues = result.slice(-5); // Get last 5 years
+
+                const data = {
+                    labels,
+                    datasets: [{
+                        label: 'Yearly kWh',
+                        data: dataValues,
+                        backgroundColor: 'rgba(0,200,83,0.6)',
+                        borderColor: 'green',
+                        borderWidth: 1
+                    }]
+                };
+
+                const options = {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: { title: { display: true, text: 'kWh' }, beginAtZero: true },
+                        x: { title: { display: true, text: 'Year' } }
+                    }
+                };
+
+                if (totalChart) totalChart.destroy();
+                const ctx = document.getElementById('totalChart').getContext('2d');
+                totalChart = new Chart(ctx, { type: 'bar', data, options });
+
+            } catch (error) {
+                console.error('Failed to load total production chart:', error);
+            }
+        }
     </script>
 </body>
 </html>
