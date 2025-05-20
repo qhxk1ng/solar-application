@@ -153,7 +153,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['captcha']) && $_POST[
   <script>
     async function loadSettings() {
       const serial = '<?php echo htmlspecialchars($serial); ?>';
-      const response = await fetch(`http://www.indexsolar.co.in/get_customer_data.php?serial=${serial}`);
+      const response = await fetch(`http://34.195.239.143/get_customer_data.php?serial=${serial}`);
       const result = await response.json();
       if (result.status === 'success' && result.data.length > 0) {
         const d = result.data[0];
