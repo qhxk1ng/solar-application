@@ -1,10 +1,10 @@
 <?php
 
-// Database configuration
 $servername = "database-1.cenucg2a8wsq.us-east-1.rds.amazonaws.com";
 $username = "admin";
 $password = "zeroday3259";
 $dbname = "dbsolar";
+
 
 // Create MySQL connection
 $conn = new mysqli($servername, $username, $password, $dbname);
@@ -76,10 +76,10 @@ echo '<p>STime='.$c_time.'</p>';
 
 
 //Read posted data
-$dataArray = json_decode($_POST["name"], true);
-if (!is_array($dataArray)) {
-    die("Invalid JSON received.");
-}
+$htmlContent = $_POST["name"];
+
+// Remove the <br> tags and split the string by line
+$lines = explode("<br>", $htmlContent);
 
 // Initialize result array
 $result = [];
@@ -192,16 +192,15 @@ if (json_last_error() === JSON_ERROR_NONE && isset($dataArray['Serial'])) {
         $dayOfMonth = date('d'); // 2-digit day (01-31)
         $monthCol = "p" . $dayOfMonth;
     
-    
-    
+/*   
         // Update current day's production value
         $updateMonthSql = "UPDATE inverter_month_data SET `$monthCol` = $monthkwh WHERE id = '$monthId'";
            
         if (!$conn->query($updateMonthSql)) {
             echo "Error updating month data: " . $conn->error;
         }
-       
-   /*
+  */     
+
   
         // Fetch existing value from the database
         $selectSql = "SELECT `$monthCol` FROM inverter_month_data WHERE id = '$monthId'";
@@ -212,15 +211,17 @@ if (json_last_error() === JSON_ERROR_NONE && isset($dataArray['Serial'])) {
             $existingValue = floatval($row[$monthCol]);
         
             // Only update if the new value is greater than the existing value
-            if ($monthkwh >= $existingValue) {
+            if ($monthkwh > $existingValue) {
                 $updateSql = "UPDATE inverter_month_data SET `$monthCol` = $monthkwh WHERE id = '$monthId'";
                 $conn->query($updateSql);
-            } else {
+            } 
+            
+            if ($monthkwh < $existingValue){
                 echo "<p>today=$existingValue</p>";
             }
         }
   
-    */
+   
 
     }
 
@@ -266,7 +267,6 @@ if (json_last_error() === JSON_ERROR_NONE && isset($dataArray['Serial'])) {
     }
 
 //================ Total-level data processing ====================
-
 
     if (isset($dataArray['Year'])) {
         $totalkwh = floatval($dataArray['Year']);  // yearly total production
@@ -323,7 +323,6 @@ if (json_last_error() === JSON_ERROR_NONE && isset($dataArray['Serial'])) {
 } else {
     echo "Invalid JSON or missing Serial key.";
 }
-
 
 // =================== Update customer_data table ===================
 if (isset($dataArray['Serial'])) {
