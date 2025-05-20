@@ -19,9 +19,9 @@ if ($conn->connect_error) {
 }
 
 // Get Serial from POST or GET
-//$serial = $_POST['Serial'] ?? $_GET['Serial'] ?? '';
+$serial = $_POST['Serial'] ?? $_GET['Serial'] ?? '';
 
-$serial = "INV001";
+//$serial = "INV001";
 
 if (empty($serial)) {
     echo "<p>Error: Serial not provided.</p>";
