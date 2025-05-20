@@ -242,7 +242,7 @@
   
   <div class="sidebar" id="sidebar">
     <div class="sidebar-header">
-      <h2>UI Unicorn</h2>
+      <h2></h2>
     </div>
     <ul class="nav-menu">
       <li class="nav-item">
