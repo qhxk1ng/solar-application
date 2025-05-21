@@ -1,3 +1,67 @@
+<?php
+session_start();
+$error = '';
+
+if ($_SERVER["REQUEST_METHOD"] == "POST") {
+    $phone = $_POST['username'];
+    $password = $_POST['password'];
+
+    // Manufacturer login
+    if ($phone === "9349299199" && $password === "!stm_solar_production!") {
+        $_SESSION['username'] = $phone;
+        $_SESSION['role'] = "manufacturer";
+        header("Location: manufacturer.php");
+        exit();
+    }
+
+    // Connect to DB
+    $conn = new mysqli(
+        "database-1.cenucg2a8wsq.us-east-1.rds.amazonaws.com", // RDS endpoint
+        "admin",           // RDS username
+        "zeroday3259",     // RDS password
+        "dbsolar"          // Database name
+    );
+
+    if ($conn->connect_error) {
+        die("Connection failed: " . $conn->connect_error);
+    }
+    
+    // Sanitize
+    $username = $conn->real_escape_string($phone);
+    $password = $conn->real_escape_string($password);
+
+    // Check dealer login (from dealer_data)
+    $sql = "SELECT * FROM dealer_data WHERE phone='$username' AND password='$password'";
+    $result = $conn->query($sql);
+    if ($result->num_rows === 1) {
+        $row = $result->fetch_assoc();
+        $_SESSION['username'] = $username;
+        $_SESSION['role'] = 'dealer';
+        header("Location: dealer.php?appuser=" . urlencode($row['dealer_code']));
+        exit();
+    }
+    
+    // Customer login from JSON
+    $url = "http://www.indexsolar.co.in/get_customer_data.php?phone=" . urlencode($phone);
+    $json = @file_get_contents($url);
+
+    if ($json !== false) {
+        $data = json_decode($json, true);
+        if ($data['status'] === 'success' && isset($data['data']) && count($data['data']) > 0) {
+            $firstEntry = $data['data'][0];
+            if ($firstEntry['Phone'] === $phone && $firstEntry['Apppass'] === $password) {
+                $_SESSION['username'] = $firstEntry['Customer'];
+                $_SESSION['role'] = "customer";
+                header("Location: phone.php?phone=" . urlencode($phone));
+                exit();
+            }
+        }
+    }
+
+    $error = "Invalid login. Please try again.";
+}
+?>
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -163,16 +227,6 @@
             background-color: #5a52e0;
         }
         
-        .btn-secondary {
-            background-color: white;
-            color: var(--primary-color);
-            border: 1px solid var(--primary-color);
-        }
-        
-        .btn-secondary:hover {
-            background-color: var(--light-gray);
-        }
-        
         .btn-google {
             display: flex;
             align-items: center;
@@ -240,9 +294,11 @@
                     <input type="password" id="password" name="password" placeholder="Enter password" required>
                     
                     <div class="form-options">
-                        <a href="#" class="forgot-password" style="margin-top: 10px; display: inline-block;">
-                            Forgot password?
-                        </a>
+                        
+                     <a href="#" class="forgot-password" style="margin-top: 10px; display: inline-block;">
+                                Forgot password?
+                     </a>
+
                     </div>
                 </div>
                 
@@ -254,12 +310,9 @@
                 
                 <div class="divider">Or</div>
                 
-                <a href="register.php" class="btn btn-secondary">Create Account</a>
-            </form>
-            
-            <div class="footer">
-                © 2023 Solar Monitoring System. All rights reserved.
-            </div>
+                
+                
+             
         </div>
     </div>
 </body>
