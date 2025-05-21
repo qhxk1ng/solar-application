@@ -227,6 +227,16 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             background-color: #5a52e0;
         }
         
+        .btn-secondary {
+            background-color: white;
+            color: var(--primary-color);
+            border: 1px solid var(--primary-color);
+        }
+        
+        .btn-secondary:hover {
+            background-color: var(--light-gray);
+        }
+        
         .btn-google {
             display: flex;
             align-items: center;
@@ -294,11 +304,9 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                     <input type="password" id="password" name="password" placeholder="Enter password" required>
                     
                     <div class="form-options">
-                        
-                     <a href="#" class="forgot-password" style="margin-top: 10px; display: inline-block;">
-                                Forgot password?
-                     </a>
-
+                        <a href="#" class="forgot-password" style="margin-top: 10px; display: inline-block;">
+                            Forgot password?
+                        </a>
                     </div>
                 </div>
                 
@@ -310,9 +318,16 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 
                 <div class="divider">Or</div>
                 
+                <a href="register.php" class="btn btn-secondary">Create account</a>
                 
-                
-             
+                <div class="signup-link">
+                    Already have an account? <a href="#">Sign in</a>
+                </div>
+            </form>
+            
+            <div class="footer">
+                © 2023 Solar App. All rights reserved.
+            </div>
         </div>
     </div>
 </body>
