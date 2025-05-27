@@ -73,6 +73,17 @@ if ($appuser) {
     }
 }
 
+// Also get serials directly from inverter_data_now if phone is provided
+if ($phone) {
+    $sqlNowSerials = "SELECT DISTINCT serial FROM inverter_data_now WHERE phone = '$phone'";
+    $resNowSerials = $conn->query($sqlNowSerials);
+    if ($resNowSerials) {
+        while ($row = $resNowSerials->fetch_assoc()) {
+            $serials[] = $row['serial'];
+        }
+    }
+}
+
 $serials = array_unique($serials);
 
 if (empty($serials)) {
