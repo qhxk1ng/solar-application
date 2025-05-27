@@ -1,62 +1,87 @@
 <?php
-// ===== get_customer_data.php =====
+// Enable error reporting
 ini_set('display_errors', 1);
 error_reporting(E_ALL);
 
+// Database credentials
 $host = 'database-1.cnq840u8mfa7.us-east-2.rds.amazonaws.com';
 $user = 'admin';
 $password = 'zeroday3259';
 $dbname = 'dbsolar';
 
+// Create connection
 $conn = new mysqli($host, $user, $password, $dbname);
+
+// Check connection
 if ($conn->connect_error) {
-    die(json_encode(['status' => 'error', 'message' => 'Database connection failed', 'debug' => $conn->connect_error]));
+    die(json_encode([
+        'status' => 'error', 
+        'message' => 'Database connection failed: ' . $conn->connect_error,
+        'debug' => ['host' => $host, 'user' => $user, 'db' => $dbname]
+    ]));
 }
 
+// Get and sanitize parameters
 $serial = isset($_GET['serial']) ? $conn->real_escape_string($_GET['serial']) : null;
 $appuser = isset($_GET['appuser']) ? $conn->real_escape_string($_GET['appuser']) : null;
 $phone = isset($_GET['phone']) ? $conn->real_escape_string($_GET['phone']) : null;
 
+// Validate at least one parameter exists
 if (!$serial && !$appuser && !$phone) {
-    die(json_encode(['status' => 'error', 'message' => 'Missing parameter: appuser, serial or phone required']));
+    die(json_encode([
+        'status' => 'error',
+        'message' => 'Missing parameter: appuser, serial or phone required',
+        'received_params' => $_GET
+    ]));
 }
 
-$matchedAppusers = [];
-if ($phone) {
-    $res = $conn->query("SELECT Appuser FROM customer_data WHERE Phone = '$phone'");
-    while ($row = $res->fetch_assoc()) {
-        $matchedAppusers[] = $conn->real_escape_string($row['Appuser']);
-    }
-}
-
+// Build SQL query using the correct column name (Appuser)
+$sql = "SELECT * FROM customer_data WHERE ";
 $conditions = [];
+
 if ($serial) {
-    $conditions[] = "JSON_UNQUOTE(JSON_EXTRACT(data, '$.Serial')) = '$serial'";
+    $conditions[] = "Serial = '$serial'";
 }
+
 if ($appuser) {
-    $conditions[] = "JSON_UNQUOTE(JSON_EXTRACT(data, '$.Appuser')) = '$appuser'";
-}
-if ($phone && count($matchedAppusers)) {
-    $orAppuser = array_map(fn($a) => "JSON_UNQUOTE(JSON_EXTRACT(data, '$.Appuser')) = '$a'", $matchedAppusers);
-    $conditions[] = '(' . implode(' OR ', $orAppuser) . ')';
+    $conditions[] = "Appuser = '$appuser'"; // Using the exact column name from your schema
 }
 
-$sql = "SELECT JSON_UNQUOTE(data) AS json_data FROM inverter_data WHERE " . implode(' OR ', $conditions);
+if ($phone) {
+    $conditions[] = "Phone = '$phone'";
+}
 
+$sql .= implode(' OR ', $conditions);
+
+// Add debug logging
+error_log("Executing query: " . $sql);
+
+// Execute query
 $result = $conn->query($sql);
+
 if (!$result) {
-    die(json_encode(['status' => 'error', 'message' => 'Query failed', 'sql' => $sql, 'error' => $conn->error]));
+    die(json_encode([
+        'status' => 'error',
+        'message' => 'Query failed: ' . $conn->error,
+        'sql' => $sql
+    ]));
 }
 
 $data = [];
 while ($row = $result->fetch_assoc()) {
-    $data[] = json_decode($row['json_data'], true);
+    $data[] = $row;
 }
 
+// Return response
 echo json_encode([
     'status' => 'success',
     'records' => count($data),
-    'data' => $data
+    'data' => $data,
+    'query_info' => [
+        'appuser_param' => $appuser,
+        'rows_returned' => count($data)
+    ]
 ], JSON_PRETTY_PRINT);
 
 $conn->close();
+?>
