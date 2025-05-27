@@ -1,5 +1,4 @@
 <?php
-error_log("Incoming GET: " . print_r($_GET, true));
 // Enable error reporting
 ini_set('display_errors', 1);
 error_reporting(E_ALL);
@@ -37,19 +36,19 @@ if (!$serial && !$appuser && !$phone) {
 }
 
 // Build SQL query using the correct column name (Appuser)
-$sql = "SELECT * FROM inverter_data WHERE ";
+$sql = "SELECT * FROM customer_data WHERE ";
 $conditions = [];
 
 if ($serial) {
-    $conditions[] = "JSON_UNQUOTE(data->'$.Serial') = '$serial'";
+    $conditions[] = "Serial = '$serial'";
 }
 
 if ($appuser) {
-    $conditions[] = "JSON_UNQUOTE(data->'$.Customer') = '$appuser'";
+    $conditions[] = "Appuser = '$appuser'"; // Using the exact column name from your schema
 }
 
 if ($phone) {
-    $conditions[] = "JSON_UNQUOTE(data->'$.Phone') = '$phone'";
+    $conditions[] = "Phone = '$phone'";
 }
 
 $sql .= implode(' OR ', $conditions);
