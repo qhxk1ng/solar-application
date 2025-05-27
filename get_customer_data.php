@@ -36,19 +36,19 @@ if (!$serial && !$appuser && !$phone) {
 }
 
 // Build SQL query using the correct column name (Appuser)
-$sql = "SELECT * FROM customer_data WHERE ";
+$sql = "SELECT * FROM inverter_data WHERE ";
 $conditions = [];
 
 if ($serial) {
-    $conditions[] = "Serial = '$serial'";
+    $conditions[] = "serial = '$serial'";
 }
 
 if ($appuser) {
-    $conditions[] = "Appuser = '$appuser'"; // Using the exact column name from your schema
+    $conditions[] = "appuser = '$appuser'"; // Using the exact column name from your schema
 }
 
 if ($phone) {
-    $conditions[] = "Phone = '$phone'";
+    $conditions[] = "phone = '$phone'";
 }
 
 $sql .= implode(' OR ', $conditions);
