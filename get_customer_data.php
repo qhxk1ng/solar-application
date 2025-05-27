@@ -44,7 +44,7 @@ if ($serial) {
 }
 
 if ($appuser) {
-    $conditions[] = "appuser = '$appuser'"; // Using the exact column name from your schema
+    $conditions[] = "apppass = '$appuser'"; // Using the exact column name from your schema
 }
 
 if ($phone) {
