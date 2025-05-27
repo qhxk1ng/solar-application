@@ -1,4 +1,5 @@
 <?php
+error_log("Incoming GET: " . print_r($_GET, true));
 // Enable error reporting
 ini_set('display_errors', 1);
 error_reporting(E_ALL);
