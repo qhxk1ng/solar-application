@@ -1,50 +1,94 @@
 <?php
+// Enable error reporting
 ini_set('display_errors', 1);
 error_reporting(E_ALL);
 
-$conn = new mysqli("database-1.cnq840u8mfa7.us-east-2.rds.amazonaws.com", "admin", "zeroday3259", "dbsolar");
+// Database credentials
+$host = 'database-1.cnq840u8mfa7.us-east-2.rds.amazonaws.com';
+$user = 'admin';
+$password = 'zeroday3259';
+$dbname = 'dbsolar';
+
+// Create connection
+$conn = new mysqli($host, $user, $password, $dbname);
+
+// Check connection
 if ($conn->connect_error) {
-    die(json_encode(['status' => 'error', 'message' => 'DB connection failed']));
+    die(json_encode([
+        'status' => 'error', 
+        'message' => 'Database connection failed: ' . $conn->connect_error,
+        'debug' => ['host' => $host, 'user' => $user, 'db' => $dbname]
+    ]));
 }
 
-$phone = $_GET['phone'] ?? null;
-if (!$phone) {
-    die(json_encode(['status' => 'error', 'message' => 'Missing phone parameter']));
+// Get and sanitize parameters
+$serial = isset($_GET['serial']) ? $conn->real_escape_string($_GET['serial']) : null;
+$appuser = isset($_GET['appuser']) ? $conn->real_escape_string($_GET['appuser']) : null;
+$phone = isset($_GET['phone']) ? $conn->real_escape_string($_GET['phone']) : null;
+
+if (!$serial && !$appuser && !$phone) {
+    die(json_encode([
+        'status' => 'error',
+        'message' => 'Missing parameter: appuser, serial or phone required',
+        'received_params' => $_GET
+    ]));
 }
 
-// Step 1: Get Appusers linked to the phone
+// Step 1: Get appusers from phone
 $appusers = [];
-$result = $conn->query("SELECT Appuser FROM customer_data WHERE Phone = '$phone'");
-while ($row = $result->fetch_assoc()) {
-    $appusers[] = $row['Appuser'];
-}
-if (empty($appusers)) {
-    echo json_encode(['status' => 'success', 'records' => 0, 'data' => []]);
-    exit;
+if ($phone) {
+    $sqlAppusers = "SELECT Appuser FROM customer_data WHERE Phone = '$phone'";
+    $resAppusers = $conn->query($sqlAppusers);
+    while ($row = $resAppusers->fetch_assoc()) {
+        $appusers[] = $row['Appuser'];
+    }
 }
 
-// Step 2: Get serials for these Appusers from customer_data
+// Step 2: Get all serials for these appusers
 $serials = [];
-$appuser_list = "'" . implode("','", $appusers) . "'";
-$result = $conn->query("SELECT Serial FROM customer_data WHERE Appuser IN ($appuser_list)");
-while ($row = $result->fetch_assoc()) {
-    $serials[] = $row['Serial'];
+if (!empty($appusers)) {
+    $appuserList = implode("','", array_map(fn($a) => $conn->real_escape_string($a), $appusers));
+    $sqlSerials = "SELECT Serial FROM customer_data WHERE Appuser IN ('$appuserList')";
+    $resSerials = $conn->query($sqlSerials);
+    while ($row = $resSerials->fetch_assoc()) {
+        $serials[] = $row['Serial'];
+    }
 }
+
+if ($serial) {
+    $serials[] = $serial;
+}
+
+if ($appuser) {
+    $sqlSerials = "SELECT Serial FROM customer_data WHERE Appuser = '$appuser'";
+    $resSerials = $conn->query($sqlSerials);
+    while ($row = $resSerials->fetch_assoc()) {
+        $serials[] = $row['Serial'];
+    }
+}
+
+$serials = array_unique($serials);
+
 if (empty($serials)) {
-    echo json_encode(['status' => 'success', 'records' => 0, 'data' => []]);
+    echo json_encode([
+        'status' => 'success',
+        'records' => 0,
+        'data' => []
+    ]);
     exit;
 }
 
-// Step 3: Get latest inverter data from inverter_data_now
-$serial_list = "'" . implode("','", $serials) . "'";
-$query = "SELECT * FROM inverter_data_now WHERE serial IN ($serial_list)";
-$result = $conn->query($query);
+// Step 3: Get inverter_data_now entries for each serial
+$serialList = implode("','", array_map(fn($s) => $conn->real_escape_string($s), $serials));
+$sqlData = "SELECT * FROM inverter_data_now WHERE serial IN ('$serialList')";
+$result = $conn->query($sqlData);
 
 $data = [];
 while ($row = $result->fetch_assoc()) {
     $data[] = $row;
 }
 
+// Return response
 echo json_encode([
     'status' => 'success',
     'records' => count($data),
@@ -52,4 +96,3 @@ echo json_encode([
 ], JSON_PRETTY_PRINT);
 
 $conn->close();
-?>
