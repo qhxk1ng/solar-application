@@ -15,36 +15,55 @@
       --offline-color: #E53E3E;
       --online-color: #38A169;
       --fault-color: #DD6B20;
+      --sidebar-width: 250px;
     }
 
     * {
       margin: 0;
       padding: 0;
       box-sizing: border-box;
-      font-family: 'Segoe UI', sans-serif;
+      font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
     }
 
     body {
       background-color: var(--light-gray);
-      padding: 20px;
       color: var(--text-color);
+      min-height: 100vh;
+      display: flex;
     }
 
-    h1 {
+    .main-content {
+      flex: 1;
+      padding: 40px;
+    }
+
+    .header {
+      margin-bottom: 32px;
+    }
+
+    .header h1 {
+      font-size: 24px;
+      font-weight: 700;
       color: var(--primary-color);
-      margin-bottom: 10px;
+      margin-bottom: 8px;
     }
 
-    p {
+    .header p {
       color: var(--dark-gray);
-      margin-bottom: 20px;
+      font-size: 16px;
+    }
+
+    .table-container {
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+      overflow: hidden;
+      margin-bottom: 24px;
     }
 
     table {
       width: 100%;
       border-collapse: collapse;
-      background-color: white;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
     }
 
     th {
@@ -52,6 +71,7 @@
       color: white;
       padding: 12px 16px;
       text-align: left;
+      font-weight: 600;
     }
 
     td {
@@ -59,62 +79,84 @@
       border-bottom: 1px solid var(--gray);
     }
 
-    tr:nth-child(even) td {
-      background-color: var(--primary-light);
+    tr:last-child td {
+      border-bottom: none;
     }
 
     .status-online {
       color: var(--online-color);
-      font-weight: bold;
+      font-weight: 600;
     }
 
     .status-offline {
       color: var(--offline-color);
-      font-weight: bold;
+      font-weight: 600;
     }
 
     .status-fault {
       color: var(--fault-color);
-      font-weight: bold;
+      font-weight: 600;
+    }
+
+    .total-row {
+      background-color: var(--primary-light);
+      font-weight: 600;
     }
 
     .btn {
-      margin-top: 20px;
-      padding: 10px 20px;
+      display: inline-block;
+      padding: 12px 24px;
       background-color: var(--primary-color);
       color: white;
       border: none;
-      border-radius: 5px;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: 600;
       cursor: pointer;
+      transition: background-color 0.2s;
+      text-decoration: none;
     }
 
     .btn:hover {
       background-color: #5a52e0;
     }
+
+    .btn-container {
+      text-align: center;
+      margin-top: 24px;
+    }
   </style>
 </head>
 <body>
-  <h1>Inverter Details</h1>
-  <p id="phoneHeading">Loading data...</p>
+  <div class="main-content">
+    <div class="header">
+      <h1>Inverter Details</h1>
+      <p id="phoneHeading">Loading data...</p>
+    </div>
 
-  <table id="phoneTable">
-    <thead>
-      <tr>
-        <th>No</th>
-        <th>Serial</th>
-        <th>Customer</th>
-        <th>Model</th>
-        <th>Capacity (KW)</th>
-        <th>Fault</th>
-        <th>Status</th>
-        <th>Today (kWh)</th>
-        <th>Total (kWh)</th>
-      </tr>
-    </thead>
-    <tbody></tbody>
-  </table>
+    <div class="table-container">
+      <table id="phoneTable">
+        <thead>
+          <tr>
+            <th>No</th>
+            <th>Serial</th>
+            <th>Customer</th>
+            <th>Model</th>
+            <th>Capacity (KW)</th>
+            <th>Fault</th>
+            <th>Status</th>
+            <th>Today (kWh)</th>
+            <th>Total (kWh)</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
 
-  <button class="btn" onclick="history.back()">Back</button>
+    <div class="btn-container">
+      <button class="btn" onclick="history.back()">Back</button>
+    </div>
+  </div>
 
   <script>
     async function loadPhoneData() {
@@ -179,7 +221,7 @@
       });
 
       const totalRow = `
-        <tr style="font-weight: bold; background-color: var(--primary-light);">
+        <tr class="total-row">
           <td>Total</td>
           <td>-</td>
           <td>-</td>
