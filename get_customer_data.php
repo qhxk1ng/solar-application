@@ -2,6 +2,7 @@
 // Enable error reporting
 ini_set('display_errors', 1);
 error_reporting(E_ALL);
+header('Content-Type: application/json');
 
 // Database credentials
 $host = 'database-1.cnq840u8mfa7.us-east-2.rds.amazonaws.com';
@@ -15,9 +16,8 @@ $conn = new mysqli($host, $user, $password, $dbname);
 // Check connection
 if ($conn->connect_error) {
     die(json_encode([
-        'status' => 'error', 
+        'status' => 'error',
         'message' => 'Database connection failed: ' . $conn->connect_error,
-        'debug' => ['host' => $host, 'user' => $user, 'db' => $dbname]
     ]));
 }
 
@@ -26,7 +26,7 @@ $serial = isset($_GET['serial']) ? $conn->real_escape_string($_GET['serial']) : 
 $appuser = isset($_GET['appuser']) ? $conn->real_escape_string($_GET['appuser']) : null;
 $phone = isset($_GET['phone']) ? $conn->real_escape_string($_GET['phone']) : null;
 
-// Validate at least one parameter exists
+// If all parameters are missing
 if (!$serial && !$appuser && !$phone) {
     die(json_encode([
         'status' => 'error',
@@ -35,26 +35,26 @@ if (!$serial && !$appuser && !$phone) {
     ]));
 }
 
-// Build SQL query using the correct column name (Appuser)
-$sql = "SELECT * FROM customer_data WHERE ";
+// Build query conditions
 $conditions = [];
 
 if ($serial) {
-    $conditions[] = "Serial = '$serial'";
+    $conditions[] = "JSON_UNQUOTE(data->'$.Serial') = '$serial'";
 }
 
 if ($appuser) {
-    $conditions[] = "Appuser = '$appuser'"; // Using the exact column name from your schema
+    $conditions[] = "JSON_UNQUOTE(data->'$.Customer') = '$appuser'";
 }
 
 if ($phone) {
-    $conditions[] = "Phone = '$phone'";
+    $conditions[] = "JSON_UNQUOTE(data->'$.Phone') = '$phone'";
 }
 
-$sql .= implode(' OR ', $conditions);
+// Combine query
+$sql = "SELECT * FROM inverter_data WHERE " . implode(' OR ', $conditions);
 
-// Add debug logging
-error_log("Executing query: " . $sql);
+// Debug log (optional)
+error_log("Executing query: $sql");
 
 // Execute query
 $result = $conn->query($sql);
@@ -67,21 +67,26 @@ if (!$result) {
     ]));
 }
 
+// Build response
 $data = [];
 while ($row = $result->fetch_assoc()) {
+    // Also decode the JSON field for easier use in frontend
+    $row['data'] = json_decode($row['data'], true);
     $data[] = $row;
 }
 
-// Return response
 echo json_encode([
     'status' => 'success',
     'records' => count($data),
     'data' => $data,
     'query_info' => [
-        'appuser_param' => $appuser,
-        'rows_returned' => count($data)
+        'conditions' => $conditions,
+        'params' => [
+            'serial' => $serial,
+            'appuser' => $appuser,
+            'phone' => $phone
+        ]
     ]
 ], JSON_PRETTY_PRINT);
 
 $conn->close();
-?>
