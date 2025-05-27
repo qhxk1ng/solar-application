@@ -303,6 +303,17 @@ if (json_last_error() === JSON_ERROR_NONE && isset($dataArray['Serial'])) {
             }
         }
     
+// Try to get Appuser from customer_data based on Serial
+if (!isset($dataArray['Appuser']) && isset($dataArray['Serial'])) {
+    $serialEscaped = $conn->real_escape_string($dataArray['Serial']);
+    $resultApp = $conn->query("SELECT Appuser FROM customer_data WHERE Serial = '$serialEscaped' LIMIT 1");
+
+    if ($resultApp && $resultApp->num_rows > 0) {
+        $rowApp = $resultApp->fetch_assoc();
+        $dataArray['Appuser'] = $rowApp['Appuser'];
+        $jsonData = json_encode($dataArray, JSON_PRETTY_PRINT); // update JSON with Appuser
+    }
+}
 
        $jsonStr = $conn->real_escape_string($jsonData);
 
