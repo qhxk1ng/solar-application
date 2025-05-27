@@ -34,25 +34,27 @@ if (!$serial && !$appuser && !$phone) {
     ]));
 }
 
-// Step 1: Get appusers from phone
 $appusers = [];
 if ($phone) {
     $sqlAppusers = "SELECT DISTINCT Appuser FROM customer_data WHERE Phone = '$phone'";
     $resAppusers = $conn->query($sqlAppusers);
-    while ($row = $resAppusers->fetch_assoc()) {
-        $appusers[] = $row['Appuser'];
+    if ($resAppusers) {
+        while ($row = $resAppusers->fetch_assoc()) {
+            $appusers[] = $row['Appuser'];
+        }
     }
 }
 
-// Step 2: Get all serials for these appusers
 $serials = [];
 if (!empty($appusers)) {
     $quotedAppusers = array_map(fn($a) => "'" . $conn->real_escape_string($a) . "'", $appusers);
     $appuserList = implode(",", $quotedAppusers);
     $sqlSerials = "SELECT DISTINCT Serial FROM customer_data WHERE Appuser IN ($appuserList)";
     $resSerials = $conn->query($sqlSerials);
-    while ($row = $resSerials->fetch_assoc()) {
-        $serials[] = $row['Serial'];
+    if ($resSerials) {
+        while ($row = $resSerials->fetch_assoc()) {
+            $serials[] = $row['Serial'];
+        }
     }
 }
 
@@ -61,10 +63,13 @@ if ($serial) {
 }
 
 if ($appuser) {
-    $sqlSerials = "SELECT DISTINCT Serial FROM customer_data WHERE Appuser = '$appuser'";
+    $escapedAppuser = $conn->real_escape_string($appuser);
+    $sqlSerials = "SELECT DISTINCT Serial FROM customer_data WHERE Appuser = '$escapedAppuser'";
     $resSerials = $conn->query($sqlSerials);
-    while ($row = $resSerials->fetch_assoc()) {
-        $serials[] = $row['Serial'];
+    if ($resSerials) {
+        while ($row = $resSerials->fetch_assoc()) {
+            $serials[] = $row['Serial'];
+        }
     }
 }
 
@@ -79,15 +84,16 @@ if (empty($serials)) {
     exit;
 }
 
-// Step 3: Get inverter_data_now entries for each serial
 $quotedSerials = array_map(fn($s) => "'" . $conn->real_escape_string($s) . "'", $serials);
 $serialList = implode(",", $quotedSerials);
 $sqlData = "SELECT * FROM inverter_data_now WHERE serial IN ($serialList)";
 $result = $conn->query($sqlData);
 
 $data = [];
-while ($row = $result->fetch_assoc()) {
-    $data[] = $row;
+if ($result) {
+    while ($row = $result->fetch_assoc()) {
+        $data[] = $row;
+    }
 }
 
 // Return response
