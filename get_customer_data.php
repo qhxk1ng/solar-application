@@ -40,15 +40,15 @@ $sql = "SELECT * FROM inverter_data WHERE ";
 $conditions = [];
 
 if ($serial) {
-    $conditions[] = "serial = '$serial'";
+    $conditions[] = "Serial = '$serial'";
 }
 
 if ($appuser) {
-    $conditions[] = "apppass = '$appuser'"; // Using the exact column name from your schema
+    $conditions[] = "Appuser = '$appuser'"; // Using the exact column name from your schema
 }
 
 if ($phone) {
-    $conditions[] = "phone = '$phone'";
+    $conditions[] = "Phone = '$phone'";
 }
 
 $sql .= implode(' OR ', $conditions);
