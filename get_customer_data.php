@@ -37,7 +37,7 @@ if (!$serial && !$appuser && !$phone) {
 // Step 1: Get appusers from phone
 $appusers = [];
 if ($phone) {
-    $sqlAppusers = "SELECT Appuser FROM customer_data WHERE Phone = '$phone'";
+    $sqlAppusers = "SELECT DISTINCT Appuser FROM customer_data WHERE Phone = '$phone'";
     $resAppusers = $conn->query($sqlAppusers);
     while ($row = $resAppusers->fetch_assoc()) {
         $appusers[] = $row['Appuser'];
@@ -47,8 +47,9 @@ if ($phone) {
 // Step 2: Get all serials for these appusers
 $serials = [];
 if (!empty($appusers)) {
-    $appuserList = implode("','", array_map(fn($a) => $conn->real_escape_string($a), $appusers));
-    $sqlSerials = "SELECT Serial FROM customer_data WHERE Appuser IN ('$appuserList')";
+    $quotedAppusers = array_map(fn($a) => "'" . $conn->real_escape_string($a) . "'", $appusers);
+    $appuserList = implode(",", $quotedAppusers);
+    $sqlSerials = "SELECT DISTINCT Serial FROM customer_data WHERE Appuser IN ($appuserList)";
     $resSerials = $conn->query($sqlSerials);
     while ($row = $resSerials->fetch_assoc()) {
         $serials[] = $row['Serial'];
@@ -60,7 +61,7 @@ if ($serial) {
 }
 
 if ($appuser) {
-    $sqlSerials = "SELECT Serial FROM customer_data WHERE Appuser = '$appuser'";
+    $sqlSerials = "SELECT DISTINCT Serial FROM customer_data WHERE Appuser = '$appuser'";
     $resSerials = $conn->query($sqlSerials);
     while ($row = $resSerials->fetch_assoc()) {
         $serials[] = $row['Serial'];
@@ -79,8 +80,9 @@ if (empty($serials)) {
 }
 
 // Step 3: Get inverter_data_now entries for each serial
-$serialList = implode("','", array_map(fn($s) => $conn->real_escape_string($s), $serials));
-$sqlData = "SELECT * FROM inverter_data_now WHERE serial IN ('$serialList')";
+$quotedSerials = array_map(fn($s) => "'" . $conn->real_escape_string($s) . "'", $serials);
+$serialList = implode(",", $quotedSerials);
+$sqlData = "SELECT * FROM inverter_data_now WHERE serial IN ($serialList)";
 $result = $conn->query($sqlData);
 
 $data = [];
