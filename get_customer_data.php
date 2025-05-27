@@ -1,4 +1,5 @@
 <?php
+// ===== get_customer_data.php =====
 ini_set('display_errors', 1);
 error_reporting(E_ALL);
 
@@ -8,9 +9,8 @@ $password = 'zeroday3259';
 $dbname = 'dbsolar';
 
 $conn = new mysqli($host, $user, $password, $dbname);
-
 if ($conn->connect_error) {
-    die(json_encode(['status' => 'error', 'message' => 'DB connection failed']));
+    die(json_encode(['status' => 'error', 'message' => 'Database connection failed', 'debug' => $conn->connect_error]));
 }
 
 $serial = isset($_GET['serial']) ? $conn->real_escape_string($_GET['serial']) : null;
@@ -18,56 +18,39 @@ $appuser = isset($_GET['appuser']) ? $conn->real_escape_string($_GET['appuser'])
 $phone = isset($_GET['phone']) ? $conn->real_escape_string($_GET['phone']) : null;
 
 if (!$serial && !$appuser && !$phone) {
-    die(json_encode([
-        'status' => 'error',
-        'message' => 'Missing parameter: appuser, serial or phone required'
-    ]));
+    die(json_encode(['status' => 'error', 'message' => 'Missing parameter: appuser, serial or phone required']));
 }
 
-// If phone is given, get ALL associated appusers
-$appusers = [];
+$matchedAppusers = [];
 if ($phone) {
-    $q = "SELECT DISTINCT Appuser FROM customer_data WHERE Phone = '$phone'";
-    $res = $conn->query($q);
+    $res = $conn->query("SELECT Appuser FROM customer_data WHERE Phone = '$phone'");
     while ($row = $res->fetch_assoc()) {
-        $appusers[] = $conn->real_escape_string($row['Appuser']);
-    }
-
-    if (empty($appusers)) {
-        die(json_encode(['status' => 'error', 'message' => 'Phone not found']));
+        $matchedAppusers[] = $conn->real_escape_string($row['Appuser']);
     }
 }
 
-// Build SQL
-$sql = "SELECT * FROM inverter_data WHERE ";
 $conditions = [];
-
 if ($serial) {
-    $conditions[] = "JSON_UNQUOTE(data->'$.Serial') = '$serial'";
+    $conditions[] = "JSON_UNQUOTE(JSON_EXTRACT(data, '$.Serial')) = '$serial'";
 }
 if ($appuser) {
-    $conditions[] = "JSON_UNQUOTE(data->'$.Customer') = '$appuser'";
+    $conditions[] = "JSON_UNQUOTE(JSON_EXTRACT(data, '$.Appuser')) = '$appuser'";
 }
-if ($phone && count($appusers)) {
-    $escaped = array_map(function($u) { return "'$u'"; }, $appusers);
-    $in = implode(",", $escaped);
-    $conditions[] = "JSON_UNQUOTE(data->'$.Customer') IN ($in)";
+if ($phone && count($matchedAppusers)) {
+    $orAppuser = array_map(fn($a) => "JSON_UNQUOTE(JSON_EXTRACT(data, '$.Appuser')) = '$a'", $matchedAppusers);
+    $conditions[] = '(' . implode(' OR ', $orAppuser) . ')';
 }
 
-$sql .= implode(" OR ", $conditions);
-
-// Debug log
-error_log("Executing SQL: $sql");
+$sql = "SELECT JSON_UNQUOTE(data) AS json_data FROM inverter_data WHERE " . implode(' OR ', $conditions);
 
 $result = $conn->query($sql);
 if (!$result) {
-    die(json_encode(['status' => 'error', 'message' => 'Query failed', 'sql' => $sql]));
+    die(json_encode(['status' => 'error', 'message' => 'Query failed', 'sql' => $sql, 'error' => $conn->error]));
 }
 
 $data = [];
 while ($row = $result->fetch_assoc()) {
-    $json = json_decode($row['data'], true);
-    if ($json) $data[] = $json;
+    $data[] = json_decode($row['json_data'], true);
 }
 
 echo json_encode([
