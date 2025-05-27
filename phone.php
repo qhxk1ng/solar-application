@@ -32,6 +32,53 @@
       display: flex;
     }
 
+    .sidebar {
+      width: var(--sidebar-width);
+      background: white;
+      box-shadow: 2px 0 10px rgba(0, 0, 0, 0.05);
+      padding: 40px 20px;
+      display: none;
+    }
+
+    .sidebar-header {
+      margin-bottom: 40px;
+      text-align: center;
+    }
+
+    .sidebar-header h2 {
+      color: var(--primary-color);
+      font-size: 20px;
+    }
+
+    .nav-menu {
+      list-style: none;
+    }
+
+    .nav-item {
+      margin-bottom: 8px;
+    }
+
+    .nav-link {
+      display: flex;
+      align-items: center;
+      padding: 12px 16px;
+      border-radius: 8px;
+      color: var(--text-color);
+      text-decoration: none;
+      transition: all 0.2s;
+    }
+
+    .nav-link:hover, .nav-link.active {
+      background-color: var(--primary-light);
+      color: var(--primary-color);
+    }
+
+    .nav-link i {
+      margin-right: 12px;
+      width: 20px;
+      text-align: center;
+    }
+
     .main-content {
       flex: 1;
       padding: 40px;
@@ -125,15 +172,75 @@
       text-align: center;
       margin-top: 24px;
     }
+
+    .mobile-menu-btn {
+      display: none;
+      position: fixed;
+      top: 20px;
+      left: 20px;
+      background: var(--primary-color);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 10px;
+      z-index: 1000;
+    }
+
+    @media (min-width: 992px) {
+      .sidebar {
+        display: block;
+      }
+    }
+
+    @media (max-width: 991px) {
+      .mobile-menu-btn {
+        display: block;
+      }
+      .sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        height: 100vh;
+        z-index: 999;
+        transform: translateX(-100%);
+        transition: transform 0.3s ease;
+      }
+      .sidebar.open {
+        transform: translateX(0);
+      }
+      .main-content {
+        padding: 80px 24px 24px;
+      }
+    }
+
+    @media (max-width: 768px) {
+      th, td {
+        padding: 8px 12px;
+        font-size: 14px;
+      }
+    }
   </style>
 </head>
 <body>
+  <button class="mobile-menu-btn" id="menuToggle">☰</button>
+  <div class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <h2>SolarApp</h2>
+    </div>
+    <ul class="nav-menu">
+      <li class="nav-item"><a href="#" class="nav-link active"><i>📊</i> Dashboard</a></li>
+      <li class="nav-item"><a href="#" class="nav-link"><i>➕</i> Create New Plant</a></li>
+      <li class="nav-item"><a href="#" class="nav-link"><i>👤</i> View Account Info</a></li>
+      <li class="nav-item"><a href="#" class="nav-link"><i>⚙️</i> Settings</a></li>
+      <li class="nav-item"><a href="#" class="nav-link"><i>📈</i> Reports</a></li>
+      <li class="nav-item"><a href="#" class="nav-link"><i>🔔</i> Notifications</a></li>
+    </ul>
+  </div>
   <div class="main-content">
     <div class="header">
       <h1>Inverter Details</h1>
       <p id="phoneHeading">Loading data...</p>
     </div>
-
     <div class="table-container">
       <table id="phoneTable">
         <thead>
@@ -152,20 +259,23 @@
         <tbody></tbody>
       </table>
     </div>
-
     <div class="btn-container">
       <button class="btn" onclick="history.back()">Back</button>
     </div>
   </div>
-
   <script>
+    const menuToggle = document.getElementById('menuToggle');
+    const sidebar = document.getElementById('sidebar');
+    menuToggle.addEventListener('click', () => {
+      sidebar.classList.toggle('open');
+    });
+
     async function loadPhoneData() {
       const urlParams = new URLSearchParams(window.location.search);
       const phone = urlParams.get('phone');
       if (!phone) return;
 
       document.getElementById('phoneHeading').innerText = `Phone: ${phone}`;
-
       const response = await fetch(`http://indexinformatics.in/get_customer_data.php?phone=${phone}`);
       const result = await response.json();
 
