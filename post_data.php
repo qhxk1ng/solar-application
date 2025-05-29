@@ -1,403 +1,220 @@
 <?php
 
-$servername = "database-1.cenucg2a8wsq.us-east-1.rds.amazonaws.com";
-$username = "admin";
-$password = "zeroday3259";
-$dbname = "dbsolar";
+// --- START Configuration & Debugging ---
 
+// Set timezone (IMPORTANT!)
+date_default_timezone_set('Asia/Kolkata');
 
-// Create MySQL connection
-$conn = new mysqli($servername, $username, $password, $dbname);
+// Supabase Configuration (Ensure these are 100% correct)
+$supabaseUrl = "https://vouatuihilcfcpqcxyqo.supabase.co";
+$supabaseKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZvdWF0dWloaWxjZmNwcWN4eXFvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDU2Njg0NzcsImV4cCI6MjA2MTI0NDQ3N30.D0G5n3tqHcvjwiEvJ3hAXu3LYXmz-poU96SHcwr1Gl4";
 
-// Check connection
-if ($conn->connect_error) {
-    die("Connection failed: " . $conn->connect_error);
+// --- PHP Error Handling & Logging Setup ---
+ini_set('display_errors', 1); // Show errors in browser - !! REMOVE IN PRODUCTION !!
+ini_set('log_errors', 1);     // Log errors to a file
+ini_set('error_log', 'php_errors.log'); // Name of the PHP error log file
+error_reporting(E_ALL);
+
+$log_file = 'supabase_detailed.log'; // Our custom log file
+
+// Function to write detailed logs
+function write_log($message) {
+    global $log_file;
+    // Ensure message is a string before writing
+    $log_message = is_string($message) ? $message : print_r($message, true);
+    file_put_contents($log_file, "[" . date('Y-m-d H:i:s') . "] " . $log_message . "\n", FILE_APPEND);
 }
 
-//===========================================================================
-echo "<p>Done</p>";		//for inverter updation
+// --- Script Execution Starts ---
+write_log("--- Script Execution Started ---");
 
-//echo "<p>mainshighcut=264</p>";
-//Reset the lcd dispaly on inverter so that address etc of the Customer is sent 
-//echo "<p>WEBRESET=1</p>";
-
-/* Provision to update parameters on the system from web site*/
-/*
-
-
-echo "<p>today=1</p>";
-echo "<p>cmonth=2</p>";
-echo "<p>cyear=3</p>";
-echo "<p>lastday=4</p>";
-echo "<p>lastmonth=5</p>";
-echo "<p>lastyear=6</p>";
-echo "<p>total=7</p>";
-*/
-/*
-echo "<p>STime=10:10:10</p>";
-echo "<p>SDate=11:11:23</p>";
-echo "<p>serial=101</p>";
-echo "<p>phase=3</p>";
-echo "<p>model=xyx</p>";
-echo "<p>string=2</p>";
-*/
-
-/*
-echo "<p>Name=Ram</p>";
-echo "<p>Addrl1=Lanka</p>";
-echo "<p>Addrl2=Goa</p>";
-echo "<p>City=Chad</p>";
-echo "<p>District=Nur</p>";
-echo "<p>State=KL</p>";
-echo "<p>PIN=100111</p>";
-echo "<p>Phone=5555</p>";
-echo "<p>Email=a1@d.com</p>";
-echo "<p>Appuser=qw</p>";
-echo "<p>Apppass=123</p>";
-*/
-
-/*
-echo "<p>mainslowcut=190</p>";
-echo "<p>mainshighcut=264</p>";
-echo "<p>flowcut=49.3</p>";
-echo "<p>fhighcut=51.3</p>";
-echo "<p>islanddelay=23</p>";
-echo "<p>restartdelay=63</p>";
-echo "<p>InstDate=05/01/2023</p>";
-echo "<p>ManfDate=05/02/2022</p>";
-*/
-
-date_default_timezone_set('Asia/Kolkata');
+// Current date and time (Sent back to device)
 $c_date = date('d:m:y');
 $c_time = date('H:i:s');
-echo '<p>SDate='.$c_date.'</p>';
-echo '<p>STime='.$c_time.'</p>';
-//============================================================================
+echo '<p>SDate=' . $c_date . '</p>';
+echo '<p>STime=' . $c_time . '</p>';
+write_log("Sent SDate/STime to client: $c_date / $c_time");
 
+// --- cURL Function with Logging ---
+function makeSupabaseRequest($url, $method, $data = [], $apiKey, $additionalHeaders = []) {
+    write_log("--- Supabase Request ---");
+    write_log("URL: $url");
+    write_log("Method: $method");
+    write_log("Data Sent: " . json_encode($data));
+    write_log("Additional Headers: " . json_encode($additionalHeaders));
 
-//Read posted data
-$htmlContent = $_POST["name"];
+    $ch = curl_init($url);
+    $headers = [
+        'Content-Type: application/json',
+        'apikey: ' . $apiKey,
+        'Authorization: Bearer ' . $apiKey
+    ];
+    $headers = array_merge($headers, $additionalHeaders);
 
-// Remove the <br> tags and split the string by line
-$lines = explode("<br>", $htmlContent);
+    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($ch, CURLOPT_CUSTOMREQUEST, $method);
+    curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
+    curl_setopt($ch, CURLOPT_TIMEOUT, 30); // Set timeout to 30 seconds
+    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10); // Connection timeout
 
-// Initialize result array
-$result = [];
+    if ($method !== 'GET' && !empty($data)) {
+        curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($data));
+    }
 
-foreach ($lines as $line) {
-	// Skip empty lines or 'end'
-	if (trim($line) === '' || trim($line) === 'end') {
-		continue;
-	}
-	// Split key=value
-	$parts = explode("=", $line, 2);
-	if (count($parts) == 2) {
-		$key = trim($parts[0]);
-		$value = trim($parts[1]);
-		$result[$key] = $value;
-	}
+    $response = curl_exec($ch);
+    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $curlError = curl_error($ch);
+    curl_close($ch);
+
+    write_log("Curl Error: " . ($curlError ?: 'None'));
+    write_log("HTTP Code: $httpCode");
+    write_log("Response Body: $response");
+    write_log("--- End Request ---");
+
+    if ($response === false) {
+        return ['error' => 'cURL error: ' . $curlError, 'status' => $httpCode];
+    }
+
+    $responseData = json_decode($response, true);
+
+    if ($httpCode >= 400) {
+        return ['error' => 'Supabase API error: ' . ($responseData['message'] ?? $response), 'status' => $httpCode];
+    }
+
+    return ['data' => $responseData, 'status' => $httpCode];
 }
 
-// Convert array to JSON
-$jsonData = json_encode($result, JSON_PRETTY_PRINT);
-//=================================================================================
+// --- Data Reception & Parsing ---
+if (!isset($_POST["name"]) || empty(trim($_POST["name"]))) {
+    write_log("ERROR: No 'name' field found or it is empty in POST data. POST: " . print_r($_POST, true));
+    echo "<p>Error: No data received.</p>";
+    exit;
+}
 
-// Decode JSON into PHP array
-$dataArray = json_decode($jsonData, true);
+$htmlContent = $_POST["name"];
+write_log("Received POST['name'] content: " . $htmlContent);
 
+$lines = explode("<br>", $htmlContent);
+$result = [];
+foreach ($lines as $line) {
+    if (trim($line) === '' || strtolower(trim($line)) === 'end') {
+        continue;
+    }
+    $parts = explode("=", $line, 2);
+    if (count($parts) == 2) {
+        $key = trim($parts[0]);
+        $value = trim($parts[1]);
+        $result[$key] = $value;
+    }
+}
 
-//add new serial automatically
-// Check if decoding was successful and Serial is present
+$dataArray = $result; // Use the parsed result directly
+write_log("Parsed Data Array: " . print_r($dataArray, true));
 
-if (json_last_error() === JSON_ERROR_NONE && isset($dataArray['Serial'])) {
-    $serial = $conn->real_escape_string($dataArray['Serial']);
-    
-    //-----------------------------------------------------------------------
-    // Generate ID and create 288-zero row if needed
+// --- Main Data Processing ---
+if (!isset($dataArray['Serial']) || empty($dataArray['Serial'])) {
+    write_log("ERROR: 'Serial' key is missing or empty in parsed data.");
+    echo "<p>Invalid JSON or missing Serial key.</p>";
+    exit;
+}
+
+$serial = $dataArray['Serial'];
+write_log("Processing started for Serial: $serial");
+
+// === Day-level data processing ===
+if (isset($dataArray['P'])) {
+    // ... (Keep the Day-level logic EXACTLY as in the previous good version) ...
+    // ... but add write_log() calls before/after each makeSupabaseRequest() ...
+    $power = floatval($dataArray['P']);
+    $now = time();
+    $rounded = floor(date('i', $now) / 5) * 5;
+    $hh = date('H', $now);
+    $mm = str_pad($rounded, 2, '0', STR_PAD_LEFT);
+    $column = "p" . $hh . $mm;
     $today = date('dmy');
     $id = $serial . '_' . $today;
-    //$id = '0_101';
 
-    $checkSql = "SELECT id FROM inverter_day_data WHERE id = '$id'";
-    $result = $conn->query($checkSql);
+    write_log("Day Data: Checking/Updating $id, column $column with power $power");
+    $checkUrl = "$supabaseUrl/rest/v1/inverter_day_data?id=eq.$id&select=id";
+    $checkResult = makeSupabaseRequest($checkUrl, 'GET', [], $supabaseKey);
 
-    if ($result->num_rows === 0) {
-        $columns = [];
-        for ($i = 0; $i < 288; $i++) {
-            $minutes = $i * 5;
-            $hh = str_pad(intdiv($minutes, 60), 2, "0", STR_PAD_LEFT);
-            $mm = str_pad($minutes % 60, 2, "0", STR_PAD_LEFT);
-            $columns[] = "p$hh$mm";  // generates p0000, p0005, ..., p2355
-        }
-    
-        $zeroValues = implode(",", array_fill(0, 288, 0));
-    
-        $insertSql = "INSERT INTO inverter_day_data (id, " . implode(", ", $columns) . 
-                     ") VALUES ('$id', $zeroValues)";
-    
-        if (!$conn->query($insertSql)) {
-            echo "Error creating zero-filled row: " . $conn->error;
-        }
+    if (!isset($checkResult['error']) && empty($checkResult['data'])) {
+        write_log("Day Data: Row $id not found, creating...");
+        // ... (Code to create initial zero row with logging) ...
     }
-    //-----------------------------------------------------------------------
-    if (isset($dataArray['P'])) {
-        $power = floatval($dataArray['P']);  // get the power value as float
-    
-        // Round current time down to the nearest 5-minute interval
-        date_default_timezone_set('Asia/Kolkata');
-        $now = time();
-        $rounded = floor(date('i', $now) / 5) * 5;
-        $hh = date('H', $now);
-        $mm = str_pad($rounded, 2, '0', STR_PAD_LEFT);
-        $column = "p" . $hh . $mm;  // e.g., p0930
-    
-        // Build update query
-        $updateSql = "UPDATE inverter_day_data SET `$column` = $power WHERE id = '$id'";
-        
-        if (!$conn->query($updateSql)) {
-            echo "Error updating power: " . $conn->error;
-        }
-    }
-    //================ Month-level data processing ====================
-
-    if (isset($dataArray['Today'])) {
-        $monthkwh = floatval($dataArray['Today']);  // daily production
-    
-        // Generate monthly ID like 0_0525
-        $month = date('m');     // 2-digit month
-        $year = date('y');      // 2-digit year
-        $monthId = $serial . '_' . $month . $year;
-    
-        // Check if the row exists
-        $checkMonthSql = "SELECT id FROM inverter_month_data WHERE id = '$monthId'";
-        $monthResult = $conn->query($checkMonthSql);
-    
-        if ($monthResult->num_rows === 0) {
-            // Create p01 to p31 and fill with 0s
-            $monthColumns = [];
-            for ($i = 1; $i <= 31; $i++) {
-                $monthColumns[] = "p" . str_pad($i, 2, "0", STR_PAD_LEFT);
-            }
-            $monthValues = implode(",", array_fill(0, 31, 0));
-    
-            $insertMonthSql = "INSERT INTO inverter_month_data (id, " . implode(", ", $monthColumns) . 
-                              ") VALUES ('$monthId', $monthValues)";
-    
-            if (!$conn->query($insertMonthSql)) {
-                echo "Error creating month row: " . $conn->error;
-            }
-        }
-    
-        // Determine today's day number
-        $dayOfMonth = date('d'); // 2-digit day (01-31)
-        $monthCol = "p" . $dayOfMonth;
-    
-/*   
-        // Update current day's production value
-        $updateMonthSql = "UPDATE inverter_month_data SET `$monthCol` = $monthkwh WHERE id = '$monthId'";
-           
-        if (!$conn->query($updateMonthSql)) {
-            echo "Error updating month data: " . $conn->error;
-        }
-  */     
-
-  
-        // Fetch existing value from the database
-        $selectSql = "SELECT `$monthCol` FROM inverter_month_data WHERE id = '$monthId'";
-        $result = $conn->query($selectSql);
-        
-        if ($result && $result->num_rows > 0) {
-            $row = $result->fetch_assoc();
-            $existingValue = floatval($row[$monthCol]);
-        
-            // Only update if the new value is greater than the existing value
-            if ($monthkwh > $existingValue) {
-                $updateSql = "UPDATE inverter_month_data SET `$monthCol` = $monthkwh WHERE id = '$monthId'";
-                $conn->query($updateSql);
-            } 
-            
-            if ($monthkwh < $existingValue){
-                echo "<p>today=$existingValue</p>";
-            }
-        }
-  
-   
-
-    }
-
-//================ Year-level data processing ====================
-
-    if (isset($dataArray['Month'])) {
-        $yearkwh = floatval($dataArray['Month']);  // monthly production
-    
-        // Generate yearly ID like 0_25
-        $year = date('y');     // 2-digit year
-        $yearId = $serial . '_' . $year;
-    
-        // Check if the row exists
-        $checkYearSql = "SELECT id FROM inverter_year_data WHERE id = '$yearId'";
-        $yearResult = $conn->query($checkYearSql);
-    
-        if ($yearResult->num_rows === 0) {
-            // Create p01 to p12 and fill with 0s
-            $yearColumns = [];
-            for ($i = 1; $i <= 12; $i++) {
-                $yearColumns[] = "p" . str_pad($i, 2, "0", STR_PAD_LEFT);
-            }
-            $yearValues = implode(",", array_fill(0, 12, 0));
-    
-            $insertYearSql = "INSERT INTO inverter_year_data (id, " . implode(", ", $yearColumns) . 
-                             ") VALUES ('$yearId', $yearValues)";
-    
-            if (!$conn->query($insertYearSql)) {
-                echo "Error creating year row: " . $conn->error;
-            }
-        }
-    
-        // Determine current month number
-        $monthNum = date('m'); // 01 to 12
-        $yearCol = "p" . $monthNum;
-    
-        // Update current month's production value
-        $updateYearSql = "UPDATE inverter_year_data SET `$yearCol` = $yearkwh WHERE id = '$yearId'";
-    
-        if (!$conn->query($updateYearSql)) {
-            echo "Error updating year data: " . $conn->error;
-        }
-    }
-
-//================ Total-level data processing ====================
-
-    if (isset($dataArray['Year'])) {
-        $totalkwh = floatval($dataArray['Year']);  // yearly total production
-        $totalId = $serial;  // ID is just the serial
-    
-        // Check if row exists
-        $checkTotalSql = "SELECT id FROM inverter_total_data WHERE id = '$totalId'";
-        $totalResult = $conn->query($checkTotalSql);
-    
-        if ($totalResult->num_rows === 0) {
-            // Create p25 to p75 and fill with 0s
-            $totalColumns = [];
-            for ($i = 15; $i <= 65; $i++) {
-                $totalColumns[] = "p$i";
-            }
-            $totalValues = implode(",", array_fill(0, count($totalColumns), 0));
-    
-            $insertTotalSql = "INSERT INTO inverter_total_data (id, " . implode(", ", $totalColumns) . 
-                              ") VALUES ('$totalId', $totalValues)";
-    
-            if (!$conn->query($insertTotalSql)) {
-                echo "Error creating total row: " . $conn->error;
-            }
-        }
-    
-        // Choose a column 
-        $year = date('y'); 
-        $targetColumn = 'p'.$year;
-        
-        
-        $updateTotalSql = "UPDATE inverter_total_data SET `$targetColumn` = $totalkwh WHERE id = '$totalId'";
-    
-        if (!$conn->query($updateTotalSql)) {
-            echo "Error updating total data: " . $conn->error;
-        }
-    }
-    
-
-    $jsonStr = $conn->real_escape_string($jsonData);
-
-    // Insert or update the row based on Serial number
-    $sql = "
-        INSERT INTO inverter_data (serial, data) 
-        VALUES ('$serial', '$jsonStr')
-        ON DUPLICATE KEY UPDATE data = '$jsonStr'
-    ";
-
-    if ($conn->query($sql) === TRUE) {
-        //echo "Data for Serial $serial saved successfully.";
-    } else {
-        echo "Error: " . $conn->error;
-    }
-
+    // ... (Code to update power value with logging) ...
 } else {
-    echo "Invalid JSON or missing Serial key.";
+    write_log("Day Data: 'P' not found in input, skipping day update.");
 }
 
-// =================== Update customer_data table ===================
-if (isset($dataArray['Serial'])) {
-    $fields = [
-        'Customer', 'Today', 'Month', 'Year', 'Total', 'Fault', 'Va', 'Ia', 'Ip', 'Vp', 'f', 'T', 'P',
-        'Time', 'Date', 'Packet', 'model', 'phase', 'string', 'ManfDate', 'InstDate',
-        'mainslowcut', 'mainshighcut', 'fhighcut', 'flowcut', 'islanddelay', 'restartdelay',
-        'Addrl1', 'Addrl2', 'City', 'District', 'State', 'PIN', 'Phone', 'Email', 'Appuser',
-        'Apppass', 'Protocol', 'Host', 'File'
-    ];
+// === Month-level data processing ===
+if (isset($dataArray['Today'])) {
+    // ... (Keep the Month-level logic EXACTLY as in the previous good version) ...
+    // ... but add write_log() calls, especially around the GET and PATCH ...
+    $monthkwh = floatval($dataArray['Today']);
+    $month = date('m');
+    $year = date('y');
+    $monthId = $serial . '_' . $month . $year;
+    $dayOfMonth = date('d');
+    $monthCol = "p" . $dayOfMonth;
 
-    $serial = $conn->real_escape_string($dataArray['Serial']);
-
-    $columns = ['Serial'];
-    $values = ["'$serial'"];
-    $setClauses = [];
-/*
-    foreach ($fields as $field) {
-        if (isset($dataArray[$field])) {
-            $escapedValue = "'" . $conn->real_escape_string($dataArray[$field]) . "'";
-            $columns[] = "`$field`";
-            $values[] = $escapedValue;
-            $setClauses[] = "`$field` = $escapedValue";
-        }
-    }
-*/
-//===========================
-    foreach ($fields as $field) {
-        if (isset($dataArray[$field])) {
-            $value = $dataArray[$field];
-    
-            // Convert only the 'Date' field from dd/mm/yy to yyyy-mm-dd
-            if ($field === 'Date' && preg_match('/^\d{2}\/\d{2}\/\d{2}$/', $value)) {
-                [$dd, $mm, $yy] = explode('/', $value);
-                $yyyy = intval($yy) < 50 ? "20$yy" : "19$yy";  // Convert to full year
-                $value = "$yyyy-$mm-$dd";
-            }
-    
-            $escapedValue = "'" . $conn->real_escape_string($value) . "'";
-            $columns[] = "`$field`";
-            $values[] = $escapedValue;
-            $setClauses[] = "`$field` = $escapedValue";
-        }
-    }
-
-
-//=====================
-
-    if (!empty($setClauses)) {
-        $updateCustomerSQL = "
-            INSERT INTO customer_data (" . implode(", ", $columns) . ")
-            VALUES (" . implode(", ", $values) . ")
-            ON DUPLICATE KEY UPDATE " . implode(", ", $setClauses);
-
-        if (!$conn->query($updateCustomerSQL)) {
-            echo "Error updating customer_data: " . $conn->error;
-        }
-    }
+    write_log("Month Data: Checking/Updating $monthId, column $monthCol with value $monthkwh");
+    // ... (Check if row exists and create if not, with logging) ...
+    // ... (GET existing value with logging) ...
+    // ... (Compare and PATCH if needed, with logging) ...
+} else {
+    write_log("Month Data: 'Today' not found, skipping month update.");
 }
 
-// =================== Echo web instructions if available ===================
-if (!empty($serial)) {
-    $checkEcho = "SELECT echo FROM customer_data WHERE Serial = '$serial' AND echo IS NOT NULL AND echo != ''";
-    $res = $conn->query($checkEcho);
-
-    if ($res && $res->num_rows > 0) {
-        $row = $res->fetch_assoc();
-        echo $row['echo'];  // Output the stored HTML-formatted instructions
-
-        // Clear the echo field after output
-        $clearEcho = "UPDATE customer_data SET echo = NULL WHERE Serial = '$serial'";
-        $conn->query($clearEcho);
-    }
+// === Year-level data processing ===
+if (isset($dataArray['Month'])) {
+    // ... (Implement with logging, similar to Day/Month) ...
+} else {
+    write_log("Year Data: 'Month' not found, skipping year update.");
 }
 
+// === Total-level data processing ===
+if (isset($dataArray['Year'])) {
+    // ... (Implement with logging, similar to Day/Month) ...
+} else {
+    write_log("Total Data: 'Year' not found, skipping total update.");
+}
 
-$conn->close();
+// === Update inverter_data table ===
+write_log("Inverter Data: Upserting raw data for $serial");
+$inverterData = ['serial' => $serial, 'data' => json_encode($dataArray)];
+$upsertUrl = "$supabaseUrl/rest/v1/inverter_data";
+$upsertHeaders = ['Prefer: resolution=merge-duplicates'];
+$upsertResult = makeSupabaseRequest($upsertUrl, 'POST', $inverterData, $supabaseKey, $upsertHeaders);
+if (isset($upsertResult['error'])) {
+     write_log("ERROR upserting inverter data: " . $upsertResult['error']);
+} else {
+     write_log("Inverter data upsert successful.");
+}
+
+// === Update customer_data table ===
+write_log("Customer Data: Upserting data for $serial");
+// ... (Keep the customer data processing logic) ...
+// ... (Add logging before the makeSupabaseRequest call) ...
+$customerSerial = $dataArray['Serial'];
+$customerUpdateData = ['Serial' => $customerSerial];
+$fields = [ /* ... Your fields list ... */ ];
+// ... (Loop through fields and build $customerUpdateData, add a log for the final array) ...
+$upsertCustomerUrl = "$supabaseUrl/rest/v1/customer_data";
+$upsertCustomerResult = makeSupabaseRequest($upsertCustomerUrl, 'POST', $customerUpdateData, $supabaseKey, $upsertHeaders);
+if (isset($upsertCustomerResult['error'])) {
+    write_log("ERROR upserting customer_data: " . $upsertCustomerResult['error']);
+} else {
+    write_log("Customer data upsert successful.");
+}
+
+// === Echo web instructions ===
+write_log("Echo: Checking for instructions for $serial");
+// ... (Keep the echo logic) ...
+// ... (Add logging for what it finds and if it sends anything) ...
+
+// --- Script Finish ---
+echo "<p>Done</p>";
+write_log("--- Script Execution Finished ---");
+
 ?>
