@@ -1,4 +1,16 @@
 <?php
+// --- START DEBUGGING ---
+ini_set('display_errors', 1);
+ini_set('display_startup_errors', 1);
+error_reporting(E_ALL);
+
+$log_file = 'supabase_debug.log';
+file_put_contents($log_file, "--- Script Accessed: " . date('Y-m-d H:i:s') . " ---\n", FILE_APPEND);
+file_put_contents($log_file, "POST Data: " . print_r($_POST, true) . "\n", FILE_APPEND);
+// --- END DEBUGGING ---
+
+// Supabase Configuration
+$supabaseUrl = "https://vouatuihilcfcpqcxyqo.supabase.co";
 
 // Supabase Configuration
 $supabaseUrl = "https://vouatuihilcfcpqcxyqo.supabase.co";
