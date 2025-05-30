@@ -3,74 +3,60 @@
 ini_set('display_errors', 1);
 error_reporting(E_ALL);
 
-// Supabase Configuration
-$supabaseUrl = "https://vouatuihilcfcpqcxyqo.supabase.co";
-$supabaseKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZvdWF0dWloaWxjZmNwcWN4eXFvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDU2Njg0NzcsImV4cCI6MjA2MTI0NDQ3N30.D0G5n3tqHcvjwiEvJ3hAXu3LYXmz-poU96SHcwr1Gl4";
+// Database credentials
+$host = 'database-1.cenucg2a8wsq.us-east-1.rds.amazonaws.com';
+$user = 'admin';
+$password = 'zeroday3259';
+$dbname = 'dbsolar';
 
-// Table name in Supabase
-$table = 'customer_data';
 
-// Filters from query params
-$serial  = isset($_GET['serial'])  ? $_GET['serial']  : null;
-$appuser = isset($_GET['appuser']) ? $_GET['appuser'] : null;
-$phone   = isset($_GET['phone'])   ? $_GET['phone']   : null;
 
-// Build the filter query
-$queryParams = [];
+// Create connection
+$conn = new mysqli($host, $user, $password, $dbname);
 
+// Check connection
+if ($conn->connect_error) {
+    die(json_encode(['status' => 'error', 'message' => 'Database connection failed: ' . $conn->connect_error]));
+}
+
+// Check for filters
+$serial  = isset($_GET['serial'])  ? $conn->real_escape_string($_GET['serial'])  : null;
+$appuser = isset($_GET['appuser']) ? $conn->real_escape_string($_GET['appuser']) : null;
+$phone   = isset($_GET['phone'])   ? $conn->real_escape_string($_GET['phone'])   : null;
+
+// Build SQL query based on filters
 if ($serial !== null) {
-    $queryParams[] = "Serial=eq.$serial";
+    $sql = "SELECT * FROM customer_data WHERE Serial = '$serial'";
 } elseif ($appuser !== null) {
-    $queryParams[] = "Appuser=eq.$appuser";
+    $sql = "SELECT * FROM customer_data WHERE Appuser = '$appuser'";
 } elseif ($phone !== null) {
-    $queryParams[] = "Phone=eq.$phone";
+    $sql = "SELECT * FROM customer_data WHERE Phone = '$phone'";
+} else {
+    $sql = "SELECT * FROM customer_data";
 }
 
-// Construct final URL
-$endpoint = "$supabaseUrl/rest/v1/$table";
-if (!empty($queryParams)) {
-    $endpoint .= '?' . implode('&', $queryParams);
-}
+// Execute query
+$result = $conn->query($sql);
+$data = [];
 
-// Initialize cURL
-$ch = curl_init($endpoint);
+if ($result && $result->num_rows > 0) {
+    while ($row = $result->fetch_assoc()) {
+        $data[] = $row;
+    }
 
-curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-curl_setopt($ch, CURLOPT_HTTPHEADER, [
-    "apikey: $supabaseKey",
-    "Authorization: Bearer $supabaseKey",
-    "Content-Type: application/json"
-]);
-
-$response = curl_exec($ch);
-
-if (curl_errno($ch)) {
     echo json_encode([
-        'status' => 'error',
-        'message' => 'cURL error: ' . curl_error($ch)
-    ]);
-    exit;
-}
-
-$httpStatus = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-curl_close($ch);
-
-if ($httpStatus !== 200) {
+        'status' => 'success',
+        'records' => count($data),
+        'data' => $data
+    ], JSON_PRETTY_PRINT);
+} else {
     echo json_encode([
-        'status' => 'error',
-        'message' => "Supabase returned status $httpStatus",
-        'response' => $response
+        'status' => 'success',
+        'records' => 0,
+        'data' => []
     ]);
-    exit;
 }
 
-// Decode JSON response
-$data = json_decode($response, true);
-
-echo json_encode([
-    'status' => 'success',
-    'records' => count($data),
-    'data' => $data
-], JSON_PRETTY_PRINT);
-
+// Close connection
+$conn->close();
 ?>
