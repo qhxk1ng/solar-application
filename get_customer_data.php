@@ -1,76 +1,62 @@
 <?php
-header('Content-Type: application/json');
+// Enable error reporting
+ini_set('display_errors', 1);
+error_reporting(E_ALL);
 
-// Supabase Configuration
-$supabaseUrl = "https://vouatuihilcfcpqcxyqo.supabase.co";
-$supabaseKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...";
-$log_file = 'supabase_detailed.log';
+// Database credentials
+$host = 'database-1.cenucg2a8wsq.us-east-1.rds.amazonaws.com';
+$user = 'admin';
+$password = 'zeroday3259';
+$dbname = 'dbsolar';
 
-// Logging
-function write_log($message) {
-    global $log_file;
-    $log_message = is_string($message) ? $message : print_r($message, true);
-    file_put_contents($log_file, "[" . date('Y-m-d H:i:s') . "] " . $log_message . "\n", FILE_APPEND);
+
+
+// Create connection
+$conn = new mysqli($host, $user, $password, $dbname);
+
+// Check connection
+if ($conn->connect_error) {
+    die(json_encode(['status' => 'error', 'message' => 'Database connection failed: ' . $conn->connect_error]));
 }
 
-// Supabase Request
-function makeSupabaseRequest($url, $method, $data = [], $apiKey, $additionalHeaders = []) {
-    $ch = curl_init($url);
-    $headers = [
-        'Content-Type: application/json',
-        'apikey: ' . $apiKey,
-        'Authorization: Bearer ' . $apiKey
-    ];
-    $headers = array_merge($headers, $additionalHeaders);
+// Check for filters
+$serial  = isset($_GET['serial'])  ? $conn->real_escape_string($_GET['serial'])  : null;
+$appuser = isset($_GET['appuser']) ? $conn->real_escape_string($_GET['appuser']) : null;
+$phone   = isset($_GET['phone'])   ? $conn->real_escape_string($_GET['phone'])   : null;
 
-    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-    curl_setopt($ch, CURLOPT_CUSTOMREQUEST, $method);
-    curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
-    curl_setopt($ch, CURLOPT_TIMEOUT, 30);
-    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
-
-    if ($method !== 'GET' && !empty($data)) {
-        curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($data));
-    }
-
-    $response = curl_exec($ch);
-    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    $curlError = curl_error($ch);
-    curl_close($ch);
-
-    if ($response === false) {
-        return ['error' => 'cURL error: ' . $curlError, 'status' => $httpCode];
-    }
-
-    $responseData = json_decode($response, true);
-    if ($httpCode >= 400) {
-        return ['error' => 'Supabase API error: ' . ($responseData['message'] ?? $response), 'status' => $httpCode];
-    }
-
-    return ['data' => $responseData, 'status' => $httpCode];
-}
-
-// --- Main Logic ---
-if (!isset($_GET['id'])) {
-    echo json_encode(["error" => "Missing id"]);
-    exit();
-}
-
-$id = $_GET['id'];
-write_log("Fetching customer data for id: $id");
-
-// Supabase GET request to 'customer_data' table
-$url = "$supabaseUrl/rest/v1/customer_data?id=eq.$id";
-$result = makeSupabaseRequest($url, 'GET', [], $supabaseKey);
-
-if (isset($result['error'])) {
-    echo json_encode(["error" => $result['error']]);
-    write_log("Error fetching customer data: " . $result['error']);
-} elseif (!empty($result['data'])) {
-    echo json_encode($result['data'][0]); // Assuming only one record per id
-    write_log("Customer data fetched successfully.");
+// Build SQL query based on filters
+if ($serial !== null) {
+    $sql = "SELECT * FROM customer_data WHERE Serial = '$serial'";
+} elseif ($appuser !== null) {
+    $sql = "SELECT * FROM customer_data WHERE Appuser = '$appuser'";
+} elseif ($phone !== null) {
+    $sql = "SELECT * FROM customer_data WHERE Phone = '$phone'";
 } else {
-    echo json_encode(["error" => "No data found"]);
-    write_log("No customer data found for id: $id");
+    $sql = "SELECT * FROM customer_data";
 }
+
+// Execute query
+$result = $conn->query($sql);
+$data = [];
+
+if ($result && $result->num_rows > 0) {
+    while ($row = $result->fetch_assoc()) {
+        $data[] = $row;
+    }
+
+    echo json_encode([
+        'status' => 'success',
+        'records' => count($data),
+        'data' => $data
+    ], JSON_PRETTY_PRINT);
+} else {
+    echo json_encode([
+        'status' => 'success',
+        'records' => 0,
+        'data' => []
+    ]);
+}
+
+// Close connection
+$conn->close();
 ?>
