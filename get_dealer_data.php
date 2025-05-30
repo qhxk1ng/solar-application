@@ -1,13 +1,76 @@
 <?php
-$conn = new mysqli("database-1.cenucg2a8wsq.us-east-1.rds.amazonaws.com", "admin", "zeroday3259", "dbsolar");
-if ($conn->connect_error) {
-    die("[]");
+header('Content-Type: application/json');
+
+// Supabase Configuration
+$supabaseUrl = "https://vouatuihilcfcpqcxyqo.supabase.co";
+$supabaseKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...";
+$log_file = 'supabase_detailed.log';
+
+// Logging
+function write_log($message) {
+    global $log_file;
+    $log_message = is_string($message) ? $message : print_r($message, true);
+    file_put_contents($log_file, "[" . date('Y-m-d H:i:s') . "] " . $log_message . "\n", FILE_APPEND);
 }
-$result = $conn->query("SELECT * FROM dealer_data");
-$data = [];
-while ($row = $result->fetch_assoc()) {
-    $data[] = $row;
+
+// Supabase Request
+function makeSupabaseRequest($url, $method, $data = [], $apiKey, $additionalHeaders = []) {
+    $ch = curl_init($url);
+    $headers = [
+        'Content-Type: application/json',
+        'apikey: ' . $apiKey,
+        'Authorization: Bearer ' . $apiKey
+    ];
+    $headers = array_merge($headers, $additionalHeaders);
+
+    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($ch, CURLOPT_CUSTOMREQUEST, $method);
+    curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
+    curl_setopt($ch, CURLOPT_TIMEOUT, 30);
+    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
+
+    if ($method !== 'GET' && !empty($data)) {
+        curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($data));
+    }
+
+    $response = curl_exec($ch);
+    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $curlError = curl_error($ch);
+    curl_close($ch);
+
+    if ($response === false) {
+        return ['error' => 'cURL error: ' . $curlError, 'status' => $httpCode];
+    }
+
+    $responseData = json_decode($response, true);
+    if ($httpCode >= 400) {
+        return ['error' => 'Supabase API error: ' . ($responseData['message'] ?? $response), 'status' => $httpCode];
+    }
+
+    return ['data' => $responseData, 'status' => $httpCode];
 }
-echo json_encode($data);
-$conn->close();
+
+// --- Main Logic ---
+if (!isset($_GET['id'])) {
+    echo json_encode(["error" => "Missing id"]);
+    exit();
+}
+
+$id = $_GET['id'];
+write_log("Fetching dealer data for id: $id");
+
+// Supabase GET request to 'dealer_data' table
+$url = "$supabaseUrl/rest/v1/dealer_data?id=eq.$id";
+$result = makeSupabaseRequest($url, 'GET', [], $supabaseKey);
+
+if (isset($result['error'])) {
+    echo json_encode(["error" => $result['error']]);
+    write_log("Error fetching dealer data: " . $result['error']);
+} elseif (!empty($result['data'])) {
+    echo json_encode($result['data'][0]); // Assuming only one record per id
+    write_log("Dealer data fetched successfully.");
+} else {
+    echo json_encode(["error" => "No data found"]);
+    write_log("No dealer data found for id: $id");
+}
 ?>
