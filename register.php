@@ -358,16 +358,22 @@ function generateDealerCode($companyName, $conn) {
                             <option value="dealer" <?php if(isset($_POST['role']) && $_POST['role'] === 'dealer') echo 'selected'; ?>>Dealer</option>
                         </select>
                     </div>
-
+                                       
+                    
                     <div id="ownerFields" style="display:none;">
                         <div class="form-group">
                             <label for="owner_company">Company Name</label>
                             <select name="owner_company" id="owner_company">
-                                <option value="">Select Company</option>
-                                <option value="SolarCorp">SolarCorp</option>
-                                <option value="SunEnergy">SunEnergy</option>
-                                <option value="GreenPower">GreenPower</option>
-                                <!-- Add your actual companies here -->
+                            <?php
+                    $conn = getDbConnection();
+                    $sql = "SELECT * FROM dealer_data ORDER BY name ASC";
+                    $result = $conn->query($sql);
+                   if ($result && $result->num_rows > 0) {
+                     while ($row = $result->fetch_assoc()) { 
+                        ?>
+                                <option value="<?php echo  $row['dealer_code']; ?>"><?php echo  $row['name']; ?></option>
+                                <?php }
+                   } ?>
                             </select>
                         </div>
                     </div>
