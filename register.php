@@ -9,24 +9,27 @@ use PHPMailer\PHPMailer\Exception;
 
 session_start();
 
-$conn = new mysqli(
-    "database-1.cenucg2a8wsq.us-east-1.rds.amazonaws.com",
-    "admin",
-    "zeroday3259",
-    "dbsolar"
-);
-
-if ($conn->connect_error) {
-    die("Connection failed: " . $conn->connect_error);
-}
-
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
+    // Handle OTP verification first
     if (isset($_POST['verify_otp'])) {
         if ($_POST['otp'] == $_SESSION['registration_otp']) {
+            $conn = new mysqli(
+                "database-1.cenucg2a8wsq.us-east-1.rds.amazonaws.com",
+                "admin",
+                "zeroday3259",
+                "dbsolar"
+            );
+
+            if ($conn->connect_error) {
+                die("Connection failed: " . $conn->connect_error);
+            }
+
+            // Retrieve registration data from session
             $role = $_SESSION['registration_role'];
             $email = $_SESSION['registration_email'];
             $username = $email;
             $password = $_SESSION['registration_password'];
+           
 
             if ($role === "dealer") {
                 $phone = $_SESSION['registration_phone'];
@@ -35,38 +38,35 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
                 $stmt = $conn->prepare("INSERT INTO dealer_data (dealer_code, phone, name, password, email) VALUES (?, ?, ?, ?, ?)");
                 $stmt->bind_param("sssss", $dealerCode, $phone, $company, $password, $email);
-                $stmt->execute();
+                if (!$stmt->execute()) {
+                    echo "Error: " . $stmt->error;
+                    exit;
+                }
 
                 $dealer_id = $conn->insert_id;
 
                 $userStmt = $conn->prepare("INSERT INTO users (username, password, email, role, dealer_id) VALUES (?, ?, ?, ?, ?)");
                 $userStmt->bind_param("ssssi", $username, $password, $email, $role, $dealer_id);
-                $userStmt->execute();
-            } else {
-                $company_name = $_SESSION['registration_owner_company'];
-
-                // Get dealer_id from selected company
-                $dealerStmt = $conn->prepare("SELECT id FROM dealer_data WHERE name = ? LIMIT 1");
-                $dealerStmt->bind_param("s", $company_name);
-                $dealerStmt->execute();
-                $dealerResult = $dealerStmt->get_result();
-
-                if ($dealerResult->num_rows === 0) {
-                    echo "<script>alert('Invalid dealer selected.'); window.location.href='register.php';</script>";
+                if (!$userStmt->execute()) {
+                    echo "Error: " . $userStmt->error;
                     exit;
                 }
-
-                $dealerRow = $dealerResult->fetch_assoc();
-                $dealer_id = $dealerRow['id'];
-
-                $stmt = $conn->prepare("INSERT INTO users (username, password, email, role, dealer_id) VALUES (?, ?, ?, ?, ?)");
-                $stmt->bind_param("ssssi", $username, $password, $email, $role, $dealer_id);
-                $stmt->execute();
+            } else {
+                $dealer_cd = $_SESSION['dealer_code'];
+                $stmt = $conn->prepare("INSERT INTO users (username, password, email, role, dealer_id) VALUES (?, ?, ?, ?)");
+                $stmt->bind_param("ssss", $username, $password, $email, $role, $dealer_cd);
+                if (!$stmt->execute()) {
+                    echo "Error: " . $stmt->error;
+                    exit;
+                }
             }
 
-            // Cleanup session
-            session_unset();
-            session_destroy();
+            unset($_SESSION['registration_role']);
+            unset($_SESSION['registration_email']);
+            unset($_SESSION['registration_password']);
+            unset($_SESSION['registration_otp']);
+            unset($_SESSION['registration_phone']);
+            unset($_SESSION['registration_company']);
 
             echo "<script>alert('Registration successful!'); window.location.href='login_new.php';</script>";
             exit;
@@ -74,18 +74,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             $otp_error = "Invalid OTP. Please try again.";
         }
     } else {
-        // Email uniqueness check
-        $email = $_POST['email'];
-        $checkStmt = $conn->prepare("SELECT id FROM users WHERE email = ? LIMIT 1");
-        $checkStmt->bind_param("s", $email);
-        $checkStmt->execute();
-        $result = $checkStmt->get_result();
-
-        if ($result->num_rows > 0) {
-            echo "<script>alert('Email already exists. Please use a different email.'); window.location.href='register.php';</script>";
-            exit;
-        }
-
+        // Handle registration form submission
         if ($_POST['password'] !== $_POST['confirm_password']) {
             $password_error = "Passwords do not match";
         } else {
@@ -94,35 +83,39 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             $_SESSION['registration_role'] = $_POST['role'];
             $_SESSION['registration_email'] = $_POST['email'];
             $_SESSION['registration_password'] = password_hash($_POST['password'], PASSWORD_BCRYPT);
-
+          
             if ($_POST['role'] === "dealer") {
                 $_SESSION['registration_phone'] = $_POST['phone'];
                 $_SESSION['registration_company'] = $_POST['company_name'];
             }
-            if ($_POST['role'] === "customer") {
-                $_SESSION['registration_owner_company'] = $_POST['owner_company'];
+            if ($_POST['role'] === "owner") {
+                $_SESSION['registration_phone'] = $_POST['phone'];
+                $_SESSION['dealer_code'] = $_POST['Dealcode'];
             }
 
-            // Send OTP
+            $to = $_POST['email'];
+
+            // Send OTP email using PHPMailer
             $mail = new PHPMailer(true);
             try {
                 $mail->isSMTP();
-                $mail->Host       = 'smtp.gmail.com';
+                $mail->Host       = 'smtp.gmail.com';   
                 $mail->SMTPAuth   = true;
-                $mail->Username   = 'index.verifcation@gmail.com';
-                $mail->Password   = 'qdaq znig dlhw yvro';
+                $mail->Username   = 'index.verifcation@gmail.com';         // Your Gmail
+                $mail->Password   = 'qdaq znig dlhw yvro';                  // Your Gmail app password
                 $mail->SMTPSecure = PHPMailer::ENCRYPTION_SMTPS;
                 $mail->Port       = 465;
 
                 $mail->setFrom('index.verification@gmail.com', 'Index Solar System');
-                $mail->addAddress($email);
+                $mail->addAddress($to);
+
                 $mail->isHTML(true);
                 $mail->Subject = 'Your Verification Code';
                 $mail->Body    = "Dear User,<br><br>Your verification code is: <strong>$otp</strong><br><br>Thanks,<br>Solar System Team";
-                $mail->send();
 
+                $mail->send();
                 $otp_sent = true;
-                $email_for_otp = $email;
+                $email_for_otp = $_POST['email'];
             } catch (Exception $e) {
                 echo "OTP could not be sent. Mailer Error: {$mail->ErrorInfo}";
                 exit;
@@ -132,7 +125,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 }
 
 function generateDealerCode($companyName, $conn) {
-    $words = preg_split("/\s+/"," . " strtoupper($companyName));
+    $words = preg_split("/\s+/", strtoupper($companyName));
     $abbr = '';
     foreach ($words as $word) {
         $abbr .= substr($word, 0, 3);
