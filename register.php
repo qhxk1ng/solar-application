@@ -365,6 +365,12 @@ function generateDealerCode($companyName, $conn) {
                             <label for="owner_company">Company Name</label>
                             <select name="owner_company" id="owner_company">
                             <?php
+                            $conn = new mysqli(
+                                "database-1.cenucg2a8wsq.us-east-1.rds.amazonaws.com",
+                                "admin",
+                                "zeroday3259",
+                                "dbsolar"
+                            );
                     $sql = "SELECT * FROM dealer_data ORDER BY name ASC";
                     $result = $conn->query($sql);
                     echo  $result;
