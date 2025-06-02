@@ -9,8 +9,12 @@ use PHPMailer\PHPMailer\Exception;
 
 session_start();
 
+$otp_sent = false;
+$otp_error = '';
+$password_error = '';
+
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    // Handle OTP verification first
+    // Handle OTP verification
     if (isset($_POST['verify_otp'])) {
         if ($_POST['otp'] == $_SESSION['registration_otp']) {
             $conn = new mysqli(
@@ -58,12 +62,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 }
             }
 
-            unset($_SESSION['registration_role']);
-            unset($_SESSION['registration_email']);
-            unset($_SESSION['registration_password']);
-            unset($_SESSION['registration_otp']);
-            unset($_SESSION['registration_phone']);
-            unset($_SESSION['registration_company']);
+            session_unset();
 
             echo "<script>alert('Registration successful!'); window.location.href='login_new.php';</script>";
             exit;
@@ -88,16 +87,15 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
             $to = $_POST['email'];
 
-            // Send OTP email using PHPMailer
             $mail = new PHPMailer(true);
             try {
                 $mail->isSMTP();
                 $mail->Host       = 'smtp.gmail.com';
                 $mail->SMTPAuth   = true;
-                $mail->Username   = 'index.verification@gmail.com';         // ⬅️ Your Gmail
-                $mail->Password   = 'qdaq znig dlhw yvro';           // ⬅️ Your Gmail app password
+                $mail->Username   = 'index.verification@gmail.com';
+                $mail->Password   = 'qdaq znig dlhw yvro';
                 $mail->SMTPSecure = PHPMailer::ENCRYPTION_SMTPS;
-                $mail->Port       = 587;
+                $mail->Port       = 465;
 
                 $mail->setFrom('index.verification@gmail.com', 'Index Solar System');
                 $mail->addAddress($to);
@@ -108,7 +106,6 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
                 $mail->send();
                 $otp_sent = true;
-                $email_for_otp = $_POST['email'];
             } catch (Exception $e) {
                 echo "OTP could not be sent. Mailer Error: {$mail->ErrorInfo}";
                 exit;
@@ -141,3 +138,59 @@ function generateDealerCode($companyName, $conn) {
     return $abbr . str_pad($next, 3, '0', STR_PAD_LEFT);
 }
 ?>
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Register</title>
+</head>
+<body>
+    <h2>Solar System Registration</h2>
+
+    <?php if ($otp_sent): ?>
+        <form method="post">
+            <label>Enter OTP sent to <?= htmlspecialchars($_SESSION['registration_email']) ?>:</label><br>
+            <input type="text" name="otp" required>
+            <br>
+            <?php if ($otp_error) echo "<p style='color:red;'>$otp_error</p>"; ?>
+            <button type="submit" name="verify_otp">Verify OTP</button>
+        </form>
+    <?php else: ?>
+        <form method="post">
+            <label>Email:</label><br>
+            <input type="email" name="email" required><br>
+
+            <label>Password:</label><br>
+            <input type="password" name="password" required><br>
+
+            <label>Confirm Password:</label><br>
+            <input type="password" name="confirm_password" required><br>
+            <?php if ($password_error) echo "<p style='color:red;'>$password_error</p>"; ?>
+
+            <label>Role:</label><br>
+            <select name="role" onchange="toggleDealerFields(this.value)" required>
+                <option value="customer">Customer</option>
+                <option value="dealer">Dealer</option>
+            </select><br>
+
+            <div id="dealerFields" style="display:none;">
+                <label>Company Name:</label><br>
+                <input type="text" name="company_name"><br>
+
+                <label>Phone:</label><br>
+                <input type="text" name="phone"><br>
+            </div>
+
+            <br>
+            <button type="submit">Register</button>
+        </form>
+
+        <script>
+            function toggleDealerFields(value) {
+                const dealerFields = document.getElementById('dealerFields');
+                dealerFields.style.display = value === 'dealer' ? 'block' : 'none';
+            }
+        </script>
+    <?php endif; ?>
+</body>
+</html>
