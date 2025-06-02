@@ -53,6 +53,9 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 // Owner registration logic
                 $selected_company_name = $_SESSION['registration_company'];
 
+                var_dump($selected_company_name);
+                exit;
+
                 // Fetch dealer_id of the selected company
                 $stmt = $conn->prepare("SELECT dealer_code FROM dealer_data WHERE LOWER(TRIM(name)) = LOWER(TRIM(?))");
                 $stmt->bind_param("s", $selected_company_name);
