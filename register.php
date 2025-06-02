@@ -381,7 +381,7 @@ function generateDealerCode($companyName, $conn) {
                     if ($result && $result->num_rows > 0) {
                      while ($row = $result->fetch_assoc()) { 
                         ?>
-                                <option value="<?php $_POST['Dealcode'] = $row['dealer_code']; ?>"><?php echo  $row['name']; ?></option>
+                                <option value=""><?php echo  $row['name']; ?></option>
                                 <?php }
                    } ?>
                             </select>
