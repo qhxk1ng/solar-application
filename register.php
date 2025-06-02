@@ -42,10 +42,9 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                     exit;
                 }
 
-                $dealer_id = $conn->insert_id;
+               $userStmt = $conn->prepare("INSERT INTO users (username, password, email, role, dealer_id) VALUES (?, ?, ?, ?, ?)");
+               $userStmt->bind_param("sssss", $username, $password, $email, $role, $dealerCode);
 
-                $userStmt = $conn->prepare("INSERT INTO users (username, password, email, role, dealer_id) VALUES (?, ?, ?, ?, ?)");
-                $userStmt->bind_param("ssssi", $username, $password, $email, $role, $dealer_id);
                 if (!$userStmt->execute()) {
                     echo "Error: " . $userStmt->error;
                     exit;
@@ -68,7 +67,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 }
 
                 $stmt = $conn->prepare("INSERT INTO users (username, password, email, role, dealer_id) VALUES (?, ?, ?, ?, ?)");
-                $stmt->bind_param("ssssi", $username, $password, $email, $role, $dealer_code);
+                $stmt->bind_param("sssss", $username, $password, $email, $role, $dealer_id); // Use $dealer_id as string
+
                 if (!$stmt->execute()) {
                     echo "Error: " . $stmt->error;
                     exit;
@@ -169,8 +169,7 @@ function generateDealerCode($companyName, $conn) {
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Register - Solar System</title>
-    <style>
-        /* Your existing CSS styling here… (same as before, unchanged) */
+    <st
         :root {
             --primary-color: #6C63FF;
             --text-color: #2D3748;
