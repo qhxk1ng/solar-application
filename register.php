@@ -10,6 +10,9 @@ use PHPMailer\PHPMailer\Exception;
 session_start();
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
+    var_dump($_POST);
+    exit;
+
     // Handle OTP verification first
     if (isset($_POST['verify_otp'])) {
         if ($_POST['otp'] == $_SESSION['registration_otp']) {
