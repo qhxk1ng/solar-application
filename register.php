@@ -436,7 +436,7 @@ function generateDealerCode($companyName, $conn) {
                 <div id="ownerFields" style="display:none;">
                 <div class="form-group">
                     <label for="role">Company Name</label>
-                    <select name="role" id="role" onchange="toggleOwnerFields()" required>
+                    <select name="role" id="role" required>
                         <option value="Sun Solar">Sun Solar</option>
                         <option value="Moon Solar">Moon Solar</option>
                         <option value="Star Solar">Star Solar</option>
@@ -484,12 +484,14 @@ function generateDealerCode($companyName, $conn) {
     <script>
     function toggleDealerFields() {
         const role = document.getElementById('role').value;
-        document.getElementById('dealerFields').style.display = role === 'dealer' ? 'block' : 'none';
-    }
-    function toggleOwnerFields() {
-        const role = document.getElementById('role').value;
-        document.getElementById('ownerFields').style.display = role === 'owner' ? 'block' : 'none';
-    }
+        if (role == 'dealer')
+        { 
+         document.getElementById('dealerFields').style.display = role === 'dealer' ? 'block' : 'none';
+        }
+        else if (role == 'owner')
+        {
+          document.getElementById('ownerFields').style.display = role === 'owner' ? 'block' : 'none';
+        }
     
     // Password confirmation validation
     document.getElementById('confirm_password').addEventListener('input', function() {
