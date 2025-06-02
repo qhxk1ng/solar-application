@@ -54,7 +54,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 $selected_company_name = $_SESSION['registration_company'];
 
                 // Fetch dealer_id of the selected company
-                $stmt = $conn->prepare("SELECT dealer_code FROM dealer_data WHERE name = ?");
+                $stmt = $conn->prepare("SELECT dealer_code FROM dealer_data WHERE LOWER(TRIM(name)) = LOWER(TRIM(?))");
                 $stmt->bind_param("s", $selected_company_name);
                 $stmt->execute();
                 $result = $stmt->get_result();
