@@ -120,12 +120,12 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 $mail->SMTPSecure = PHPMailer::ENCRYPTION_SMTPS;
                 $mail->Port       = 465;
 
-                $mail->setFrom('index.verification@gmail.com', 'Index Solar System');
+                $mail->setFrom('index.verifcation@gmail.com', 'Index Solar System');
                 $mail->addAddress($to);
 
                 $mail->isHTML(true);
                 $mail->Subject = 'Your Verification Code';
-                $mail->Body    = "Dear User,<br><br>Your verification code is: <strong>$otp</strong><br><br>Thanks,<br>Solar System Team";
+                $mail->Body    = "Dear User,<br><br>Your verification code is: <strong>$otp</strong><br><br>Thanks,<br>Index Solar System Team";
 
                 $mail->send();
                 $otp_sent = true;
