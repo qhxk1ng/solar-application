@@ -409,7 +409,6 @@ function generateDealerCode($companyName, $conn) {
                 <div class="form-group">
                     <label for="role">Account Type</label>
                     <select name="role" id="role" onchange="toggleDealerFields()" required>
-                        <option>--Select--</option>
                         <option value="customer">Owner</option>
                         <option value="dealer">Dealer</option>
                     </select>
@@ -434,15 +433,18 @@ function generateDealerCode($companyName, $conn) {
                     <?php endif; ?>
                 </div>
                 <div id="ownerFields" style="display:none;">
-                <div class="form-group">
-                    <label for="role">Company Name</label>
-                    <select name="role" id="role" required>
-                        <option value="Sun Solar">Sun Solar</option>
-                        <option value="Moon Solar">Moon Solar</option>
-                        <option value="Star Solar">Star Solar</option>
-                    </select>
+               <div class="form-group">
+                 <label for="owner_company">Company Name</label>
+                   <select name="owner_company" id="owner_company">
+                     <option value="">Select Company</option>
+                       <option value="SolarCorp">SolarCorp</option>
+                        <option value="SunEnergy">SunEnergy</option>
+                         <option value="GreenPower">GreenPower</option>
+                   <!-- Add actual companies here -->
+                </select>
+             </div>
                 </div>
-                    </div>
+
                 
                 <div id="dealerFields" style="display:none;">
                     <div class="form-group">
@@ -484,14 +486,8 @@ function generateDealerCode($companyName, $conn) {
     <script>
     function toggleDealerFields() {
         const role = document.getElementById('role').value;
-        if (role == 'dealer')
-        { 
-         document.getElementById('dealerFields').style.display = role === 'dealer' ? 'block' : 'none';
-        }
-        else if (role == 'owner')
-        {
-          document.getElementById('ownerFields').style.display = role === 'owner' ? 'block' : 'none';
-        }
+        document.getElementById('dealerFields').style.display = role === 'dealer' ? 'block' : 'none';
+    }
     
     // Password confirmation validation
     document.getElementById('confirm_password').addEventListener('input', function() {
