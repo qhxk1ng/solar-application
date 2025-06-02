@@ -364,22 +364,7 @@ function generateDealerCode($companyName, $conn) {
                         <div class="form-group">
                             <label for="owner_company">Company Name</label>
                             <select name="owner_company" id="owner_company">
-                            <?php
-                            $conn = new mysqli(
-                                "database-1.cenucg2a8wsq.us-east-1.rds.amazonaws.com",
-                                "admin",
-                                "zeroday3259",
-                                "dbsolar"
-                            );
-                    $sql = "SELECT * FROM dealer_data ORDER BY name ASC";
-                    $result = $conn->query($sql);
-                    echo  $result;
-                   if ($result && $result->num_rows > 0) {
-                     while ($row = $result->fetch_assoc()) { 
-                        ?>
-                                <option value="<?php echo  $row['dealer_code']; ?>"><?php echo  $row['name']; ?></option>
-                                <?php }
-                   } ?>
+                               <option >Sample </option>
                             </select>
                         </div>
                     </div>
@@ -404,7 +389,22 @@ function generateDealerCode($companyName, $conn) {
                         <label for="password">Password</label>
                         <input type="password" id="password" name="password" placeholder="Enter password" required />
                     </div>
-
+                    <?php
+                            $conn = new mysqli(
+                                "database-1.cenucg2a8wsq.us-east-1.rds.amazonaws.com",
+                                "admin",
+                                "zeroday3259",
+                                "dbsolar"
+                            );
+                    $sql = "SELECT * FROM dealer_data ORDER BY name ASC";
+                    $result = $conn->query($sql);
+                    echo  $result;
+                   if ($result && $result->num_rows > 0) {
+                     while ($row = $result->fetch_assoc()) { 
+                        ?>
+                                <option value="<?php echo  $row['dealer_code']; ?>"><?php echo  $row['name']; ?></option>
+                                <?php }
+                   } ?>
                     <div class="form-group">
                         <label for="confirm_password">Confirm Password</label>
                         <input type="password" id="confirm_password" name="confirm_password" placeholder="Confirm password" required />
