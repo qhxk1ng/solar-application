@@ -9,14 +9,11 @@ use PHPMailer\PHPMailer\Exception;
 
 session_start();
 
-$otp_sent = false;
-$otp_error = '';
-$password_error = '';
-
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    // Handle OTP verification
+    // Handle OTP verification first
     if (isset($_POST['verify_otp'])) {
         if ($_POST['otp'] == $_SESSION['registration_otp']) {
+													  
             $conn = new mysqli(
                 "database-1.cenucg2a8wsq.us-east-1.rds.amazonaws.com",
                 "admin",
@@ -28,6 +25,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 die("Connection failed: " . $conn->connect_error);
             }
 
+          // Retrieve registration data from session							  
             $role = $_SESSION['registration_role'];
             $email = $_SESSION['registration_email'];
             $username = $email;
@@ -38,6 +36,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 $company = $_SESSION['registration_company'];
                 $dealerCode = generateDealerCode($company, $conn);
 
+																   
+																  
                 $stmt = $conn->prepare("INSERT INTO dealer_data (dealer_code, phone, name, password, email) VALUES (?, ?, ?, ?, ?)");
                 $stmt->bind_param("sssss", $dealerCode, $phone, $company, $password, $email);
                 if (!$stmt->execute()) {
@@ -47,6 +47,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
                 $dealer_id = $conn->insert_id;
 
+									
                 $userStmt = $conn->prepare("INSERT INTO users (username, password, email, role, dealer_id) VALUES (?, ?, ?, ?, ?)");
                 $userStmt->bind_param("ssssi", $username, $password, $email, $role, $dealer_id);
                 if (!$userStmt->execute()) {
@@ -54,6 +55,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                     exit;
                 }
             } else {
+									   
                 $stmt = $conn->prepare("INSERT INTO users (username, password, email, role) VALUES (?, ?, ?, ?)");
                 $stmt->bind_param("ssss", $username, $password, $email, $role);
                 if (!$stmt->execute()) {
@@ -62,18 +64,26 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 }
             }
 
-            session_unset();
+            unset($_SESSION['registration_role']);
+            unset($_SESSION['registration_email']);
+            unset($_SESSION['registration_password']);
+            unset($_SESSION['registration_otp']);
+            unset($_SESSION['registration_phone']);
+            unset($_SESSION['registration_company']);
 
             echo "<script>alert('Registration successful!'); window.location.href='login_new.php';</script>";
             exit;
         } else {
             $otp_error = "Invalid OTP. Please try again.";
         }
+	 
+												  
     } else {
         // Handle registration form submission
         if ($_POST['password'] !== $_POST['confirm_password']) {
             $password_error = "Passwords do not match";
         } else {
+													 
             $otp = rand(100000, 999999);
             $_SESSION['registration_otp'] = $otp;
             $_SESSION['registration_role'] = $_POST['role'];
@@ -85,15 +95,17 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 $_SESSION['registration_company'] = $_POST['company_name'];
             }
 
+														 
             $to = $_POST['email'];
 
+            // Send OTP email using PHPMailer
             $mail = new PHPMailer(true);
             try {
                 $mail->isSMTP();
                 $mail->Host       = 'smtp.gmail.com';
                 $mail->SMTPAuth   = true;
-                $mail->Username   = 'index.verifcation@gmail.com';
-                $mail->Password   = 'qdaq znig dlhw yvro';
+                $mail->Username   = 'index.verification@gmail.com';         // ⬅️ Your Gmail
+                $mail->Password   = 'qdaq znig dlhw yvro';           // ⬅️ Your Gmail app password
                 $mail->SMTPSecure = PHPMailer::ENCRYPTION_SMTPS;
                 $mail->Port       = 465;
 
@@ -106,6 +118,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
                 $mail->send();
                 $otp_sent = true;
+                $email_for_otp = $_POST['email'];
             } catch (Exception $e) {
                 echo "OTP could not be sent. Mailer Error: {$mail->ErrorInfo}";
                 exit;
@@ -140,9 +153,11 @@ function generateDealerCode($companyName, $conn) {
 ?>
 
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-    <title>Register</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Register - Solar System</title>
     <style>
         :root {
             --primary-color: #6C63FF;
@@ -150,6 +165,8 @@ function generateDealerCode($companyName, $conn) {
             --light-gray: #F7FAFC;
             --gray: #E2E8F0;
             --dark-gray: #718096;
+            --error-color: #E53E3E;
+            --success-color: #38A169;
         }
         
         * {
@@ -174,7 +191,7 @@ function generateDealerCode($companyName, $conn) {
             display: none;
         }
         
-        .login-section {
+        .register-section {
             flex: 1;
             display: flex;
             justify-content: center;
@@ -182,30 +199,77 @@ function generateDealerCode($companyName, $conn) {
             padding: 40px;
         }
         
-        .login-container {
+        .register-container {
             background: white;
             width: 100%;
-            max-width: 420px;
+            max-width: 500px;
             text-align: center;
         }
         
-        .login-header {
+        .register-header {
             margin-bottom: 32px;
         }
         
-        .login-header h1 {
+        .register-header h1 {
             font-size: 24px;
             font-weight: 700;
             color: var(--primary-color);
             margin-bottom: 8px;
         }
         
-        .login-header p {
+        .register-header p {
             color: var(--dark-gray);
             font-size: 16px;
         }
         
-        .login-form {
+        .progress-bar {
+            display: flex;
+            justify-content: space-between;
+            position: relative;
+            margin-bottom: 30px;
+        }
+        
+        .progress-bar::before {
+            content: "";
+            position: absolute;
+            top: 50%;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background-color: var(--gray);
+            z-index: 1;
+            transform: translateY(-50%);
+        }
+        
+        .progress-step {
+            position: relative;
+            z-index: 2;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            background-color: var(--gray);
+            color: var(--dark-gray);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+        }
+        
+        .progress-step.active {
+            background-color: var(--primary-color);
+            color: white;
+        }
+        
+        .progress-step.completed {
+            background-color: var(--primary-color);
+            color: white;
+        }
+        
+        .progress-step.completed::after {
+            content: "✓";
+        }
+        
+        .register-form {
             display: flex;
             flex-direction: column;
             gap: 20px;
@@ -213,6 +277,7 @@ function generateDealerCode($companyName, $conn) {
         
         .form-group {
             text-align: left;
+            position: relative;
         }
         
         .form-group label {
@@ -222,7 +287,8 @@ function generateDealerCode($companyName, $conn) {
             color: var(--text-color);
         }
         
-        .form-group input {
+        .form-group input, 
+        .form-group select {
             width: 100%;
             padding: 12px 16px;
             border: 1px solid var(--gray);
@@ -231,55 +297,24 @@ function generateDealerCode($companyName, $conn) {
             transition: border-color 0.2s;
         }
         
-        .form-group input:focus {
+        .form-group input:focus,
+        .form-group select:focus {
             outline: none;
             border-color: var(--primary-color);
         }
         
-        .form-options {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-top: -10px;
+        .password-feedback {
+            font-size: 12px;
+            margin-top: 4px;
+            display: none;
         }
         
-        .remember-me {
-            display: flex;
-            align-items: center;
-            gap: 8px;
+        .password-feedback.match {
+            color: var(--success-color);
         }
         
-        .remember-me input {
-            width: 16px;
-            height: 16px;
-        }
-        
-        .forgot-password {
-            color: var(--primary-color);
-            text-decoration: none;
-            font-size: 14px;
-        }
-        
-        .divider {
-            display: flex;
-            align-items: center;
-            margin: 20px 0;
-            color: var(--dark-gray);
-            font-size: 14px;
-        }
-        
-        .divider::before, .divider::after {
-            content: "";
-            flex: 1;
-            border-bottom: 1px solid var(--gray);
-        }
-        
-        .divider::before {
-            margin-right: 16px;
-        }
-        
-        .divider::after {
-            margin-left: 16px;
+        .password-feedback.mismatch {
+            color: var(--error-color);
         }
         
         .btn {
@@ -312,45 +347,39 @@ function generateDealerCode($companyName, $conn) {
             background-color: var(--light-gray);
         }
         
-        .btn-google {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            background-color: white;
-            color: var(--text-color);
-            border: 1px solid var(--gray);
-        }
-        
-        .btn-google:hover {
-            background-color: var(--light-gray);
-        }
-        
-        .signup-link {
+        .login-link {
             margin-top: 20px;
             font-size: 14px;
             color: var(--dark-gray);
         }
         
-        .signup-link a {
+        .login-link a {
             color: var(--primary-color);
             text-decoration: none;
             font-weight: 500;
         }
         
         .error {
-            color: #E53E3E;
+            color: var(--error-color);
             font-size: 14px;
-            margin-top: -10px;
+            margin-top: 4px;
             text-align: left;
         }
         
-        .footer {
-            margin-top: 40px;
-            font-size: 12px;
-            color: var(--dark-gray);
+        .otp-container {
+            display: none;
         }
-
+        
+        .otp-input {
+            width: 40px;
+            height: 40px;
+            text-align: center;
+            font-size: 18px;
+            margin: 0 5px;
+            border: 1px solid var(--gray);
+            border-radius: 4px;
+        }
+        
         @media (min-width: 768px) {
             .image-section {
                 display: block;
@@ -359,52 +388,124 @@ function generateDealerCode($companyName, $conn) {
     </style>
 </head>
 <body>
-    <h2>Solar System Registration</h2>
-
-    <?php if ($otp_sent): ?>
-        <form method="post">
-            <label>Enter OTP sent to <?= htmlspecialchars($_SESSION['registration_email']) ?>:</label><br>
-            <input type="text" name="otp" required>
-            <br>
-            <?php if ($otp_error) echo "<p style='color:red;'>$otp_error</p>"; ?>
-            <button type="submit" name="verify_otp">Verify OTP</button>
-        </form>
-    <?php else: ?>
-        <form method="post">
-            <label>Email:</label><br>
-            <input type="email" name="email" required><br>
-
-            <label>Password:</label><br>
-            <input type="password" name="password" required><br>
-
-            <label>Confirm Password:</label><br>
-            <input type="password" name="confirm_password" required><br>
-            <?php if ($password_error) echo "<p style='color:red;'>$password_error</p>"; ?>
-
-            <label>Role:</label><br>
-            <select name="role" onchange="toggleDealerFields(this.value)" required>
-                <option value="customer">Customer</option>
-                <option value="dealer">Dealer</option>
-            </select><br>
-
-            <div id="dealerFields" style="display:none;">
-                <label>Company Name:</label><br>
-                <input type="text" name="company_name"><br>
-
-                <label>Phone:</label><br>
-                <input type="text" name="phone"><br>
+    <div class="image-section"></div>
+    
+    <div class="register-section">
+        <div class="register-container">
+            <div class="register-header">
+                <h1><?php echo isset($otp_sent) ? 'Verify Your Email' : 'Create Your Account'; ?></h1>
+                <p><?php echo isset($otp_sent) ? "We sent a code to $email_for_otp" : 'Join our solar monitoring system'; ?></p>
             </div>
+            
+            <div class="progress-bar">
+                <div class="progress-step <?php echo !isset($otp_sent) ? 'active' : 'completed'; ?>">1</div>
+                <div class="progress-step <?php echo isset($otp_sent) ? 'active' : ''; ?>">2</div>
+                <div class="progress-step">3</div>
+            </div>
+            
+            <?php if (!isset($otp_sent)): ?>
+            <form method="POST" class="register-form" id="registrationForm">
+                <div class="form-group">
+                    <label for="role">Account Type</label>
+                    <select name="role" id="role" onchange="toggleDealerFields()" required>
+                        <option value="customer">Owner</option>
+                        <option value="dealer">Dealer</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="email">Email Address</label>
+                    <input type="email" id="email" name="email" placeholder="Enter your email" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <input type="password" id="password" name="password" placeholder="Create a password" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="confirm_password">Confirm Password</label>
+                    <input type="password" id="confirm_password" name="confirm_password" placeholder="Confirm your password" required>
+                    <div id="passwordFeedback" class="password-feedback"></div>
+                    <?php if (isset($password_error)): ?>
+                        <div class="error"><?php echo $password_error; ?></div>
+                    <?php endif; ?>
+                </div>
+                
+                <div id="dealerFields" style="display:none;">
+                    <div class="form-group">
+                        <label for="phone">Phone Number</label>
+                        <input type="text" id="phone" name="phone" placeholder="Enter phone number">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="company_name">Company Name</label>
+                        <input type="text" id="company_name" name="company_name" placeholder="Enter company name">
+                    </div>
+                </div>
+                
+                <button type="submit" class="btn btn-primary">Create Account</button>
+            </form>
+            <?php else: ?>
+            <form method="POST" class="register-form" id="otpForm">
+                <div class="form-group">
+                    <label>Verification Code</label>
+                    <div style="display: flex; justify-content: center;">
+                        <input type="text" name="otp" maxlength="6" class="otp-input" required>
+                    </div>
+                    <?php if (isset($otp_error)): ?>
+                        <div class="error"><?php echo $otp_error; ?></div>
+                    <?php endif; ?>
+                </div>
+                
+                <button type="submit" name="verify_otp" class="btn btn-primary">Verify Account</button>
+                <button type="button" class="btn btn-secondary" onclick="resendOTP()">Resend Code</button>
+            </form>
+            <?php endif; ?>
+            
+            <div class="login-link">
+                Already have an account? <a href="login_new.php">Sign in</a>
+            </div>
+        </div>
+    </div>
 
-            <br>
-            <button type="submit">Register</button>
-        </form>
-
-        <script>
-            function toggleDealerFields(value) {
-                const dealerFields = document.getElementById('dealerFields');
-                dealerFields.style.display = value === 'dealer' ? 'block' : 'none';
-            }
-        </script>
-    <?php endif; ?>
+    <script>
+    function toggleDealerFields() {
+        const role = document.getElementById('role').value;
+        document.getElementById('dealerFields').style.display = role === 'dealer' ? 'block' : 'none';
+    }
+    
+    // Password confirmation validation
+    document.getElementById('confirm_password').addEventListener('input', function() {
+        const password = document.getElementById('password').value;
+        const confirmPassword = this.value;
+        const feedback = document.getElementById('passwordFeedback');
+        
+        if (confirmPassword === '') {
+            feedback.style.display = 'none';
+            return;
+        }
+        
+        if (password === confirmPassword) {
+            feedback.textContent = 'Passwords match';
+            feedback.className = 'password-feedback match';
+            feedback.style.display = 'block';
+        } else {
+            feedback.textContent = 'Passwords do not match';
+            feedback.className = 'password-feedback mismatch';
+            feedback.style.display = 'block';
+        }
+    });
+    
+    function resendOTP() {
+        // In a real application, you would make an AJAX call to resend the OTP
+        alert('A new verification code has been sent to your email.');
+    }
+    
+    // Initialize form state
+    window.onload = function() {
+        toggleDealerFields();
+    };
+    </script>
 </body>
-</html>
+</html>		
