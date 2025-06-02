@@ -170,7 +170,9 @@ function generateDealerCode($companyName, $conn) {
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Register - Solar System</title>
     <st
-        :root {
+    
+        :root 
+        {
             --primary-color: #6C63FF;
             --text-color: #2D3748;
             --light-gray: #F7FAFC;
