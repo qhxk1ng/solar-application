@@ -29,7 +29,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             $email = $_SESSION['registration_email'];
             $username = $email;
             $password = $_SESSION['registration_password'];
-            $dealer_cd = $_SESSION['dealer_code']
+           
 
             if ($role === "dealer") {
                 $phone = $_SESSION['registration_phone'];
@@ -52,6 +52,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                     exit;
                 }
             } else {
+                $dealer_cd = $_SESSION['dealer_code'];
                 $stmt = $conn->prepare("INSERT INTO users (username, password, email, role, dealer_id) VALUES (?, ?, ?, ?)");
                 $stmt->bind_param("ssss", $username, $password, $email, $role, $dealer_cd);
                 if (!$stmt->execute()) {
@@ -381,7 +382,7 @@ function generateDealerCode($companyName, $conn) {
                     if ($result && $result->num_rows > 0) {
                      while ($row = $result->fetch_assoc()) { 
                         ?>
-                                <option value=""><?php echo  $row['name']; ?></option>
+                                <option value="<?php $_POST['Dealcode'] = $row['dealer_code']; ?>"><?php echo  $row['name']; ?></option>
                                 <?php }
                    } ?>
                             </select>
