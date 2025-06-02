@@ -6,7 +6,7 @@ use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\Exception;
 
 // Database connection (adjust credentials as needed)
-$conn = new mysqli("localhost", "root", "", "solar_system");
+$conn = new mysqli("database-1.cenucg2a8wsq.us-east-1.rds.amazonaws.com", "admin", "zeroday3259", "dbsolar");
 if ($conn->connect_error) {
     die("Connection failed: " . $conn->connect_error);
 }
@@ -19,7 +19,7 @@ function sendOTPEmail($to, $otp) {
         $mail->isSMTP();
         $mail->Host       = 'smtp.gmail.com';
         $mail->SMTPAuth   = true;
-        $mail->Username   = 'yourgmail@gmail.com';       // <-- REPLACE with your Gmail address
+        $mail->Username   = 'index.verification@gmail.com';       // <-- REPLACE with your Gmail address
         $mail->Password   = 'qdaq znig dlhw yvro';       // Your app password
         $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
         $mail->Port       = 587;
