@@ -432,14 +432,16 @@ function generateDealerCode($companyName, $conn) {
                         <div class="error"><?php echo $password_error; ?></div>
                     <?php endif; ?>
                 </div>
+                <div id="ownerFields" style="display:none;">
                 <div class="form-group">
-                    <label for="role">Company Name<</label>
-                    <select name="role" id="role" onchange="toggleDealerFields()" required>
+                    <label for="role">Company Name</label>
+                    <select name="role" id="role" onchange="toggleownerFields()" required>
                         <option value="Sun Solar">Sun Solar</option>
                         <option value="Moon Solar">Moon Solar</option>
                         <option value="Star Solar">Star Solar</option>
                     </select>
                 </div>
+                    </div>
                 
                 <div id="dealerFields" style="display:none;">
                     <div class="form-group">
@@ -482,6 +484,10 @@ function generateDealerCode($companyName, $conn) {
     function toggleDealerFields() {
         const role = document.getElementById('role').value;
         document.getElementById('dealerFields').style.display = role === 'dealer' ? 'block' : 'none';
+    }
+    function toggleOwnerFields() {
+        const role = document.getElementById('role').value;
+        document.getElementById('ownerFields').style.display = role === 'owner' ? 'block' : 'none';
     }
     
     // Password confirmation validation
