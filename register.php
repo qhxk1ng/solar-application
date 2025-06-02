@@ -55,12 +55,12 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 $selected_company_name = $_SESSION['registration_company'];
 
                 // Fetch dealer_id of the selected company
-                $stmt = $conn->prepare("SELECT id FROM dealer_data WHERE name = ?");
+                $stmt = $conn->prepare("SELECT dealer_code FROM dealer_data WHERE name = ?");
                 $stmt->bind_param("s", $selected_company_name);
                 $stmt->execute();
                 $result = $stmt->get_result();
                 $dealer_id_row = $result->fetch_assoc();
-                $dealer_id = $dealer_id_row ? $dealer_id_row['id'] : null;
+                $dealer_id = $dealer_id_row ? $dealer_id_row['dealer_code'] : null;
 
                 if (!$dealer_id) {
                     echo "Error: Dealer not found.";
@@ -68,7 +68,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 }
 
                 $stmt = $conn->prepare("INSERT INTO users (username, password, email, role, dealer_id) VALUES (?, ?, ?, ?, ?)");
-                $stmt->bind_param("ssssi", $username, $password, $email, $role, $dealer_id);
+                $stmt->bind_param("ssssi", $username, $password, $email, $role, $dealer_code);
                 if (!$stmt->execute()) {
                     echo "Error: " . $stmt->error;
                     exit;
