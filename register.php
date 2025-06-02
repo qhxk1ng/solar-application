@@ -398,8 +398,7 @@ function generateDealerCode($companyName, $conn) {
                             );
                     $sql = "SELECT * FROM dealer_data ORDER BY name ASC";
                     $result = $conn->query($sql);
-                    echo  $result;
-                   if ($result && $result->num_rows > 0) {
+                    if ($result && $result->num_rows > 0) {
                      while ($row = $result->fetch_assoc()) { 
                         ?>
                                 <option value="<?php echo  $row['dealer_code']; ?>"><?php echo  $row['name']; ?></option>
