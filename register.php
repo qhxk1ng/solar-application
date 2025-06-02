@@ -102,7 +102,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             $mail = new PHPMailer(true);
             try {
                 $mail->isSMTP();
-                $mail->Host       = 'smtp.gmail.com';
+                $mail->Host       = 'smtp.gmail.com';   
                 $mail->SMTPAuth   = true;
                 $mail->Username   = 'index.verifcation@gmail.com';         // ⬅️ Your Gmail
                 $mail->Password   = 'qdaq znig dlhw yvro';           // ⬅️ Your Gmail app password
@@ -353,6 +353,7 @@ function generateDealerCode($companyName, $conn) {
             color: var(--dark-gray);
         }
         
+        
         .login-link a {
             color: var(--primary-color);
             text-decoration: none;
@@ -430,6 +431,14 @@ function generateDealerCode($companyName, $conn) {
                     <?php if (isset($password_error)): ?>
                         <div class="error"><?php echo $password_error; ?></div>
                     <?php endif; ?>
+                </div>
+                <div class="form-group">
+                    <label for="role">Company Name<</label>
+                    <select name="role" id="role" onchange="toggleDealerFields()" required>
+                        <option value="Sun Solar">Sun Solar</option>
+                        <option value="Moon Solar">Moon Solar</option>
+                        <option value="Star Solar">Star Solar</option>
+                    </select>
                 </div>
                 
                 <div id="dealerFields" style="display:none;">
