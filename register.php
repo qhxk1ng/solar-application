@@ -435,7 +435,7 @@ function generateDealerCode($companyName, $conn) {
                 <div id="ownerFields" style="display:none;">
                 <div class="form-group">
                     <label for="role">Company Name</label>
-                    <select name="role" id="role" onchange="toggleownerFields()" required>
+                    <select name="role" id="role" onchange="toggleOwnerFields()" required>
                         <option value="Sun Solar">Sun Solar</option>
                         <option value="Moon Solar">Moon Solar</option>
                         <option value="Star Solar">Star Solar</option>
