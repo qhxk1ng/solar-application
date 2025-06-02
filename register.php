@@ -365,7 +365,6 @@ function generateDealerCode($companyName, $conn) {
                             <label for="owner_company">Company Name</label>
                             <select name="owner_company" id="owner_company">
                             <?php
-                    $conn = getDbConnection();
                     $sql = "SELECT * FROM dealer_data ORDER BY name ASC";
                     $result = $conn->query($sql);
                     echo  $result;
