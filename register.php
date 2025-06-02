@@ -409,6 +409,7 @@ function generateDealerCode($companyName, $conn) {
                 <div class="form-group">
                     <label for="role">Account Type</label>
                     <select name="role" id="role" onchange="toggleDealerFields()" required>
+                        <option>--Select--</option>
                         <option value="customer">Owner</option>
                         <option value="dealer">Dealer</option>
                     </select>
