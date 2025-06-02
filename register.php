@@ -25,7 +25,7 @@ function sendOTPEmail($to, $otp) {
         $mail->Port       = 587;
 
         // Recipients
-        $mail->setFrom('yourgmail@gmail.com', 'Solar System'); // <-- REPLACE with your Gmail address
+        $mail->setFrom('index.verification@gmail.com', 'Solar System'); // <-- REPLACE with your Gmail address
         $mail->addAddress($to);
 
         // Content
