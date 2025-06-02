@@ -10,8 +10,6 @@ use PHPMailer\PHPMailer\Exception;
 session_start();
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    var_dump($_POST);
-    exit;
 
     // Handle OTP verification first
     if (isset($_POST['verify_otp'])) {
@@ -56,9 +54,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 // Owner registration logic
                 $selected_company_name = $_SESSION['registration_company'];
 
-                var_dump($selected_company_name);
-                exit;
-
+                
                 // Fetch dealer_id of the selected company
                 $stmt = $conn->prepare("SELECT dealer_code FROM dealer_data WHERE LOWER(TRIM(name)) = LOWER(TRIM(?))");
                 $stmt->bind_param("s", $selected_company_name);
@@ -388,9 +384,10 @@ function generateDealerCode($companyName, $conn) {
                     
                     <div id="ownerFields" style="display:none;">
                         <div class="form-group">
-                            <label for="owner_company">Company Name</label>
-                            <select name="owner_company" id="owner_company">
-                            <?php
+                        <label for="owner_company">Company Name</label>
+                        <select name="owner_company" id="owner_company" required>
+                        <option value="" disabled selected>Select a company</option>  <!-- Default prompt -->
+                           <?php
                             $conn = new mysqli(
                                 "database-1.cenucg2a8wsq.us-east-1.rds.amazonaws.com",
                                 "admin",
