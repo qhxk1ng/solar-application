@@ -29,6 +29,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             $email = $_SESSION['registration_email'];
             $username = $email;
             $password = $_SESSION['registration_password'];
+            $dealer_cd = $_SESSION['dealer_code']
 
             if ($role === "dealer") {
                 $phone = $_SESSION['registration_phone'];
@@ -81,10 +82,14 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             $_SESSION['registration_role'] = $_POST['role'];
             $_SESSION['registration_email'] = $_POST['email'];
             $_SESSION['registration_password'] = password_hash($_POST['password'], PASSWORD_BCRYPT);
-
+          
             if ($_POST['role'] === "dealer") {
                 $_SESSION['registration_phone'] = $_POST['phone'];
                 $_SESSION['registration_company'] = $_POST['company_name'];
+            }
+            if ($_POST['role'] === "owner") {
+                $_SESSION['registration_phone'] = $_POST['phone'];
+                $_SESSION['dealer_code'] = $_POST['Dealcode'];
             }
 
             $to = $_POST['email'];
@@ -339,7 +344,7 @@ function generateDealerCode($companyName, $conn) {
             </div>
 
             <?php if (isset($otp_sent) && $otp_sent): ?>
-                <form method="POST" class="register-form">
+                <form method="POST" class="register-form" >
                     <div class="form-group">
                         <label for="otp">Enter OTP sent to <?php echo htmlspecialchars($email_for_otp); ?></label>
                         <input type="text" id="otp" name="otp" required placeholder="6-digit OTP" maxlength="6" pattern="\d{6}" />
@@ -376,7 +381,7 @@ function generateDealerCode($companyName, $conn) {
                     if ($result && $result->num_rows > 0) {
                      while ($row = $result->fetch_assoc()) { 
                         ?>
-                                <option value="<?php echo  $row['dealer_code']; ?>"><?php echo  $row['name']; ?></option>
+                                <option value="<?php $_POST['Dealcode'] = $row['dealer_code']; ?>"><?php echo  $row['name']; ?></option>
                                 <?php }
                    } ?>
                             </select>
