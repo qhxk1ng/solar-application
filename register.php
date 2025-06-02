@@ -52,8 +52,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                     exit;
                 }
             } else {
-                $stmt = $conn->prepare("INSERT INTO users (username, password, email, role) VALUES (?, ?, ?, ?)");
-                $stmt->bind_param("ssss", $username, $password, $email, $role);
+                $stmt = $conn->prepare("INSERT INTO users (username, password, email, role, dealer_id) VALUES (?, ?, ?, ?)");
+                $stmt->bind_param("ssss", $username, $password, $email, $role, $dealer_cd);
                 if (!$stmt->execute()) {
                     echo "Error: " . $stmt->error;
                     exit;
