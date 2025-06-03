@@ -108,6 +108,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             if ($_POST['role'] === "customer") {
                 $_SESSION['registration_company'] = $_POST['owner_company'];
                 $_SESSION['dealer_code'] = $_POST['dealer_code'];
+                echo $_POST['dealer_code'];
 
             }
 
