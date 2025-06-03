@@ -397,15 +397,15 @@ function generateDealerCode($companyName, $conn) {
                                 "zeroday3259",
                                 "dbsolar"
                             );
-                    $sql = "SELECT * FROM dealer_data ORDER BY name ASC";
-                    $result = $conn->query($sql);
-                    if ($result && $result->num_rows > 0) {
-                     while ($row = $result->fetch_assoc()) { 
-                        $selected = (isset($_SESSION['dealer_code']) && $_SESSION['dealer_code'] == $row['dealer_code']) ? 'selected' : '';
-                                  ?>
-                                  echo "<option value="<?php echo $row['dealer_code']; ?>" $selected><?php echo $row['name']; ?></option>";
-                                <?php }
-                   } ?>
+                            $sql = "SELECT * FROM dealer_data ORDER BY name ASC";
+                            $result = $conn->query($sql);
+                            if ($result && $result->num_rows > 0) {
+                                while ($row = $result->fetch_assoc()) {
+                                    $selected = (isset($_SESSION['dealer_code']) && $_SESSION['dealer_code'] == $row['dealer_code']) ? 'selected' : '';
+                                    echo "<option value=\"{$row['dealer_code']}\" $selected>{$row['name']}</option>";
+                                }
+                            }
+                          ?>
                             </select>
                         </div>
                     </div>
