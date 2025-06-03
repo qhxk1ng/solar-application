@@ -71,7 +71,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
                 $stmt = $conn->prepare("INSERT INTO users (username, password, email, role, dealer_id) VALUES (?, ?, ?, ?, ?)");
                 $stmt->bind_param("sssss", $username, $password, $email, $role, $dealer_id); // Use $dealer_id as string
-
+              
                 if (!$stmt->execute()) {
                     echo "Error 104: " . $stmt->error;
                     exit;
@@ -107,7 +107,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 $_SESSION['registration_company'] = $_POST['company_name'];
             }
             if ($_POST['role'] === "customer") {
-                $_SESSION['registration_company'] = $_POST['owner_company'];
+                $_SESSION['dealer_code'] = $_POST['owner_company'];
             }
 
             $to = $_POST['email'];
@@ -400,7 +400,7 @@ function generateDealerCode($companyName, $conn) {
                             if ($result && $result->num_rows > 0) {
                                 while ($row = $result->fetch_assoc()) {
                                     $selected = (isset($_SESSION['dealer_code']) && $_SESSION['dealer_code'] == $row['dealer_code']) ? 'selected' : '';
-                                    echo "<option value=\"{$row['dealer_code']}\" $selected>{$row['name']}</option>";
+                                    echo "<option value=\"{$row['dealer_code']}\" $selected> {$row['name']}</option>";
                                 }
                             }
                           ?>
