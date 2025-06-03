@@ -43,14 +43,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                     exit;
                 }
 
-               $userStmt = $conn->prepare("INSERT INTO users (username, password, email, role, dealer_id) VALUES (?, ?, ?, ?, ?)");
-               $userStmt->bind_param("sssss", $username, $password, $email, $role, $dealerCode);
-
-                if (!$userStmt->execute()) {
-                    echo "Error 102: " . $userStmt->error;
-                    exit;
-                }
-            } else {
+              } else {
                 // Owner registration logic
                 $selected_company_name = $_SESSION['registration_company'];
                 $dealer_id = $_SESSION['dealer_code'];
