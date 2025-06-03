@@ -411,11 +411,11 @@ function generateDealerCode($companyName, $conn) {
                     <div id="dealerFields" style="display:none;">
                         <div class="form-group">
                             <label for="phone">Phone Number</label>
-                            <input type="text" id="phone" name="phone" placeholder="Enter phone number" value="<?php echo $_POST['phone'] ?? '' ?>" />
+                            <input type="text" id="phone" name="phone" required placeholder="Enter phone number" value="<?php echo $_POST['phone'] ?? '' ?>" />
                         </div>
                         <div class="form-group">
                             <label for="company_name">Company Name</label>
-                            <input type="text" id="company_name" name="company_name" placeholder="Enter company name" value="<?php echo $_POST['company_name'] ?? '' ?>" />
+                            <input type="text" id="company_name" name="company_name" required placeholder="Enter company name" value="<?php echo $_POST['company_name'] ?? '' ?>" />
                         </div>
                     </div>
 
