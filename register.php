@@ -107,6 +107,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             }
             if ($_POST['role'] === "customer") {
                 $_SESSION['registration_company'] = $_POST['owner_company'];
+                $_SESSION['dealer_code'] = $_POST['dealer_code'];
+
             }
 
             $to = $_POST['email'];
@@ -398,8 +400,9 @@ function generateDealerCode($companyName, $conn) {
                     $result = $conn->query($sql);
                     if ($result && $result->num_rows > 0) {
                      while ($row = $result->fetch_assoc()) { 
-                        ?>
-                                <option value="<?php $_POST['Dealcode'] = $row['dealer_code']; ?>"><?php echo  $row['name']; ?></option>
+                        $selected = (isset($_SESSION['dealer_code']) && $_SESSION['dealer_code'] == $row['dealer_code']) ? 'selected' : '';
+                                  ?>
+                                  echo "<option value=\"{$row['dealer_code']}\" $selected>{$row['name']}</option>";
                                 <?php }
                    } ?>
                             </select>
