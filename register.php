@@ -39,7 +39,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 $stmt = $conn->prepare("INSERT INTO dealer_data (dealer_code, phone, name, password, email) VALUES (?, ?, ?, ?, ?)");
                 $stmt->bind_param("sssss", $dealerCode, $phone, $company, $password, $email);
                 if (!$stmt->execute()) {
-                    echo "Error: " . $stmt->error;
+                    echo "Error 101: " . $stmt->error;
                     exit;
                 }
 
@@ -47,7 +47,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                $userStmt->bind_param("sssss", $username, $password, $email, $role, $dealerCode);
 
                 if (!$userStmt->execute()) {
-                    echo "Error: " . $userStmt->error;
+                    echo "Error 102: " . $userStmt->error;
                     exit;
                 }
             } else {
@@ -64,7 +64,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 $dealer_id = $dealer_id_row ? $dealer_id_row['dealer_code'] : null;
 
                 if (!$dealer_id) {
-                    echo "Error: Dealer not found.";
+                    echo "Error 103: Dealer not found.";
                     exit;
                 }
 
@@ -72,7 +72,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 $stmt->bind_param("sssss", $username, $password, $email, $role, $dealer_id); // Use $dealer_id as string
 
                 if (!$stmt->execute()) {
-                    echo "Error: " . $stmt->error;
+                    echo "Error 104: " . $stmt->error;
                     exit;
                 }
             }
