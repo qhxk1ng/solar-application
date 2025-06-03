@@ -402,7 +402,7 @@ function generateDealerCode($companyName, $conn) {
                      while ($row = $result->fetch_assoc()) { 
                         $selected = (isset($_SESSION['dealer_code']) && $_SESSION['dealer_code'] == $row['dealer_code']) ? 'selected' : '';
                                   ?>
-                                  echo "<option value=\"{$row['dealer_code']}\" $selected><?php echo $row['name']; ?></option>";
+                                  echo "<option value="<?php echo $row['dealer_code']; ?>" $selected><?php echo $row['name']; ?></option>";
                                 <?php }
                    } ?>
                             </select>
