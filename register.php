@@ -53,20 +53,21 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             } else {
                 // Owner registration logic
                 $selected_company_name = $_SESSION['registration_company'];
+                $dealer_id = $_SESSION['dealer_code'];
 
                 
                 // Fetch dealer_id of the selected company
-                $stmt = $conn->prepare("SELECT dealer_code FROM dealer_data WHERE LOWER(TRIM(name)) = LOWER(TRIM(?))");
-                $stmt->bind_param("s", $selected_company_name);
-                $stmt->execute();
-                $result = $stmt->get_result();
-                $dealer_id_row = $result->fetch_assoc();
-                $dealer_id = $dealer_id_row ? $dealer_id_row['dealer_code'] : null;
-
-                if (!$dealer_id) {
-                    echo "Error 103: Dealer not found.";
-                    exit;
-                }
+            //    $stmt = $conn->prepare("SELECT dealer_code FROM dealer_data WHERE LOWER(TRIM(name)) = LOWER(TRIM(?))");
+            //    $stmt->bind_param("s", $selected_company_name);
+            //    $stmt->execute();
+            //    $result = $stmt->get_result();
+            //    $dealer_id_row = $result->fetch_assoc();
+            //    $dealer_id = $dealer_id_row ? $dealer_id_row['dealer_code'] : null;
+//
+            //    if (!$dealer_id) {
+            //        echo "Error 103: Dealer not found.";
+            //        exit;
+            //    }
 
                 $stmt = $conn->prepare("INSERT INTO users (username, password, email, role, dealer_id) VALUES (?, ?, ?, ?, ?)");
                 $stmt->bind_param("sssss", $username, $password, $email, $role, $dealer_id); // Use $dealer_id as string
