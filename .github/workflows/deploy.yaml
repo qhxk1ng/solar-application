@@ -27,7 +27,7 @@ jobs:
 
       - name: Sync files to EC2 with rsync
         run: |
-          rsync -avz --delete --exclude='.git' -e "ssh -o StrictHostKeyChecking=no -i ~/.ssh/id_rsa" ./deploy/ ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }}:/var/www/html/
+         sudo rsync -avz --delete --exclude='.git' -e "ssh -o StrictHostKeyChecking=no -i ~/.ssh/id_rsa" ./deploy/ ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }}:/var/www/html/
 
       - name: Restart Nginx on EC2
         uses: appleboy/ssh-action@v0.1.7
