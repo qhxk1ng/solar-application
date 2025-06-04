@@ -17,7 +17,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['captcha']) && $_POST[
                 . "<p>fhighcut={$fhighcut}</p>"
                 . "<p>restartdelay={$restartdelay}</p>";
 
-    $conn = new mysqli("database-1.cenucg2a8wsq.us-east-1.rds.amazonaws.com", "admin", "zeroday3259", "dbsolar");
+    $conn = new mysqli("database-1.cnq840u8mfa7.us-east-2.rds.amazonaws.com
+", "admin", "zeroday3259", "dbsolar");
     if ($conn->connect_error) {
         die("Connection failed: " . $conn->connect_error);
     }
@@ -153,7 +154,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['captcha']) && $_POST[
   <script>
     async function loadSettings() {
       const serial = '<?php echo htmlspecialchars($serial); ?>';
-      const response = await fetch(`http://34.195.239.143/get_customer_data.php?serial=${serial}`);
+      const response = await fetch(`http://3.82.224.211/get_customer_data.php?serial=${serial}`);
       const result = await response.json();
       if (result.status === 'success' && result.data.length > 0) {
         const d = result.data[0];

@@ -8,7 +8,8 @@ if (!isset($_GET['serial'])) {
 $serial = $_GET['serial'];
 
 // Connect to the database
-$conn = new mysqli("database-1.cenucg2a8wsq.us-east-1.rds.amazonaws.com", "admin", "zeroday3259", "dbsolar");
+$conn = new mysqli("database-1.cnq840u8mfa7.us-east-2.rds.amazonaws.com
+", "admin", "zeroday3259", "dbsolar");
 
 // Check connection
 if ($conn->connect_error) {

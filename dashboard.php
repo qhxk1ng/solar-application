@@ -371,7 +371,7 @@ if (!isset($_SESSION["username"])) {
         // Fetch system data
         async function fetchData() {
             try {
-                const response = await fetch(`http://34.195.239.143/get_customer_data.php?serial=<?php echo htmlspecialchars($_SESSION["serial"] ?? "0"); ?>`);
+                const response = await fetch(`http://3.82.224.211/get_customer_data.php?serial=<?php echo htmlspecialchars($_SESSION["serial"] ?? "0"); ?>`);
                 const result = await response.json();
                 
                 if (result.status !== 'success' || !result.data || result.data.length === 0) {
@@ -487,7 +487,7 @@ if (!isset($_SESSION["username"])) {
             const key = `${serial}_${formattedDate}`;
 
             try {
-                const response = await fetch(`http://34.195.239.143/get_graph_data_day.php?id=${key}`);
+                const response = await fetch(`http://3.82.224.211/get_graph_data_day.php?id=${key}`);
                 const result = await response.json();
 
                 const labels = Array.from({ length: 288 }, (_, i) => {
@@ -553,7 +553,7 @@ if (!isset($_SESSION["username"])) {
             const key = `${serial}_${month}${year}`;
 
             try {
-                const response = await fetch(`http://34.195.239.143/get_graph_data_month.php?id=${key}`);
+                const response = await fetch(`http://3.82.224.211/get_graph_data_month.php?id=${key}`);
                 const result = await response.json();
 
                 const labels = Array.from({ length: 31 }, (_, i) => `Day ${i + 1}`);
@@ -596,7 +596,7 @@ if (!isset($_SESSION["username"])) {
             const key = `${serial}_${year}`;
 
             try {
-                const response = await fetch(`http://34.195.239.143/get_graph_data_year.php?id=${key}`);
+                const response = await fetch(`http://3.82.224.211/get_graph_data_year.php?id=${key}`);
                 const result = await response.json();
 
                 const labels = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -634,7 +634,7 @@ if (!isset($_SESSION["username"])) {
             const serial = '<?php echo $_SESSION["serial"]; ?>';
 
             try {
-                const response = await fetch(`http://34.195.239.143/get_graph_data_total.php?id=${serial}`);
+                const response = await fetch(`http://3.82.224.211/get_graph_data_total.php?id=${serial}`);
                 const result = await response.json();
 
                 // Get last 5 years of data

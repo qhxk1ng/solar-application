@@ -15,7 +15,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     if (isset($_POST['verify_otp'])) {
         if ($_POST['otp'] == $_SESSION['registration_otp']) {
             $conn = new mysqli(
-                "database-1.cenucg2a8wsq.us-east-1.rds.amazonaws.com",
+                "database-1.cnq840u8mfa7.us-east-2.rds.amazonaws.com
+",
                 "admin",
                 "zeroday3259",
                 "dbsolar"
@@ -383,7 +384,8 @@ function generateDealerCode($companyName, $conn) {
                         <option value="" disabled selected>Select a company</option>  <!-- Default prompt -->
                            <?php
                             $conn = new mysqli(
-                                "database-1.cenucg2a8wsq.us-east-1.rds.amazonaws.com",
+                                "database-1.cnq840u8mfa7.us-east-2.rds.amazonaws.com
+",
                                 "admin",
                                 "zeroday3259",
                                 "dbsolar"

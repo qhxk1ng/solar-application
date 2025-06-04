@@ -332,7 +332,7 @@
 
     async function loadDealerData() {
       try {
-        const response = await fetch("http://34.195.239.143/get_customer_data.php");
+        const response = await fetch("http://3.82.224.211/get_customer_data.php");
         const result = await response.json();
         if (result.status !== "success") return;
 

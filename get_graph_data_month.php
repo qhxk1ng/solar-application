@@ -2,7 +2,8 @@
 header('Content-Type: application/json');
 
 // Database credentials
-$host = 'database-1.cenucg2a8wsq.us-east-1.rds.amazonaws.com';
+$host = 'database-1.cnq840u8mfa7.us-east-2.rds.amazonaws.com
+';
 $user = 'admin';
 $password = 'zeroday3259';
 $dbname = 'dbsolar';

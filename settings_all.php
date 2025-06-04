@@ -1,5 +1,6 @@
 <?php
-$servername = "database-1.cenucg2a8wsq.us-east-1.rds.amazonaws.com";
+$servername = "database-1.cnq840u8mfa7.us-east-2.rds.amazonaws.com
+";
 $username = "admin";
 $password = "zeroday3259";
 $dbname = "dbsolar";
@@ -139,7 +140,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
       const phone = document.getElementById("searchPhone").value.trim();
       const serial = document.getElementById("searchSerial").value.trim();
 
-      const response = await fetch("http://34.195.239.143/get_customer_data.php");
+      const response = await fetch("http://3.82.224.211/get_customer_data.php");
       const result = await response.json();
 
       const match = result.data.find(item =>
