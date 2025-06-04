@@ -16,8 +16,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     // Connect to DB
     $conn = new mysqli(
-        "database-1.cnq840u8mfa7.us-east-2.rds.amazonaws.com
-",
+        "database-1.cenucg2a8wsq.us-east-1.rds.amazonaws.com",
         "admin",
         "zeroday3259",
         "dbsolar"
@@ -148,5 +147,111 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             </div>
         </div>
     </div>
+</body>
+</html>
+<div class="image-section"></div>
+
+    <div class="register-section">
+        <div class="register-container">
+            <div class="register-header">
+                <h1>Solar System Registration</h1>
+                <p>Create your account to start monitoring</p>
+            </div>
+
+            <?php if (isset($otp_sent) && $otp_sent): ?>
+                <form method="POST" class="register-form" >
+                    <div class="form-group">
+                        <label for="otp">Enter OTP sent to <?php echo htmlspecialchars($email_for_otp); ?></label>
+                        <input type="text" id="otp" name="otp" required placeholder="6-digit OTP" maxlength="6" pattern="\d{6}" />
+                        <?php if (isset($otp_error)): ?>
+                            <div class="error-msg"><?= $otp_error ?></div>
+                        <?php endif; ?>
+                    </div>
+                    <button type="submit" name="verify_otp" class="btn-primary">Verify OTP</button>
+                </form>
+            <?php else: ?>
+                <form method="POST" class="register-form" id="registrationForm">
+                    <div class="form-group">
+                        <label for="role">Register as:</label>
+                        <select name="role" id="role" required>
+                            <option value="customer" <?php if(isset($_POST['role']) && $_POST['role'] === 'customer') echo 'selected'; ?>>Owner</option>
+                            <option value="dealer" <?php if(isset($_POST['role']) && $_POST['role'] === 'dealer') echo 'selected'; ?>>Dealer</option>
+                        </select>
+                    </div>
+                                       
+                    
+                    <div id="ownerFields" style="display:none;">
+                        <div class="form-group">
+                        <label for="owner_company">Company Name</label>
+                        <select name="owner_company" id="owner_company" required>
+                        <option value="" disabled selected>Select a company</option>  <!-- Default prompt -->
+                           <?php
+                            $conn = new mysqli(
+                                "database-1.cnq840u8mfa7.us-east-2.rds.amazonaws.com
+",
+                                "admin",
+                                "zeroday3259",
+                                "dbsolar"
+                            );
+                            $sql = "SELECT * FROM dealer_data ORDER BY name ASC";
+                            $result = $conn->query($sql);
+                            if ($result && $result->num_rows > 0) {
+                                while ($row = $result->fetch_assoc()) {
+                                    $selected = (isset($_SESSION['dealer_code']) && $_SESSION['dealer_code'] == $row['dealer_code']) ? 'selected' : '';
+                                    echo "<option value=\"{$row['dealer_code']}\" $selected> {$row['name']}</option>";
+                                }
+                            }
+                          ?>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div id="dealerFields" style="display:none;">
+                        <div class="form-group">
+                            <label for="phone">Phone Number</label>
+                            <input type="text" id="phone" name="phone" required placeholder="Enter phone number" value="<?php echo $_POST['phone'] ?? '' ?>" />
+                        </div>
+                        <div class="form-group">
+                            <label for="company_name">Company Name</label>
+                            <input type="text" id="company_name" name="company_name" required placeholder="Enter company name" value="<?php echo $_POST['company_name'] ?? '' ?>" />
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="email">Email</label>
+                        <input type="email" id="email" name="email" placeholder="Enter your email" required value="<?php echo $_POST['email'] ?? '' ?>" />
+                    </div>
+
+                    <div class="form-group">
+                        <label for="password">Password</label>
+                        <input type="password" id="password" name="password" placeholder="Enter password" required />
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="confirm_password">Confirm Password</label>
+                        <input type="password" id="confirm_password" name="confirm_password" placeholder="Confirm password" required />
+                        <?php if (isset($password_error)): ?>
+                            <div class="error-msg"><?= $password_error ?></div>
+                        <?php endif; ?>
+                    </div>
+
+                    <button type="submit" class="btn-primary">Register</button>
+                </form>
+            <?php endif; ?>
+        </div>
+    </div>
+
+    <script>
+        function toggleFields() {
+            const role = document.getElementById('role').value;
+            document.getElementById('dealerFields').style.display = (role === 'dealer') ? 'block' : 'none';
+            document.getElementById('ownerFields').style.display = (role === 'customer') ? 'block' : 'none';
+        }
+
+        document.getElementById('role').addEventListener('change', toggleFields);
+        window.onload = function() {
+            toggleFields();
+        };
+    </script>
 </body>
 </html>
