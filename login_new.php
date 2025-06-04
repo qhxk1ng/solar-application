@@ -34,14 +34,23 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     
     if ($result->num_rows === 1) {
         $row = $result->fetch_assoc();
+        
+        // Debug output - log the verification attempt
+        error_log("Login attempt for: $username");
+        error_log("Submitted password: $password");
+        error_log("Stored hash: " . $row['password']);
+        
         // Verify plaintext password against hashed password
-        if (password_verify($password, $row['password'])) {
+        $isValid = password_verify($password, $row['password']);
+        error_log("Password verification result: " . ($isValid ? 'Valid' : 'Invalid'));
+        
+        if ($isValid) {
             $_SESSION['username'] = $username;
             $_SESSION['role'] = 'dealer';
             header("Location: dealer.php?appuser=" . urlencode($row['dealer_code']));
             exit();
-        }
     }
+}
     
     // Check customer login in users table (if applicable)
     $stmt = $conn->prepare("SELECT username, password, role, dealer_id FROM users WHERE username = ?");
