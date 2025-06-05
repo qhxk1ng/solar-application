@@ -326,7 +326,6 @@
       document.getElementById('phoneHeading').innerText = `Phone: ${phone}`;
 
       const response = await fetch(`http://indexinformatics.in/get_customer_data.php?phone=${phone}`);
-      const response = await fetch(`http://50.16.148.91/get_customer_data.php?phone=${phone}`);
       const result = await response.json();
       if (result.status !== 'success') {
         document.getElementById('phoneHeading').innerText = `No data found for phone: ${phone}`;
