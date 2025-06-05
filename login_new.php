@@ -67,7 +67,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>UI Unicorn - Login</title>
+    <title>Index Informatics - Login</title>
     <style>
         :root {
             --primary-color: #6C63FF;
@@ -289,14 +289,14 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     <div class="login-section">
         <div class="login-container">
             <div class="login-header">
-                <h1>Solar Login</h1>
+                <h1>Solar Control Panel</h1>
                 <p>Please login to continue</p>
             </div>
             
             <form method="POST" class="login-form">
                 <div class="form-group">
                     <label for="username">Email or phone number</label>
-                    <input type="text" id="username" name="username" placeholder="Enter your email or phone number" required>
+                    <input type="text" id="username" name="username" placeholder="Enter your email or phonumberne " required>
                 </div>
                 
                 <div class="form-group">
@@ -320,9 +320,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 
                 <a href="register.php" class="btn btn-secondary">Create account</a>
                 
-                <div class="signup-link">
-                    Already have an account? <a href="#">Sign in</a>
-                </div>
+                
             </form>
             
             <div class="footer">
