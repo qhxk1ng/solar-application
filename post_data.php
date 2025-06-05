@@ -16,7 +16,7 @@ if ($conn->connect_error) {
 }
 
 //===========================================================================
-echo "<p>Done</p>";		//for inverter updation
+echo "<p>hi</p>";		//for inverter updation
 
 //echo "<p>mainshighcut=264</p>";
 //Reset the lcd dispaly on inverter so that address etc of the Customer is sent 
