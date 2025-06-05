@@ -1,4 +1,5 @@
 <?php
+
 session_start();
 if (!isset($_SESSION["username"])) {
     header("Location: login.html");
@@ -371,7 +372,7 @@ if (!isset($_SESSION["username"])) {
         // Fetch system data
         async function fetchData() {
             try {
-                const response = await fetch(`http://50.16.148.91/get_customer_data.php?serial=<?php echo htmlspecialchars($_SESSION["serial"] ?? "0"); ?>`);
+                const response = await fetch(`http://indexinformatics.in/get_customer_data.php?serial=<?php echo htmlspecialchars($_SESSION["serial"] ?? "0"); ?>`);
                 const result = await response.json();
                 
                 if (result.status !== 'success' || !result.data || result.data.length === 0) {
