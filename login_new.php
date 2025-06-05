@@ -42,7 +42,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     }
     
     // Customer login from JSON
-    $url = "http://www.indexsolar.co.in/get_customer_data.php?phone=" . urlencode($phone);
+    $url = "http://50.16.148.91/get_customer_data.php?phone=" . urlencode($phone);
     $json = @file_get_contents($url);
 
     if ($json !== false) {
@@ -93,7 +93,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         
         .image-section {
             flex: 1;
-            background-image: url('solar.gif');
+            background-image: url(-');
             background-size: cover;
             background-position: center;
             display: none;
