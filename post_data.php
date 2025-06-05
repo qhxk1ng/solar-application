@@ -102,11 +102,11 @@ foreach ($lines as $line) {
 // Convert array to JSON
 $jsonData = json_encode($result, JSON_PRETTY_PRINT);
 //=================================================================================
-
+echo $jsonData;
 // Decode JSON into PHP array
 $dataArray = json_decode($jsonData, true);
 
-
+echo $jsonArray;
 //add new serial automatically
 // Check if decoding was successful and Serial is present
 
@@ -203,127 +203,126 @@ if (json_last_error() === JSON_ERROR_NONE && isset($dataArray['Serial'])) {
   */     
 
   
-        // Fetch existing value from the database
-        $selectSql = "SELECT `$monthCol` FROM inverter_month_data WHERE id = '$monthId'";
-        $result = $conn->query($selectSql);
-        
-        if ($result && $result->num_rows > 0) {
-            $row = $result->fetch_assoc();
-            $existingValue = floatval($row[$monthCol]);
-        
-            // Only update if the new value is greater than the existing value
-            if ($monthkwh > $existingValue) {
-                $updateSql = "UPDATE inverter_month_data SET `$monthCol` = $monthkwh WHERE id = '$monthId'";
-                $conn->query($updateSql);
-            } 
-            
-            if ($monthkwh < $existingValue){
-                echo "<p>today=$existingValue</p>";
-            }
-        }
+                   // Fetch existing value from the database
+                   $selectSql = "SELECT `$monthCol` FROM inverter_month_data WHERE id = '$monthId'";
+                   $result = $conn->query($selectSql);
+                   
+                   if ($result && $result->num_rows > 0) {
+                       $row = $result->fetch_assoc();
+                       $existingValue = floatval($row[$monthCol]);
+                   
+                       // Only update if the new value is greater than the existing value
+                       if ($monthkwh > $existingValue) {
+                           $updateSql = "UPDATE inverter_month_data SET `$monthCol` = $monthkwh WHERE id = '$monthId'";
+                           $conn->query($updateSql);
+                       } 
+                       
+                       if ($monthkwh < $existingValue){
+                           echo "<p>today=$existingValue</p>";
+                       }
+                    }
   
-   
-
-    }
+        }
 
 //================ Year-level data processing ====================
 
-    if (isset($dataArray['Month'])) {
-        $yearkwh = floatval($dataArray['Month']);  // monthly production
-    
-        // Generate yearly ID like 0_25
-        $year = date('y');     // 2-digit year
-        $yearId = $serial . '_' . $year;
-    
-        // Check if the row exists
-        $checkYearSql = "SELECT id FROM inverter_year_data WHERE id = '$yearId'";
-        $yearResult = $conn->query($checkYearSql);
-    
-        if ($yearResult->num_rows === 0) {
-            // Create p01 to p12 and fill with 0s
-            $yearColumns = [];
-            for ($i = 1; $i <= 12; $i++) {
-                $yearColumns[] = "p" . str_pad($i, 2, "0", STR_PAD_LEFT);
-            }
-            $yearValues = implode(",", array_fill(0, 12, 0));
-    
-            $insertYearSql = "INSERT INTO inverter_year_data (id, " . implode(", ", $yearColumns) . 
-                             ") VALUES ('$yearId', $yearValues)";
-    
-            if (!$conn->query($insertYearSql)) {
-                echo "Error creating year row: " . $conn->error;
-            }
-        }
-    
-        // Determine current month number
-        $monthNum = date('m'); // 01 to 12
-        $yearCol = "p" . $monthNum;
-    
-        // Update current month's production value
-        $updateYearSql = "UPDATE inverter_year_data SET `$yearCol` = $yearkwh WHERE id = '$yearId'";
-    
-        if (!$conn->query($updateYearSql)) {
-            echo "Error updating year data: " . $conn->error;
-        }
-    }
+       if (isset($dataArray['Month'])) {
+           $yearkwh = floatval($dataArray['Month']);  // monthly production
+       
+           // Generate yearly ID like 0_25
+           $year = date('y');     // 2-digit year
+           $yearId = $serial . '_' . $year;
+       
+           // Check if the row exists
+           $checkYearSql = "SELECT id FROM inverter_year_data WHERE id = '$yearId'";
+           $yearResult = $conn->query($checkYearSql);
+       
+           if ($yearResult->num_rows === 0) {
+               // Create p01 to p12 and fill with 0s
+               $yearColumns = [];
+               for ($i = 1; $i <= 12; $i++) {
+                   $yearColumns[] = "p" . str_pad($i, 2, "0", STR_PAD_LEFT);
+               }
+               $yearValues = implode(",", array_fill(0, 12, 0));
+       
+               $insertYearSql = "INSERT INTO inverter_year_data (id, " . implode(", ", $yearColumns) . 
+                                ") VALUES ('$yearId', $yearValues)";
+       
+               if (!$conn->query($insertYearSql)) {
+                   echo "Error creating year row: " . $conn->error;
+               }
+           }
+       
+           // Determine current month number
+           $monthNum = date('m'); // 01 to 12
+           $yearCol = "p" . $monthNum;
+       
+           // Update current month's production value
+           $updateYearSql = "UPDATE inverter_year_data SET `$yearCol` = $yearkwh WHERE id = '$yearId'";
+       
+           if (!$conn->query($updateYearSql)) {
+               echo "Error updating year data: " . $conn->error;
+           }
+       }
 
 //================ Total-level data processing ====================
 
-    if (isset($dataArray['Year'])) {
-        $totalkwh = floatval($dataArray['Year']);  // yearly total production
-        $totalId = $serial;  // ID is just the serial
-    
-        // Check if row exists
-        $checkTotalSql = "SELECT id FROM inverter_total_data WHERE id = '$totalId'";
-        $totalResult = $conn->query($checkTotalSql);
-    
-        if ($totalResult->num_rows === 0) {
-            // Create p25 to p75 and fill with 0s
-            $totalColumns = [];
-            for ($i = 15; $i <= 65; $i++) {
-                $totalColumns[] = "p$i";
+        if (isset($dataArray['Year'])) {
+            $totalkwh = floatval($dataArray['Year']);  // yearly total production
+            $totalId = $serial;  // ID is just the serial
+        
+            // Check if row exists
+            $checkTotalSql = "SELECT id FROM inverter_total_data WHERE id = '$totalId'";
+            $totalResult = $conn->query($checkTotalSql);
+        
+            if ($totalResult->num_rows === 0) {
+                // Create p25 to p75 and fill with 0s
+                $totalColumns = [];
+                for ($i = 15; $i <= 65; $i++) {
+                    $totalColumns[] = "p$i";
+                }
+                $totalValues = implode(",", array_fill(0, count($totalColumns), 0));
+        
+                $insertTotalSql = "INSERT INTO inverter_total_data (id, " . implode(", ", $totalColumns) . 
+                                  ") VALUES ('$totalId', $totalValues)";
+        
+                if (!$conn->query($insertTotalSql)) {
+                    echo "Error creating total row: " . $conn->error;
+                }
             }
-            $totalValues = implode(",", array_fill(0, count($totalColumns), 0));
-    
-            $insertTotalSql = "INSERT INTO inverter_total_data (id, " . implode(", ", $totalColumns) . 
-                              ") VALUES ('$totalId', $totalValues)";
-    
-            if (!$conn->query($insertTotalSql)) {
-                echo "Error creating total row: " . $conn->error;
+        
+            // Choose a column 
+            $year = date('y'); 
+            $targetColumn = 'p'.$year;
+            
+            
+            $updateTotalSql = "UPDATE inverter_total_data SET `$targetColumn` = $totalkwh WHERE id = '$totalId'";
+        
+            if (!$conn->query($updateTotalSql)) {
+                echo "Error updating total data: " . $conn->error;
             }
         }
     
-        // Choose a column 
-        $year = date('y'); 
-        $targetColumn = 'p'.$year;
-        
-        
-        $updateTotalSql = "UPDATE inverter_total_data SET `$targetColumn` = $totalkwh WHERE id = '$totalId'";
-    
-        if (!$conn->query($updateTotalSql)) {
-            echo "Error updating total data: " . $conn->error;
-        }
-    }
-    
 
-    $jsonStr = $conn->real_escape_string($jsonData);
+       $jsonStr = $conn->real_escape_string($jsonData);
 
-    // Insert or update the row based on Serial number
-    $sql = "
-        INSERT INTO inverter_data (serial, data) 
-        VALUES ('$serial', '$jsonStr')
-        ON DUPLICATE KEY UPDATE data = '$jsonStr'
-    ";
+       // Insert or update the row based on Serial number
+       $sql = "
+           INSERT INTO inverter_data (serial, data) 
+           VALUES ('$serial', '$jsonStr')
+           ON DUPLICATE KEY UPDATE data = '$jsonStr'
+       ";
+   
+       if ($conn->query($sql) === TRUE) {
+           //echo "Data for Serial $serial saved successfully.";
+       } else {
+           echo "Error: " . $conn->error;
+       }
 
-    if ($conn->query($sql) === TRUE) {
-        //echo "Data for Serial $serial saved successfully.";
-    } else {
-        echo "Error: " . $conn->error;
-    }
-
-} else {
+ } 
+ else {
     echo "Invalid JSON or missing Serial key.";
-}
+ }
 
 // =================== Update customer_data table ===================
 if (isset($dataArray['Serial'])) {
