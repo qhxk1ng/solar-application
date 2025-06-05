@@ -16,7 +16,7 @@ if ($conn->connect_error) {
 }
 
 //===========================================================================
-echo "<p>hi</p>";		//for inverter updation
+echo "<p>Done</p>";		//for inverter updation
 
 //echo "<p>mainshighcut=264</p>";
 //Reset the lcd dispaly on inverter so that address etc of the Customer is sent 
@@ -106,7 +106,7 @@ echo $jsonData;
 // Decode JSON into PHP array
 $dataArray = json_decode($jsonData, true);
 
-echo $jsonArray;
+echo $dataArray;
 //add new serial automatically
 // Check if decoding was successful and Serial is present
 
