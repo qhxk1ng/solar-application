@@ -93,7 +93,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         
         .image-section {
             flex: 1;
-            background-image: url(-');
+            background-image: url('solar.gif');
             background-size: cover;
             background-position: center;
             display: none;
@@ -296,7 +296,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             <form method="POST" class="login-form">
                 <div class="form-group">
                     <label for="username">Email or phone number</label>
-                    <input type="text" id="username" name="username" placeholder="Enter your email or phonumberne " required>
+                    <input type="text" id="username" name="username" placeholder="Enter your email or phone number" required>
                 </div>
                 
                 <div class="form-group">
@@ -324,7 +324,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             </form>
             
             <div class="footer">
-                © 2023 Solar App. All rights reserved.
+                © 2023 Index Informatics. All rights reserved.
             </div>
         </div>
     </div>
