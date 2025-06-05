@@ -193,7 +193,7 @@ function generateDealerCode($companyName, $conn) {
         
         .image-section {
             flex: 1;
-            background-image: url('solar.png');
+            background-image: url('solar.gif');
             background-size: cover;
             background-position: center;
             display: none;
