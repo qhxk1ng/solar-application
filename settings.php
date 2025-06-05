@@ -154,7 +154,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['captcha']) && $_POST[
   <script>
     async function loadSettings() {
       const serial = '<?php echo htmlspecialchars($serial); ?>';
-      const response = await fetch(`http://3.82.224.211/get_customer_data.php?serial=${serial}`);
+      const response = await fetch(`http://50.16.148.91/get_customer_data.php?serial=${serial}`);
       const result = await response.json();
       if (result.status === 'success' && result.data.length > 0) {
         const d = result.data[0];

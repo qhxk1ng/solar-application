@@ -140,7 +140,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
       const phone = document.getElementById("searchPhone").value.trim();
       const serial = document.getElementById("searchSerial").value.trim();
 
-      const response = await fetch("http://3.82.224.211/get_customer_data.php");
+      const response = await fetch("http://50.16.148.91/get_customer_data.php");
       const result = await response.json();
 
       const match = result.data.find(item =>
