@@ -29,7 +29,7 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
   Future<void> fetchData() async {
     try {
       final response = await http.get(Uri.parse(
-          'http://3.82.224.211/get_customer_data.php?serial=${widget.serialNumber}'));
+          'http://indexinformatics.in/get_customer_data.php?serial=${widget.serialNumber}'));
       
       if (response.statusCode == 200) {
         final result = json.decode(response.body);
@@ -84,7 +84,7 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
 
     try {
       final response = await http.get(Uri.parse(
-          'http://3.82.224.211/get_graph_data_day.php?id=$key'));
+          'http://indexinformatics.in/get_graph_data_day.php?id=$key'));
       
       if (response.statusCode == 200) {
         final result = json.decode(response.body);
@@ -119,7 +119,7 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
 
     try {
       final response = await http.get(Uri.parse(
-          'http://3.82.224.211/get_graph_data_month.php?id=$key'));
+          'http://indexinformatics.in/get_graph_data_month.php?id=$key'));
       
       if (response.statusCode == 200) {
         final result = json.decode(response.body);
