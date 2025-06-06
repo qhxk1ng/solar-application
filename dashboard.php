@@ -1,26 +1,9 @@
-<<<<<<< HEAD
-import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
-import 'dart:convert';
-import 'package:charts_flutter/flutter.dart' as charts;
-import 'package:intl/intl.dart';
-
-class OwnerDashboard extends StatefulWidget {
-  final String serialNumber;
-  final String username;
-
-  const OwnerDashboard({Key? key, required this.serialNumber, required this.username}) : super(key: key);
-
-  @override
-  _OwnerDashboardState createState() => _OwnerDashboardState();
-=======
 <?php
 
 session_start();
 if (!isset($_SESSION["username"])) {
     header("Location: login.html");
     exit();
->>>>>>> 0041998e37b617e5ffa625b4c64a09bbed8e7f18
 }
 
 class _OwnerDashboardState extends State<OwnerDashboard> {
@@ -124,11 +107,6 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
     }
   }
 
-<<<<<<< HEAD
-  Future<void> loadMonthlyChartData() async {
-    final formattedDate = DateFormat('MMyy').format(selectedDate);
-    final key = '${widget.serialNumber}_$formattedDate';
-=======
         // Fetch system data
         async function fetchData() {
             try {
@@ -138,7 +116,6 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
                 if (result.status !== 'success' || !result.data || result.data.length === 0) {
                     throw new Error('No data available');
                 }
->>>>>>> 0041998e37b617e5ffa625b4c64a09bbed8e7f18
 
     try {
       final response = await http.get(Uri.parse(
@@ -169,22 +146,6 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
     final formattedDate = DateFormat('yy').format(selectedDate);
     final key = '${widget.serialNumber}_$formattedDate';
 
-<<<<<<< HEAD
-    try {
-      final response = await http.get(Uri.parse(
-          'http://3.82.224.211/get_graph_data_year.php?id=$key'));
-      
-      if (response.statusCode == 200) {
-        final result = json.decode(response.body);
-        if (result is List) {
-          setState(() {
-            yearlyData = result.map((e) => e.toDouble()).toList();
-          });
-        } else if (result is Map && result.containsKey('error')) {
-          throw Exception(result['error']);
-        } else {
-          throw Exception('Invalid data format');
-=======
             const dateParts = dateInput.split("-");
             const formattedDate = `${dateParts[2]}${dateParts[1]}${dateParts[0].slice(2)}`;
             const serial = '<?php echo $_SESSION["serial"]; ?>';
@@ -243,7 +204,6 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
             } catch (error) {
                 console.error('Failed to load daily graph data:', error);
             }
->>>>>>> 0041998e37b617e5ffa625b4c64a09bbed8e7f18
         }
       } else {
         throw Exception('Failed to load yearly data');
@@ -255,23 +215,6 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
     }
   }
 
-<<<<<<< HEAD
-  Future<void> loadTotalChartData() async {
-    try {
-      final response = await http.get(Uri.parse(
-          'http://3.82.224.211/get_graph_data_total.php?id=${widget.serialNumber}'));
-      
-      if (response.statusCode == 200) {
-        final result = json.decode(response.body);
-        if (result is List) {
-          setState(() {
-            totalData = result.map((e) => e.toDouble()).toList();
-          });
-        } else if (result is Map && result.containsKey('error')) {
-          throw Exception(result['error']);
-        } else {
-          throw Exception('Invalid data format');
-=======
         // Load monthly production chart
         async function loadMonthlyChartData() {
             const dateInput = document.getElementById('datePicker').value;
@@ -315,7 +258,6 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
             } catch (error) {
                 console.error('Failed to load monthly chart data:', error);
             }
->>>>>>> 0041998e37b617e5ffa625b4c64a09bbed8e7f18
         }
       } else {
         throw Exception('Failed to load total production data');
@@ -353,22 +295,9 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
       return TimeSeriesData(dateTime, dailyData[index]);
     });
 
-<<<<<<< HEAD
-    return [
-      charts.Series<TimeSeriesData, DateTime>(
-        id: 'Power',
-        colorFn: (_, __) => charts.MaterialPalette.blue.shadeDefault,
-        domainFn: (TimeSeriesData data, _) => data.time,
-        measureFn: (TimeSeriesData data, _) => data.value / 1000, // Convert to kW
-        data: data,
-      )
-    ];
-  }
-=======
             try {
                 const response = await fetch(`http://50.16.148.91/get_graph_data_year.php?id=${key}`);
                 const result = await response.json();
->>>>>>> 0041998e37b617e5ffa625b4c64a09bbed8e7f18
 
   List<charts.Series<OrdinalData, String>> _createMonthlyChartData() {
     final data = List.generate(monthlyData.length, (index) {
@@ -410,16 +339,9 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
       return OrdinalData(labels[index], totalData[index]);
     });
 
-    return [
-      charts.Series<OrdinalData, String>(
-        id: 'Total',
-        colorFn: (_, __) => charts.MaterialPalette.green.shadeDefault,
-        domainFn: (OrdinalData data, _) => data.day,
-        measureFn: (OrdinalData data, _) => data.value,
-        data: data,
-      )
-    ];
-  }
+            try {
+                const response = await fetch(`http://50.16.148.91/get_graph_data_total.php?id=${serial}`);
+                const result = await response.json();
 
   @override
   Widget build(BuildContext context) {
