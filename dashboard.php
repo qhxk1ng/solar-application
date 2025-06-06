@@ -410,7 +410,6 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
       return OrdinalData(labels[index], totalData[index]);
     });
 
-<<<<<<< HEAD
     return [
       charts.Series<OrdinalData, String>(
         id: 'Total',
@@ -421,11 +420,6 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
       )
     ];
   }
-=======
-            try {
-                const response = await fetch(`http://50.16.148.91/get_graph_data_total.php?id=${serial}`);
-                const result = await response.json();
->>>>>>> 0041998e37b617e5ffa625b4c64a09bbed8e7f18
 
   @override
   Widget build(BuildContext context) {
