@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
@@ -12,6 +13,14 @@ class OwnerDashboard extends StatefulWidget {
 
   @override
   _OwnerDashboardState createState() => _OwnerDashboardState();
+=======
+<?php
+
+session_start();
+if (!isset($_SESSION["username"])) {
+    header("Location: login.html");
+    exit();
+>>>>>>> 0041998e37b617e5ffa625b4c64a09bbed8e7f18
 }
 
 class _OwnerDashboardState extends State<OwnerDashboard> {
@@ -115,9 +124,21 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
     }
   }
 
+<<<<<<< HEAD
   Future<void> loadMonthlyChartData() async {
     final formattedDate = DateFormat('MMyy').format(selectedDate);
     final key = '${widget.serialNumber}_$formattedDate';
+=======
+        // Fetch system data
+        async function fetchData() {
+            try {
+                const response = await fetch(`http://50.16.148.91/get_customer_data.php?serial=<?php echo htmlspecialchars($_SESSION["serial"] ?? "0"); ?>`);
+                const result = await response.json();
+                
+                if (result.status !== 'success' || !result.data || result.data.length === 0) {
+                    throw new Error('No data available');
+                }
+>>>>>>> 0041998e37b617e5ffa625b4c64a09bbed8e7f18
 
     try {
       final response = await http.get(Uri.parse(
@@ -148,6 +169,7 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
     final formattedDate = DateFormat('yy').format(selectedDate);
     final key = '${widget.serialNumber}_$formattedDate';
 
+<<<<<<< HEAD
     try {
       final response = await http.get(Uri.parse(
           'http://3.82.224.211/get_graph_data_year.php?id=$key'));
@@ -162,6 +184,66 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
           throw Exception(result['error']);
         } else {
           throw Exception('Invalid data format');
+=======
+            const dateParts = dateInput.split("-");
+            const formattedDate = `${dateParts[2]}${dateParts[1]}${dateParts[0].slice(2)}`;
+            const serial = '<?php echo $_SESSION["serial"]; ?>';
+            const key = `${serial}_${formattedDate}`;
+
+            try {
+                const response = await fetch(`http://50.16.148.91/get_graph_data_day.php?id=${key}`);
+                const result = await response.json();
+
+                const labels = Array.from({ length: 288 }, (_, i) => {
+                    const hours = Math.floor(i * 5 / 60).toString().padStart(2, '0');
+                    const minutes = (i * 5 % 60).toString().padStart(2, '0');
+                    return `${hours}:${minutes}`;
+                });
+
+                const data = {
+                    labels,
+                    datasets: [{
+                        label: 'Production Power',
+                        data: result,
+                        fill: true,
+                        tension: 0.4,
+                        borderColor: 'blue',
+                        borderWidth: 1,
+                        backgroundColor: 'rgba(0,123,255,0.1)',
+                        pointRadius: 0
+                    }]
+                };
+
+                const options = {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            title: { display: true, text: 'Time' },
+                            grid: { display: false },
+                            ticks: {
+                                callback: function(value, index) {
+                                    return index % 12 === 0 ? this.getLabelForValue(value) : '';
+                                }
+                            }
+                        },
+                        y: {
+                            title: { display: true, text: 'kW' },
+                            ticks: { callback: value => (value / 1000).toFixed(1) },
+                            min: 0,
+                            grid: { display: false }
+                        }
+                    }
+                };
+
+                if (dailyChart) dailyChart.destroy();
+                const ctx = document.getElementById('powerChart').getContext('2d');
+                dailyChart = new Chart(ctx, { type: 'line', data, options });
+
+            } catch (error) {
+                console.error('Failed to load daily graph data:', error);
+            }
+>>>>>>> 0041998e37b617e5ffa625b4c64a09bbed8e7f18
         }
       } else {
         throw Exception('Failed to load yearly data');
@@ -173,6 +255,7 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
     }
   }
 
+<<<<<<< HEAD
   Future<void> loadTotalChartData() async {
     try {
       final response = await http.get(Uri.parse(
@@ -188,6 +271,51 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
           throw Exception(result['error']);
         } else {
           throw Exception('Invalid data format');
+=======
+        // Load monthly production chart
+        async function loadMonthlyChartData() {
+            const dateInput = document.getElementById('datePicker').value;
+            if (!dateInput) return;
+
+            const dateParts = dateInput.split("-");
+            const month = dateParts[1];
+            const year = dateParts[0].slice(2);
+            const serial = '<?php echo $_SESSION["serial"]; ?>';
+            const key = `${serial}_${month}${year}`;
+
+            try {
+                const response = await fetch(`http://50.16.148.91/get_graph_data_month.php?id=${key}`);
+                const result = await response.json();
+
+                const labels = Array.from({ length: 31 }, (_, i) => `Day ${i + 1}`);
+                const data = {
+                    labels,
+                    datasets: [{
+                        label: 'Daily kWh',
+                        data: result,
+                        backgroundColor: 'rgba(0,123,255,0.5)',
+                        borderColor: 'blue',
+                        borderWidth: 1
+                    }]
+                };
+
+                const options = {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: { title: { display: true, text: 'kWh' }, beginAtZero: true },
+                        x: { title: { display: true, text: 'Day of Month' } }
+                    }
+                };
+
+                if (monthlyChart) monthlyChart.destroy();
+                const ctx = document.getElementById('monthlyChart').getContext('2d');
+                monthlyChart = new Chart(ctx, { type: 'bar', data, options });
+
+            } catch (error) {
+                console.error('Failed to load monthly chart data:', error);
+            }
+>>>>>>> 0041998e37b617e5ffa625b4c64a09bbed8e7f18
         }
       } else {
         throw Exception('Failed to load total production data');
@@ -225,6 +353,7 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
       return TimeSeriesData(dateTime, dailyData[index]);
     });
 
+<<<<<<< HEAD
     return [
       charts.Series<TimeSeriesData, DateTime>(
         id: 'Power',
@@ -235,6 +364,11 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
       )
     ];
   }
+=======
+            try {
+                const response = await fetch(`http://50.16.148.91/get_graph_data_year.php?id=${key}`);
+                const result = await response.json();
+>>>>>>> 0041998e37b617e5ffa625b4c64a09bbed8e7f18
 
   List<charts.Series<OrdinalData, String>> _createMonthlyChartData() {
     final data = List.generate(monthlyData.length, (index) {
@@ -276,6 +410,7 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
       return OrdinalData(labels[index], totalData[index]);
     });
 
+<<<<<<< HEAD
     return [
       charts.Series<OrdinalData, String>(
         id: 'Total',
@@ -286,6 +421,11 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
       )
     ];
   }
+=======
+            try {
+                const response = await fetch(`http://50.16.148.91/get_graph_data_total.php?id=${serial}`);
+                const result = await response.json();
+>>>>>>> 0041998e37b617e5ffa625b4c64a09bbed8e7f18
 
   @override
   Widget build(BuildContext context) {

@@ -17,8 +17,7 @@ $serial = $data['serial'];
 $echo = $data['echo'];
 
 // Database credentials
-$servername = "database-1.cnq840u8mfa7.us-east-2.rds.amazonaws.com
-";
+$servername = "database-1.cnq840u8mfa7.us-east-2.rds.amazonaws.com";
 $username = "admin";
 $password = "zeroday3259";
 $dbname = "dbsolar";

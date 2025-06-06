@@ -42,7 +42,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     }
     
     // Customer login from JSON
-    $url = "http://www.indexsolar.co.in/get_customer_data.php?phone=" . urlencode($phone);
+    $url = "http://50.16.148.91/get_customer_data.php?phone=" . urlencode($phone);
     $json = @file_get_contents($url);
 
     if ($json !== false) {
@@ -67,7 +67,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>UI Unicorn - Login</title>
+    <title>Index Informatics - Login</title>
     <style>
         :root {
             --primary-color: #6C63FF;
@@ -93,7 +93,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         
         .image-section {
             flex: 1;
-            background-image: url('solar.png');
+            background-image: url('solar.gif');
             background-size: cover;
             background-position: center;
             display: none;
@@ -289,7 +289,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     <div class="login-section">
         <div class="login-container">
             <div class="login-header">
-                <h1>Solar Login</h1>
+                <h1>SOLAR CONTROL PANEL</h1>
                 <p>Please login to continue</p>
             </div>
             
@@ -320,13 +320,11 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 
                 <a href="register.php" class="btn btn-secondary">Create account</a>
                 
-                <div class="signup-link">
-                    Already have an account? <a href="#">Sign in</a>
-                </div>
+                
             </form>
             
             <div class="footer">
-                © 2023 Solar App. All rights reserved.
+                © 2023 Index Informatics. All rights reserved.
             </div>
         </div>
     </div>

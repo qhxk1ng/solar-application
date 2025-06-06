@@ -15,8 +15,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     if (isset($_POST['verify_otp'])) {
         if ($_POST['otp'] == $_SESSION['registration_otp']) {
             $conn = new mysqli(
-                "database-1.cnq840u8mfa7.us-east-2.rds.amazonaws.com
-",
+                "database-1.cnq840u8mfa7.us-east-2.rds.amazonaws.com",
                 "admin",
                 "zeroday3259",
                 "dbsolar"
@@ -194,7 +193,7 @@ function generateDealerCode($companyName, $conn) {
         
         .image-section {
             flex: 1;
-            background-image: url('solar.png');
+            background-image: url('solar.gif');
             background-size: cover;
             background-position: center;
             display: none;
@@ -384,8 +383,7 @@ function generateDealerCode($companyName, $conn) {
                         <option value="" disabled selected>Select a company</option>  <!-- Default prompt -->
                            <?php
                             $conn = new mysqli(
-                                "database-1.cnq840u8mfa7.us-east-2.rds.amazonaws.com
-",
+                                "database-1.cnq840u8mfa7.us-east-2.rds.amazonaws.com",
                                 "admin",
                                 "zeroday3259",
                                 "dbsolar"
