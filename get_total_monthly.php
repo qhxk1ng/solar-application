@@ -1,7 +1,10 @@
 <?php
+ini_set('display_errors', 1);
+ini_set('display_startup_errors', 1);
+error_reporting(E_ALL);
+
 header('Content-Type: application/json');
 
-// Database credentials (same as above)
 $host = 'database-1.cnq840u8mfa7.us-east-2.rds.amazonaws.com';
 $user = 'admin';
 $password = 'zeroday3259';
@@ -13,8 +16,8 @@ if (!isset($_GET['phone'])) {
 }
 
 $phone = $_GET['phone'];
-$currentMonth = date('m');
-$currentYear = date('y');
+$currentMonth = date('m'); // 01-12
+$currentYear = date('Y');  // 2025
 
 $conn = new mysqli($host, $user, $password, $dbname);
 if ($conn->connect_error) {
@@ -22,15 +25,15 @@ if ($conn->connect_error) {
     exit();
 }
 
-// Get all serials for this phone
+// Get serials from users table
 $serials = [];
-$stmt = $conn->prepare("SELECT Serial FROM users WHERE phone = ?");
+$stmt = $conn->prepare("SELECT serial FROM users WHERE username = ?");
 $stmt->bind_param("s", $phone);
 $stmt->execute();
 $result = $stmt->get_result();
 
 while ($row = $result->fetch_assoc()) {
-    $serials[] = $row['Serial'];
+    $serials[] = $row['serial'];
 }
 
 if (empty($serials)) {
@@ -38,23 +41,22 @@ if (empty($serials)) {
     exit();
 }
 
-// Initialize array for days in month (max 31)
+// Initialize array for 31 days max
 $monthlyData = array_fill(0, 31, 0);
 
 foreach ($serials as $serial) {
-    // Assuming you have a table with daily totals per inverter
     $stmt = $conn->prepare("
         SELECT DAY(date) as day, SUM(total_production) as daily_total 
-        FROM inverter_monthly_data 
+        FROM inverter_month_data 
         WHERE serial = ? AND MONTH(date) = ? AND YEAR(date) = ?
         GROUP BY DAY(date)
     ");
     $stmt->bind_param("sii", $serial, $currentMonth, $currentYear);
     $stmt->execute();
     $result = $stmt->get_result();
-    
+
     while ($row = $result->fetch_assoc()) {
-        $day = intval($row['day']) - 1; // Convert to 0-based index
+        $day = intval($row['day']) - 1; // 0-based index
         $monthlyData[$day] += floatval($row['daily_total']);
     }
 }
@@ -66,4 +68,3 @@ echo json_encode([
 ]);
 
 $conn->close();
-?>
