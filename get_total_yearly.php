@@ -5,7 +5,6 @@ error_reporting(E_ALL);
 
 header('Content-Type: application/json');
 
-// Database credentials (same as above)
 $host = 'database-1.cnq840u8mfa7.us-east-2.rds.amazonaws.com';
 $user = 'admin';
 $password = 'zeroday3259';
@@ -25,15 +24,15 @@ if ($conn->connect_error) {
     exit();
 }
 
-// Get all serials for this phone
+// Step 1: Get serials from users table using username
 $serials = [];
-$stmt = $conn->prepare("SELECT Serial FROM users WHERE username = ?");
+$stmt = $conn->prepare("SELECT serial FROM users WHERE username = ?");
 $stmt->bind_param("s", $phone);
 $stmt->execute();
 $result = $stmt->get_result();
 
 while ($row = $result->fetch_assoc()) {
-    $serials[] = $row['Serial'];
+    $serials[] = $row['serial'];
 }
 
 if (empty($serials)) {
@@ -41,27 +40,27 @@ if (empty($serials)) {
     exit();
 }
 
-// Initialize array for 12 months
+// Step 2: Initialize 12-month array
 $yearlyData = array_fill(0, 12, 0);
 
+// Step 3: Loop through each serial and fetch p01–p12
 foreach ($serials as $serial) {
-    // Assuming you have a table with monthly totals per inverter
-    $stmt = $conn->prepare("
-        SELECT MONTH(date) as month, SUM(total_production) as monthly_total 
-        FROM inverter_yearly_data 
-        WHERE serial = ? AND YEAR(date) = ?
-        GROUP BY MONTH(date)
-    ");
-    $stmt->bind_param("si", $serial, $currentYear);
+    $id = $serial . '_' . $currentYear;
+
+    $stmt = $conn->prepare("SELECT * FROM inverter_year_data WHERE id = ?");
+    $stmt->bind_param("s", $id);
     $stmt->execute();
     $result = $stmt->get_result();
-    
-    while ($row = $result->fetch_assoc()) {
-        $month = intval($row['month']) - 1; // Convert to 0-based index
-        $yearlyData[$month] += floatval($row['monthly_total']);
+
+    if ($result && $row = $result->fetch_assoc()) {
+        for ($i = 1; $i <= 12; $i++) {
+            $key = 'p' . str_pad($i, 2, '0', STR_PAD_LEFT);
+            $yearlyData[$i - 1] += floatval($row[$key]);
+        }
     }
 }
 
+// Step 4: Output result
 echo json_encode([
     "status" => "success",
     "data" => $yearlyData,
@@ -69,4 +68,3 @@ echo json_encode([
 ]);
 
 $conn->close();
-?>
