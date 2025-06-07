@@ -23,7 +23,7 @@ if ($conn->connect_error) {
 
 // Get all serials for this phone
 $serials = [];
-$stmt = $conn->prepare("SELECT Serial FROM customers WHERE phone = ?");
+$stmt = $conn->prepare("SELECT Serial FROM users WHERE phone = ?");
 $stmt->bind_param("s", $phone);
 $stmt->execute();
 $result = $stmt->get_result();
