@@ -29,28 +29,14 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $username = $conn->real_escape_string($phone);
     $passwordInput = $conn->real_escape_string($password);
 
-      // 1. Dealer login (dealer_data table)
+    // 1. Dealer login (dealer_data table)
     $sql = "SELECT * FROM dealer_data WHERE phone='$username' AND password='$passwordInput'";
     $result = $conn->query($sql);
-    
     if ($result->num_rows === 1) {
         $row = $result->fetch_assoc();
-        
-        if ($isFlutter) {
-            // Return JSON response for Flutter
-            echo json_encode([
-                'status' => 'success',
-                'user_type' => 'dealer',
-                'dealer_code' => $row['dealer_code'],
-                'name' => $row['name'],
-                'phone' => $username
-            ]);
-        } else {
-            // Original web behavior
-            $_SESSION['username'] = $username;
-            $_SESSION['role'] = 'dealer';
-            header("Location: dealer.php?appuser=" . urlencode($row['dealer_code']));
-        }
+        $_SESSION['username'] = $username;
+        $_SESSION['role'] = 'dealer';
+        header("Location: dealer.php?appuser=" . urlencode($row['dealer_code']));
         exit();
     }
 
@@ -77,19 +63,9 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             exit();
         }
     }
-      
-    // If login fails
-    if ($isFlutter) {
-        echo json_encode(['status' => 'error', 'message' => 'Invalid credentials']);
-    } else {
-        $_SESSION['error'] = "Invalid login. Please try again.";
-        header("Location: login.php");
-    }
-    exit();
-}
 
     // 3. Customer login from external JSON API
-    $url = "http://indexinformatics.in/get_customer_data.php?phone=" . urlencode($phone);
+    $url = "http://50.16.148.91/get_customer_data.php?phone=" . urlencode($phone);
     $json = @file_get_contents($url);
     if ($json !== false) {
         $data = json_decode($json, true);
