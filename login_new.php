@@ -10,6 +10,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     if ($phone === "9349299199" && $password === "!stm_solar_production!") {
         $_SESSION['username'] = $phone;
         $_SESSION['role'] = "manufacturer";
+        $_SESSION['dealer_code'] = "MANUFACTURER"; // Add dealer code for consistency
         header("Location: manufacturer.php");
         exit();
     }
@@ -29,15 +30,29 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $username = $conn->real_escape_string($phone);
     $passwordInput = $conn->real_escape_string($password);
 
-    // 1. Dealer login (dealer_data table)
+    // 1. Dealer login (dealer_data table) - MODIFIED TO RETURN DEALER CODE
     $sql = "SELECT * FROM dealer_data WHERE phone='$username' AND password='$passwordInput'";
     $result = $conn->query($sql);
     if ($result->num_rows === 1) {
         $row = $result->fetch_assoc();
         $_SESSION['username'] = $username;
         $_SESSION['role'] = 'dealer';
-        header("Location: dealer.php?appuser=" . urlencode($row['dealer_code']));
-        exit();
+        $_SESSION['dealer_code'] = $row['dealer_code']; // Store dealer code in session
+        
+        // Return JSON response for Flutter app
+        if (strpos($_SERVER['HTTP_ACCEPT'], 'application/json') !== false) {
+            header('Content-Type: application/json');
+            echo json_encode([
+                'status' => 'success',
+                'user_type' => 'installer',
+                'dealer_code' => $row['dealer_code'], // THIS IS CRUCIAL FOR FLUTTER
+                'redirect' => 'dealer.php'
+            ]);
+            exit();
+        } else {
+            header("Location: dealer.php?appuser=" . urlencode($row['dealer_code']));
+            exit();
+        }
     }
 
     // 2. App user login from users table
@@ -49,7 +64,6 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         $storedPassword = $row['password'];
         $isPasswordCorrect = false;
 
-        // Check if password is hashed
         if (strpos($storedPassword, '$2y$') === 0) {
             $isPasswordCorrect = password_verify($passwordInput, $storedPassword);
         } else {
@@ -59,8 +73,21 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         if ($isPasswordCorrect) {
             $_SESSION['username'] = $row['username'];
             $_SESSION['role'] = $row['role'] ?? 'user';
-            header("Location: phone.php?phone=" . urlencode($row['username']));
-            exit();
+            
+            // Return JSON response for Flutter
+            if (strpos($_SERVER['HTTP_ACCEPT'], 'application/json') !== false) {
+                header('Content-Type: application/json');
+                echo json_encode([
+                    'status' => 'success',
+                    'user_type' => $row['role'] ?? 'user',
+                    'phone' => $row['username'],
+                    'redirect' => 'phone.php'
+                ]);
+                exit();
+            } else {
+                header("Location: phone.php?phone=" . urlencode($row['username']));
+                exit();
+            }
         }
     }
 
@@ -74,15 +101,40 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             if ($firstEntry['Phone'] === $phone && $firstEntry['Apppass'] === $password) {
                 $_SESSION['username'] = $firstEntry['Customer'];
                 $_SESSION['role'] = "customer";
-                header("Location: phone.php?phone=" . urlencode($phone));
-                exit();
+                
+                // JSON response for Flutter
+                if (strpos($_SERVER['HTTP_ACCEPT'], 'application/json') !== false) {
+                    header('Content-Type: application/json');
+                    echo json_encode([
+                        'status' => 'success',
+                        'user_type' => 'owner',
+                        'phone' => $phone,
+                        'redirect' => 'phone.php'
+                    ]);
+                    exit();
+                } else {
+                    header("Location: phone.php?phone=" . urlencode($phone));
+                    exit();
+                }
             }
         }
     }
 
-    $error = "Invalid login. Please try again.";
+    // Return JSON error for Flutter
+    if (strpos($_SERVER['HTTP_ACCEPT'], 'application/json') !== false) {
+        header('Content-Type: application/json');
+        echo json_encode([
+            'status' => 'error',
+            'message' => 'Invalid login credentials'
+        ]);
+        exit();
+    } else {
+        $error = "Invalid login. Please try again.";
+    }
 }
 ?>
+
+<
 
 <!DOCTYPE html>
 <html lang="en">
