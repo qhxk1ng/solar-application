@@ -1,31 +1,16 @@
 <?php
 session_start();
-header("Access-Control-Allow-Origin: *");
-header("Content-Type: application/json");
-
-// Check if request is JSON or form data
-$isJsonRequest = strpos($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json') !== false;
-$isFlutterRequest = isset($_SERVER['HTTP_USER_AGENT']) && 
-                    strpos($_SERVER['HTTP_USER_AGENT'], 'Dart') !== false;
+$error = '';
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    // Get input data
-    $phone = $_POST['username'] ?? '';
-    $password = $_POST['password'] ?? '';
+    $phone = $_POST['username'];
+    $password = $_POST['password'];
 
     // Manufacturer login (hardcoded)
     if ($phone === "9349299199" && $password === "!stm_solar_production!") {
-        if ($isJsonRequest || $isFlutterRequest) {
-            echo json_encode([
-                'status' => 'success',
-                'user_type' => 'manufacturer',
-                'phone' => $phone
-            ]);
-        } else {
-            $_SESSION['username'] = $phone;
-            $_SESSION['role'] = "manufacturer";
-            header("Location: manufacturer.php");
-        }
+        $_SESSION['username'] = $phone;
+        $_SESSION['role'] = "manufacturer";
+        header("Location: manufacturer.php");
         exit();
     }
 
@@ -38,8 +23,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     );
 
     if ($conn->connect_error) {
-        echo json_encode(['status' => 'error', 'message' => 'Database connection failed']);
-        exit();
+        die("Connection failed: " . $conn->connect_error);
     }
 
     $username = $conn->real_escape_string($phone);
@@ -50,20 +34,9 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $result = $conn->query($sql);
     if ($result->num_rows === 1) {
         $row = $result->fetch_assoc();
-        
-        if ($isJsonRequest || $isFlutterRequest) {
-            echo json_encode([
-                'status' => 'success',
-                'user_type' => 'dealer',
-                'dealer_code' => $row['dealer_code'],
-                'phone' => $username,
-                'name' => $row['name']
-            ]);
-        } else {
-            $_SESSION['username'] = $username;
-            $_SESSION['role'] = 'dealer';
-            header("Location: dealer.php?appuser=" . urlencode($row['dealer_code']));
-        }
+        $_SESSION['username'] = $username;
+        $_SESSION['role'] = 'dealer';
+        header("Location: dealer.php?appuser=" . urlencode($row['dealer_code']));
         exit();
     }
 
@@ -76,6 +49,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         $storedPassword = $row['password'];
         $isPasswordCorrect = false;
 
+        // Check if password is hashed
         if (strpos($storedPassword, '$2y$') === 0) {
             $isPasswordCorrect = password_verify($passwordInput, $storedPassword);
         } else {
@@ -83,17 +57,9 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         }
 
         if ($isPasswordCorrect) {
-            if ($isJsonRequest || $isFlutterRequest) {
-                echo json_encode([
-                    'status' => 'success',
-                    'user_type' => $row['role'] ?? 'user',
-                    'phone' => $row['username']
-                ]);
-            } else {
-                $_SESSION['username'] = $row['username'];
-                $_SESSION['role'] = $row['role'] ?? 'user';
-                header("Location: phone.php?phone=" . urlencode($row['username']));
-            }
+            $_SESSION['username'] = $row['username'];
+            $_SESSION['role'] = $row['role'] ?? 'user';
+            header("Location: phone.php?phone=" . urlencode($row['username']));
             exit();
         }
     }
@@ -106,38 +72,15 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         if ($data['status'] === 'success' && isset($data['data']) && count($data['data']) > 0) {
             $firstEntry = $data['data'][0];
             if ($firstEntry['Phone'] === $phone && $firstEntry['Apppass'] === $password) {
-                if ($isJsonRequest || $isFlutterRequest) {
-                    echo json_encode([
-                        'status' => 'success',
-                        'user_type' => 'customer',
-                        'phone' => $phone,
-                        'name' => $firstEntry['Customer']
-                    ]);
-                } else {
-                    $_SESSION['username'] = $firstEntry['Customer'];
-                    $_SESSION['role'] = "customer";
-                    header("Location: phone.php?phone=" . urlencode($phone));
-                }
+                $_SESSION['username'] = $firstEntry['Customer'];
+                $_SESSION['role'] = "customer";
+                header("Location: phone.php?phone=" . urlencode($phone));
                 exit();
             }
         }
     }
 
-    // If nothing worked
-    if ($isJsonRequest || $isFlutterRequest) {
-        echo json_encode(['status' => 'error', 'message' => 'Invalid login credentials']);
-    } else {
-        $_SESSION['error'] = "Invalid login. Please try again.";
-        header("Location: login.php");
-    }
-    exit();
-}
-
-// For GET requests or direct access
-if ($isJsonRequest || $isFlutterRequest) {
-    echo json_encode(['status' => 'error', 'message' => 'Invalid request method']);
-} else {
-    include 'login_html.php'; // Your existing HTML form
+    $error = "Invalid login. Please try again.";
 }
 ?>
 
