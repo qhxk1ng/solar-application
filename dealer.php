@@ -230,7 +230,7 @@
       }
 
       try {
-        const response = await fetch(`http://50.16.148.91/get_customer_data.php?appuser=${dealerCode}`);
+        const response = await fetch(`http://indexinformatics.in/get_customer_data.php?appuser=${dealerCode}`);
         const result = await response.json();
         if (result.status !== "success") {
           throw new Error("No data available");
