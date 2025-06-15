@@ -99,32 +99,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     
 
     $error = "Invalid login. Please try again.";
-  // ... rest of your existing login logic for other user types ...
 
-    // If login fails
-    if ($isFlutter) {
-        echo json_encode(['status' => 'error', 'message' => 'Invalid credentials']);
-    } else {
-        $_SESSION['error'] = "Invalid login. Please try again.";
-        header("Location: login.php");
-    }
-    exit();
-}
-
-// If not a POST request
-if ($isFlutter) {
-    echo json_encode(['status' => 'error', 'message' => 'Invalid request method']);
-} else {
-    // Show HTML login form
-    ?>
-    <!DOCTYPE html>
-    <html>
-    <!-- Your existing HTML login form here -->
-    </html>
-    <?php
-}
 ?>
-
 
 <!DOCTYPE html>
 <html lang="en">
