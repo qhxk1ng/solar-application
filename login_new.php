@@ -65,7 +65,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     }
 
     // 3. Customer login from external JSON API
-    $url = "http://50.16.148.91/get_customer_data.php?phone=" . urlencode($phone);
+    $url = "http://indexinformatics.in/get_customer_data.php?phone=" . urlencode($phone);
     $json = @file_get_contents($url);
     if ($json !== false) {
         $data = json_decode($json, true);
