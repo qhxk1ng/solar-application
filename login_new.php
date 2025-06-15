@@ -1,22 +1,18 @@
 <?php
-ini_set('display_errors', 1);
-ini_set('display_startup_errors', 1);
-error_reporting(E_ALL);
 session_start();
-
-// Enable CORS and set JSON headers for API requests
-header("Access-Control-Allow-Origin: *");
-header("Access-Control-Allow-Methods: POST, GET, OPTIONS");
-header("Access-Control-Allow-Headers: Content-Type");
-header("Content-Type: application/json");
-
-// Check if request is from Flutter
-$isFlutter = isset($_SERVER['HTTP_USER_AGENT']) && 
-             strpos($_SERVER['HTTP_USER_AGENT'], 'Dart') !== false;
+$error = '';
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $phone = $_POST['username'];
     $password = $_POST['password'];
+
+    // Manufacturer login (hardcoded)
+    if ($phone === "9349299199" && $password === "!stm_solar_production!") {
+        $_SESSION['username'] = $phone;
+        $_SESSION['role'] = "manufacturer";
+        header("Location: manufacturer.php");
+        exit();
+    }
 
     // Connect to DB
     $conn = new mysqli(
@@ -27,8 +23,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     );
 
     if ($conn->connect_error) {
-        echo json_encode(['status' => 'error', 'message' => 'Database connection failed']);
-        exit();
+        die("Connection failed: " . $conn->connect_error);
     }
 
     $username = $conn->real_escape_string($phone);
@@ -37,28 +32,13 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     // 1. Dealer login (dealer_data table)
     $sql = "SELECT * FROM dealer_data WHERE phone='$username' AND password='$passwordInput'";
     $result = $conn->query($sql);
-    
     if ($result->num_rows === 1) {
         $row = $result->fetch_assoc();
-        
-        if ($isFlutter) {
-            // Return JSON response for Flutter
-            echo json_encode([
-                'status' => 'success',
-                'user_type' => 'dealer',
-                'dealer_code' => $row['dealer_code'],
-                'name' => $row['name'],
-                'phone' => $username
-            ]);
-        } else {
-            // Original web behavior
-            $_SESSION['username'] = $username;
-            $_SESSION['role'] = 'dealer';
-            header("Location: dealer.php?appuser=" . urlencode($row['dealer_code']));
-        }
+        $_SESSION['username'] = $username;
+        $_SESSION['role'] = 'dealer';
+        header("Location: dealer.php?appuser=" . urlencode($row['dealer_code']));
         exit();
     }
-
 
     // 2. App user login from users table
     $sql = "SELECT * FROM users WHERE username='$username'";
@@ -99,10 +79,9 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             }
         }
     }
-    
 
     $error = "Invalid login. Please try again.";
-
+}
 ?>
 
 <!DOCTYPE html>
