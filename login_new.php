@@ -1,87 +1,176 @@
 <?php
+// Enable full error reporting and logging
+ini_set('display_errors', 1);
+ini_set('display_startup_errors', 1);
+error_reporting(E_ALL);
+
+// Set up error logging
+ini_set('log_errors', 1);
+ini_set('error_log', 'php_errors.log');
+
 session_start();
 $error = '';
 
+// Function to log errors with timestamp
+function logError($message) {
+    $timestamp = date('Y-m-d H:i:s');
+    error_log("[$timestamp] ERROR: $message\n", 3, 'php_errors.log');
+}
+
+// Check if request is from Flutter app
+$isFlutter = isset($_SERVER['HTTP_USER_AGENT']) && 
+            (strpos($_SERVER['HTTP_USER_AGENT'], 'Dart') !== false || 
+             strpos($_SERVER['HTTP_USER_AGENT'], 'Flutter') !== false);
+
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    $phone = $_POST['username'];
-    $password = $_POST['password'];
+    try {
+        $phone = $_POST['username'] ?? '';
+        $password = $_POST['password'] ?? '';
 
-    // Manufacturer login (hardcoded)
-    if ($phone === "9349299199" && $password === "!stm_solar_production!") {
-        $_SESSION['username'] = $phone;
-        $_SESSION['role'] = "manufacturer";
-        header("Location: manufacturer.php");
-        exit();
-    }
-
-    // Connect to DB
-    $conn = new mysqli(
-        "database-1.cnq840u8mfa7.us-east-2.rds.amazonaws.com",
-        "admin",
-        "zeroday3259",
-        "dbsolar"
-    );
-
-    if ($conn->connect_error) {
-        die("Connection failed: " . $conn->connect_error);
-    }
-
-    $username = $conn->real_escape_string($phone);
-    $passwordInput = $conn->real_escape_string($password);
-
-    // 1. Dealer login (dealer_data table)
-    $sql = "SELECT * FROM dealer_data WHERE phone='$username' AND password='$passwordInput'";
-    $result = $conn->query($sql);
-    if ($result->num_rows === 1) {
-        $row = $result->fetch_assoc();
-        $_SESSION['username'] = $username;
-        $_SESSION['role'] = 'dealer';
-        header("Location: dealer.php?appuser=" . urlencode($row['dealer_code']));
-        exit();
-    }
-
-    // 2. App user login from users table
-    $sql = "SELECT * FROM users WHERE username='$username'";
-    $result = $conn->query($sql);
-    if ($result->num_rows === 1) {
-        $row = $result->fetch_assoc();
-
-        $storedPassword = $row['password'];
-        $isPasswordCorrect = false;
-
-        // Check if password is hashed
-        if (strpos($storedPassword, '$2y$') === 0) {
-            $isPasswordCorrect = password_verify($passwordInput, $storedPassword);
-        } else {
-            $isPasswordCorrect = ($passwordInput === $storedPassword);
-        }
-
-        if ($isPasswordCorrect) {
-            $_SESSION['username'] = $row['username'];
-            $_SESSION['role'] = $row['role'] ?? 'user';
-            header("Location: phone.php?phone=" . urlencode($row['username']));
+        // Manufacturer login (hardcoded)
+        if ($phone === "9349299199" && $password === "!stm_solar_production!") {
+            if ($isFlutter) {
+                header('Content-Type: application/json');
+                echo json_encode([
+                    'status' => 'success',
+                    'user_type' => 'manufacturer',
+                    'phone' => $phone
+                ]);
+            } else {
+                $_SESSION['username'] = $phone;
+                $_SESSION['role'] = "manufacturer";
+                header("Location: manufacturer.php");
+            }
             exit();
         }
-    }
 
-    // 3. Customer login from external JSON API
-    $url = "http://indexinformatics.in/get_customer_data.php?phone=" . urlencode($phone);
-    $json = @file_get_contents($url);
-    if ($json !== false) {
-        $data = json_decode($json, true);
-        if ($data['status'] === 'success' && isset($data['data']) && count($data['data']) > 0) {
-            $firstEntry = $data['data'][0];
-            if ($firstEntry['Phone'] === $phone && $firstEntry['Apppass'] === $password) {
-                $_SESSION['username'] = $firstEntry['Customer'];
-                $_SESSION['role'] = "customer";
-                header("Location: phone.php?phone=" . urlencode($phone));
+        // Connect to DB
+        $conn = new mysqli(
+            "database-1.cnq840u8mfa7.us-east-2.rds.amazonaws.com",
+            "admin",
+            "zeroday3259",
+            "dbsolar"
+        );
+
+        if ($conn->connect_error) {
+            throw new Exception("Database connection failed: " . $conn->connect_error);
+        }
+
+        $username = $conn->real_escape_string($phone);
+        $passwordInput = $conn->real_escape_string($password);
+
+        // 1. Dealer login (dealer_data table)
+        $sql = "SELECT * FROM dealer_data WHERE phone='$username' AND password='$passwordInput'";
+        $result = $conn->query($sql);
+        
+        if ($result === false) {
+            throw new Exception("Query failed: " . $conn->error);
+        }
+
+        if ($result->num_rows === 1) {
+            $row = $result->fetch_assoc();
+            
+            if ($isFlutter) {
+                header('Content-Type: application/json');
+                echo json_encode([
+                    'status' => 'success',
+                    'user_type' => 'dealer',
+                    'dealer_code' => $row['dealer_code'],
+                    'name' => $row['name'] ?? '',
+                    'phone' => $username
+                ]);
+            } else {
+                $_SESSION['username'] = $username;
+                $_SESSION['role'] = 'dealer';
+                header("Location: dealer.php?appuser=" . urlencode($row['dealer_code']));
+            }
+            exit();
+        }
+
+        // 2. App user login from users table
+        $sql = "SELECT * FROM users WHERE username='$username'";
+        $result = $conn->query($sql);
+        
+        if ($result === false) {
+            throw new Exception("Query failed: " . $conn->error);
+        }
+
+        if ($result->num_rows === 1) {
+            $row = $result->fetch_assoc();
+
+            $storedPassword = $row['password'];
+            $isPasswordCorrect = false;
+
+            if (strpos($storedPassword, '$2y$') === 0) {
+                $isPasswordCorrect = password_verify($passwordInput, $storedPassword);
+            } else {
+                $isPasswordCorrect = ($passwordInput === $storedPassword);
+            }
+
+            if ($isPasswordCorrect) {
+                if ($isFlutter) {
+                    header('Content-Type: application/json');
+                    echo json_encode([
+                        'status' => 'success',
+                        'user_type' => $row['role'] ?? 'user',
+                        'phone' => $row['username']
+                    ]);
+                } else {
+                    $_SESSION['username'] = $row['username'];
+                    $_SESSION['role'] = $row['role'] ?? 'user';
+                    header("Location: phone.php?phone=" . urlencode($row['username']));
+                }
                 exit();
             }
         }
-    }
 
-    $error = "Invalid login. Please try again.";
+        // 3. Customer login from external JSON API
+        $url = "http://indexinformatics.in/get_customer_data.php?phone=" . urlencode($phone);
+        $json = @file_get_contents($url);
+        
+        if ($json !== false) {
+            $data = json_decode($json, true);
+            if ($data['status'] === 'success' && isset($data['data']) && count($data['data']) > 0) {
+                $firstEntry = $data['data'][0];
+                if ($firstEntry['Phone'] === $phone && $firstEntry['Apppass'] === $password) {
+                    if ($isFlutter) {
+                        header('Content-Type: application/json');
+                        echo json_encode([
+                            'status' => 'success',
+                            'user_type' => 'customer',
+                            'name' => $firstEntry['Customer'],
+                            'phone' => $phone
+                        ]);
+                    } else {
+                        $_SESSION['username'] = $firstEntry['Customer'];
+                        $_SESSION['role'] = "customer";
+                        header("Location: phone.php?phone=" . urlencode($phone));
+                    }
+                    exit();
+                }
+            }
+        }
+
+        throw new Exception("Invalid login credentials");
+
+    } catch (Exception $e) {
+        logError($e->getMessage());
+        
+        if ($isFlutter) {
+            header('Content-Type: application/json');
+            echo json_encode([
+                'status' => 'error',
+                'message' => $e->getMessage()
+            ]);
+        } else {
+            $error = "Invalid login. Please try again.";
+            // Continue to show HTML form below
+        }
+    }
 }
+
+// Show HTML form for web browsers
+if (!$isFlutter) {
 ?>
 
 <!DOCTYPE html>
