@@ -16,24 +16,26 @@ $conn = new mysqli($host, $user, $password, $dbname);
 if ($conn->connect_error) {
     die(json_encode([
         'status' => 'error', 
-        'message' => 'Database connection failed: ' . $conn->connect_error
+        'message' => 'Database connection failed: ' . $conn->connect_error,
+        'debug' => ['host' => $host, 'user' => $user, 'db' => $dbname]
     ]));
 }
 
-// Get parameters (case-sensitive)
+// Get and sanitize parameters
 $serial = isset($_GET['serial']) ? $conn->real_escape_string($_GET['serial']) : null;
-$dealerCode = isset($_GET['appuser']) ? $conn->real_escape_string($_GET['appuser']) : null;
+$appuser = isset($_GET['appuser']) ? $conn->real_escape_string($_GET['appuser']) : null;
 $phone = isset($_GET['phone']) ? $conn->real_escape_string($_GET['phone']) : null;
 
 // Validate at least one parameter exists
-if (!$serial && !$dealerCode && !$phone) {
+if (!$serial && !$appuser && !$phone) {
     die(json_encode([
         'status' => 'error',
-        'message' => 'Missing parameter: appuser, serial or phone required'
+        'message' => 'Missing parameter: appuser, serial or phone required',
+        'received_params' => $_GET
     ]));
 }
 
-// Build SQL query - IMPORTANT: Match your exact column names
+// Build SQL query using the correct column name (Appuser)
 $sql = "SELECT * FROM customer_data WHERE ";
 $conditions = [];
 
@@ -41,9 +43,8 @@ if ($serial) {
     $conditions[] = "Serial = '$serial'";
 }
 
-if ($dealerCode) {
-    // Changed from Appuser to match your database column
-    $conditions[] = "dealer_code = '$dealerCode'"; // or Appuser if that's the actual column name
+if ($appuser) {
+    $conditions[] = "Appuser = '$appuser'"; // Using the exact column name from your schema
 }
 
 if ($phone) {
@@ -52,13 +53,17 @@ if ($phone) {
 
 $sql .= implode(' OR ', $conditions);
 
+// Add debug logging
+error_log("Executing query: " . $sql);
+
 // Execute query
 $result = $conn->query($sql);
 
 if (!$result) {
     die(json_encode([
         'status' => 'error',
-        'message' => 'Query failed: ' . $conn->error
+        'message' => 'Query failed: ' . $conn->error,
+        'sql' => $sql
     ]));
 }
 
@@ -67,11 +72,15 @@ while ($row = $result->fetch_assoc()) {
     $data[] = $row;
 }
 
-// Return consistent response format
+// Return response
 echo json_encode([
     'status' => 'success',
     'records' => count($data),
-    'data' => $data
+    'data' => $data,
+    'query_info' => [
+        'appuser_param' => $appuser,
+        'rows_returned' => count($data)
+    ]
 ], JSON_PRETTY_PRINT);
 
 $conn->close();
