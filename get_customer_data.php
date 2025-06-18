@@ -14,47 +14,65 @@ $conn = new mysqli($host, $user, $password, $dbname);
 
 // Check connection
 if ($conn->connect_error) {
-    die(json_encode(['status' => 'error', 'message' => 'Database connection failed: ' . $conn->connect_error]));
+    die(json_encode([
+        'status' => 'error', 
+        'message' => 'Database connection failed: ' . $conn->connect_error
+    ]));
 }
 
-// Check for filters
-$serial  = isset($_GET['serial'])  ? $conn->real_escape_string($_GET['serial'])  : null;
-$appuser = isset($_GET['appuser']) ? $conn->real_escape_string($_GET['appuser']) : null;
-$phone   = isset($_GET['phone'])   ? $conn->real_escape_string($_GET['phone'])   : null;
+// Get parameters (case-sensitive)
+$serial = isset($_GET['serial']) ? $conn->real_escape_string($_GET['serial']) : null;
+$dealerCode = isset($_GET['appuser']) ? $conn->real_escape_string($_GET['appuser']) : null;
+$phone = isset($_GET['phone']) ? $conn->real_escape_string($_GET['phone']) : null;
 
-// Build SQL query based on filters
-if ($serial !== null) {
-    $sql = "SELECT * FROM customer_data WHERE Serial = '$serial'";
-} elseif ($appuser !== null) {
-    $sql = "SELECT * FROM customer_data WHERE Appuser = '$appuser'";
-} elseif ($phone !== null) {
-    $sql = "SELECT * FROM customer_data WHERE Phone = '$phone'";
-} else {
-    $sql = "SELECT * FROM customer_data";
+// Validate at least one parameter exists
+if (!$serial && !$dealerCode && !$phone) {
+    die(json_encode([
+        'status' => 'error',
+        'message' => 'Missing parameter: appuser, serial or phone required'
+    ]));
 }
+
+// Build SQL query - IMPORTANT: Match your exact column names
+$sql = "SELECT * FROM customer_data WHERE ";
+$conditions = [];
+
+if ($serial) {
+    $conditions[] = "Serial = '$serial'";
+}
+
+if ($dealerCode) {
+    // Changed from Appuser to match your database column
+    $conditions[] = "dealer_code = '$dealerCode'"; // or Appuser if that's the actual column name
+}
+
+if ($phone) {
+    $conditions[] = "Phone = '$phone'";
+}
+
+$sql .= implode(' OR ', $conditions);
 
 // Execute query
 $result = $conn->query($sql);
-$data = [];
 
-if ($result && $result->num_rows > 0) {
-    while ($row = $result->fetch_assoc()) {
-        $data[] = $row;
-    }
-
-    echo json_encode([
-        'status' => 'success',
-        'records' => count($data),
-        'data' => $data
-    ], JSON_PRETTY_PRINT);
-} else {
-    echo json_encode([
-        'status' => 'success',
-        'records' => 0,
-        'data' => []
-    ]);
+if (!$result) {
+    die(json_encode([
+        'status' => 'error',
+        'message' => 'Query failed: ' . $conn->error
+    ]));
 }
 
-// Close connection
+$data = [];
+while ($row = $result->fetch_assoc()) {
+    $data[] = $row;
+}
+
+// Return consistent response format
+echo json_encode([
+    'status' => 'success',
+    'records' => count($data),
+    'data' => $data
+], JSON_PRETTY_PRINT);
+
 $conn->close();
 ?>
