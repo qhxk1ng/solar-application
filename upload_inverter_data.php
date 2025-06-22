@@ -81,9 +81,9 @@ $c_time = date('H:i:s');
 echo '<p>SDate=' . $c_date . '</p>';
 echo '<p>STime=' . $c_time . '</p>';
 
-// Check and echo `toinverter` from inverter_data if available
+// Check and echo `toinverter` from inverter_data_now if available
 $serial = $mysqli->real_escape_string($data[0]['serial']);
-$query = "SELECT toinverter FROM inverter_data WHERE serial = '$serial' LIMIT 1";
+$query = "SELECT toinverter FROM inverter_data_now WHERE serial = '$serial' LIMIT 1";
 $result = $mysqli->query($query);
 
 if ($result && $row = $result->fetch_assoc()) {
@@ -92,7 +92,7 @@ if ($result && $row = $result->fetch_assoc()) {
         echo "$toinverter";
 
         // Clear the field after echoing
-        $clear_sql = "UPDATE inverter_data SET toinverter = '' WHERE serial = '$serial'";
+        $clear_sql = "UPDATE inverter_data_now SET toinverter = '' WHERE serial = '$serial'";
         $mysqli->query($clear_sql);  // Optional: check result and log error if needed
     }
 }
