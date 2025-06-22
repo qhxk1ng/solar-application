@@ -27,7 +27,7 @@ if ($conn->connect_error) {
 }
 
 // Prepare and execute the query
-$stmt = $conn->prepare("SELECT * FROM inverter_year_data WHERE id = ?");
+$stmt = $conn->prepare("SELECT * FROM inverter_data_graph_year WHERE id = ?");
 $stmt->bind_param("s", $id);
 $stmt->execute();
 $result = $stmt->get_result();

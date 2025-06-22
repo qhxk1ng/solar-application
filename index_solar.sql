@@ -164,10 +164,10 @@ INSERT INTO `inverter_data` (`serial`, `data`) VALUES
 -- --------------------------------------------------------
 
 --
--- Table structure for table `inverter_day_data`
+-- Table structure for table `inverter_data_graph_day`
 --
 
-CREATE TABLE `inverter_day_data` (
+CREATE TABLE `inverter_data_graph_day` (
   `id` varchar(20) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL,
   `p0000` int(11) DEFAULT NULL,
   `p0005` int(11) DEFAULT NULL,
@@ -460,10 +460,10 @@ CREATE TABLE `inverter_day_data` (
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 
 --
--- Dumping data for table `inverter_day_data`
+-- Dumping data for table `inverter_data_graph_day`
 --
 
-INSERT INTO `inverter_day_data` (`id`, `p0000`, `p0005`, `p0010`, `p0015`, `p0020`, `p0025`, `p0030`, `p0035`, `p0040`, `p0045`, `p0050`, `p0055`, `p0100`, `p0105`, `p0110`, `p0115`, `p0120`, `p0125`, `p0130`, `p0135`, `p0140`, `p0145`, `p0150`, `p0155`, `p0200`, `p0205`, `p0210`, `p0215`, `p0220`, `p0225`, `p0230`, `p0235`, `p0240`, `p0245`, `p0250`, `p0255`, `p0300`, `p0305`, `p0310`, `p0315`, `p0320`, `p0325`, `p0330`, `p0335`, `p0340`, `p0345`, `p0350`, `p0355`, `p0400`, `p0405`, `p0410`, `p0415`, `p0420`, `p0425`, `p0430`, `p0435`, `p0440`, `p0445`, `p0450`, `p0455`, `p0500`, `p0505`, `p0510`, `p0515`, `p0520`, `p0525`, `p0530`, `p0535`, `p0540`, `p0545`, `p0550`, `p0555`, `p0600`, `p0605`, `p0610`, `p0615`, `p0620`, `p0625`, `p0630`, `p0635`, `p0640`, `p0645`, `p0650`, `p0655`, `p0700`, `p0705`, `p0710`, `p0715`, `p0720`, `p0725`, `p0730`, `p0735`, `p0740`, `p0745`, `p0750`, `p0755`, `p0800`, `p0805`, `p0810`, `p0815`, `p0820`, `p0825`, `p0830`, `p0835`, `p0840`, `p0845`, `p0850`, `p0855`, `p0900`, `p0905`, `p0910`, `p0915`, `p0920`, `p0925`, `p0930`, `p0935`, `p0940`, `p0945`, `p0950`, `p0955`, `p1000`, `p1005`, `p1010`, `p1015`, `p1020`, `p1025`, `p1030`, `p1035`, `p1040`, `p1045`, `p1050`, `p1055`, `p1100`, `p1105`, `p1110`, `p1115`, `p1120`, `p1125`, `p1130`, `p1135`, `p1140`, `p1145`, `p1150`, `p1155`, `p1200`, `p1205`, `p1210`, `p1215`, `p1220`, `p1225`, `p1230`, `p1235`, `p1240`, `p1245`, `p1250`, `p1255`, `p1300`, `p1305`, `p1310`, `p1315`, `p1320`, `p1325`, `p1330`, `p1335`, `p1340`, `p1345`, `p1350`, `p1355`, `p1400`, `p1405`, `p1410`, `p1415`, `p1420`, `p1425`, `p1430`, `p1435`, `p1440`, `p1445`, `p1450`, `p1455`, `p1500`, `p1505`, `p1510`, `p1515`, `p1520`, `p1525`, `p1530`, `p1535`, `p1540`, `p1545`, `p1550`, `p1555`, `p1600`, `p1605`, `p1610`, `p1615`, `p1620`, `p1625`, `p1630`, `p1635`, `p1640`, `p1645`, `p1650`, `p1655`, `p1700`, `p1705`, `p1710`, `p1715`, `p1720`, `p1725`, `p1730`, `p1735`, `p1740`, `p1745`, `p1750`, `p1755`, `p1800`, `p1805`, `p1810`, `p1815`, `p1820`, `p1825`, `p1830`, `p1835`, `p1840`, `p1845`, `p1850`, `p1855`, `p1900`, `p1905`, `p1910`, `p1915`, `p1920`, `p1925`, `p1930`, `p1935`, `p1940`, `p1945`, `p1950`, `p1955`, `p2000`, `p2005`, `p2010`, `p2015`, `p2020`, `p2025`, `p2030`, `p2035`, `p2040`, `p2045`, `p2050`, `p2055`, `p2100`, `p2105`, `p2110`, `p2115`, `p2120`, `p2125`, `p2130`, `p2135`, `p2140`, `p2145`, `p2150`, `p2155`, `p2200`, `p2205`, `p2210`, `p2215`, `p2220`, `p2225`, `p2230`, `p2235`, `p2240`, `p2245`, `p2250`, `p2255`, `p2300`, `p2305`, `p2310`, `p2315`, `p2320`, `p2325`, `p2330`, `p2335`, `p2340`, `p2345`, `p2350`, `p2355`) VALUES
+INSERT INTO `inverter_data_graph_day` (`id`, `p0000`, `p0005`, `p0010`, `p0015`, `p0020`, `p0025`, `p0030`, `p0035`, `p0040`, `p0045`, `p0050`, `p0055`, `p0100`, `p0105`, `p0110`, `p0115`, `p0120`, `p0125`, `p0130`, `p0135`, `p0140`, `p0145`, `p0150`, `p0155`, `p0200`, `p0205`, `p0210`, `p0215`, `p0220`, `p0225`, `p0230`, `p0235`, `p0240`, `p0245`, `p0250`, `p0255`, `p0300`, `p0305`, `p0310`, `p0315`, `p0320`, `p0325`, `p0330`, `p0335`, `p0340`, `p0345`, `p0350`, `p0355`, `p0400`, `p0405`, `p0410`, `p0415`, `p0420`, `p0425`, `p0430`, `p0435`, `p0440`, `p0445`, `p0450`, `p0455`, `p0500`, `p0505`, `p0510`, `p0515`, `p0520`, `p0525`, `p0530`, `p0535`, `p0540`, `p0545`, `p0550`, `p0555`, `p0600`, `p0605`, `p0610`, `p0615`, `p0620`, `p0625`, `p0630`, `p0635`, `p0640`, `p0645`, `p0650`, `p0655`, `p0700`, `p0705`, `p0710`, `p0715`, `p0720`, `p0725`, `p0730`, `p0735`, `p0740`, `p0745`, `p0750`, `p0755`, `p0800`, `p0805`, `p0810`, `p0815`, `p0820`, `p0825`, `p0830`, `p0835`, `p0840`, `p0845`, `p0850`, `p0855`, `p0900`, `p0905`, `p0910`, `p0915`, `p0920`, `p0925`, `p0930`, `p0935`, `p0940`, `p0945`, `p0950`, `p0955`, `p1000`, `p1005`, `p1010`, `p1015`, `p1020`, `p1025`, `p1030`, `p1035`, `p1040`, `p1045`, `p1050`, `p1055`, `p1100`, `p1105`, `p1110`, `p1115`, `p1120`, `p1125`, `p1130`, `p1135`, `p1140`, `p1145`, `p1150`, `p1155`, `p1200`, `p1205`, `p1210`, `p1215`, `p1220`, `p1225`, `p1230`, `p1235`, `p1240`, `p1245`, `p1250`, `p1255`, `p1300`, `p1305`, `p1310`, `p1315`, `p1320`, `p1325`, `p1330`, `p1335`, `p1340`, `p1345`, `p1350`, `p1355`, `p1400`, `p1405`, `p1410`, `p1415`, `p1420`, `p1425`, `p1430`, `p1435`, `p1440`, `p1445`, `p1450`, `p1455`, `p1500`, `p1505`, `p1510`, `p1515`, `p1520`, `p1525`, `p1530`, `p1535`, `p1540`, `p1545`, `p1550`, `p1555`, `p1600`, `p1605`, `p1610`, `p1615`, `p1620`, `p1625`, `p1630`, `p1635`, `p1640`, `p1645`, `p1650`, `p1655`, `p1700`, `p1705`, `p1710`, `p1715`, `p1720`, `p1725`, `p1730`, `p1735`, `p1740`, `p1745`, `p1750`, `p1755`, `p1800`, `p1805`, `p1810`, `p1815`, `p1820`, `p1825`, `p1830`, `p1835`, `p1840`, `p1845`, `p1850`, `p1855`, `p1900`, `p1905`, `p1910`, `p1915`, `p1920`, `p1925`, `p1930`, `p1935`, `p1940`, `p1945`, `p1950`, `p1955`, `p2000`, `p2005`, `p2010`, `p2015`, `p2020`, `p2025`, `p2030`, `p2035`, `p2040`, `p2045`, `p2050`, `p2055`, `p2100`, `p2105`, `p2110`, `p2115`, `p2120`, `p2125`, `p2130`, `p2135`, `p2140`, `p2145`, `p2150`, `p2155`, `p2200`, `p2205`, `p2210`, `p2215`, `p2220`, `p2225`, `p2230`, `p2235`, `p2240`, `p2245`, `p2250`, `p2255`, `p2300`, `p2305`, `p2310`, `p2315`, `p2320`, `p2325`, `p2330`, `p2335`, `p2340`, `p2345`, `p2350`, `p2355`) VALUES
 ('0_100515', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 71, 143, 215, 287, 359, 430, 502, 573, 643, 714, 784, 854, 923, 992, 1060, 1128, 1196, 1262, 1329, 1394, 1459, 1523, 1587, 1649, 1711, 1773, 1833, 1892, 1951, 2008, 2065, 2121, 2175, 2229, 2281, 2333, 2383, 2433, 2481, 2527, 2573, 2618, 2661, 2703, 2743, 2783, 2821, 2857, 2893, 2927, 2959, 2990, 3020, 3048, 3075, 3100, 3124, 3147, 3168, 3187, 3205, 3221, 3236, 3249, 3261, 3271, 3280, 3287, 3292, 3296, 3299, 3300, 3299, 3296, 3292, 3287, 3280, 3271, 3261, 3249, 3236, 3221, 3205, 3187, 3168, 3147, 3124, 3100, 3075, 3048, 3020, 2990, 2959, 2927, 2893, 2857, 2821, 2783, 2743, 2703, 2661, 2618, 2573, 2527, 2481, 2433, 2383, 2333, 2281, 2229, 2175, 2121, 2065, 2008, 1951, 1892, 1833, 1773, 1711, 1649, 1587, 1523, 1459, 1394, 1329, 1262, 1196, 1128, 1060, 992, 923, 854, 784, 714, 643, 573, 502, 430, 359, 287, 215, 143, 71, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
 ('0_101', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
 ('0_110525', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2788, 2813, 2908, 2925, 3099, 3099, 3072, 1806, 1752, 977, 3168, 1194, 2811, 3302, 3143, 3202, 1898, 3309, 3300, 3211, 3153, 3171, 3199, 2157, 3166, 3222, 2242, 2182, 2548, 3171, 3129, 3057, 3070, 2533, 2037, 1635, 3099, 2405, 950, 1536, 2858, 2369, 1003, 1079, 861, 838, 1344, 1852, 2815, 1900, 2713, 2114, 2244, 2252, 2115, 1996, 1945, 1881, 1749, 1655, 1601, 1534, 1415, 1257, 1240, 925, 923, 844, 733, 794, 786, 562, 642, 634, 595, 577, 541, 496, 455, 435, 391, 363, 325, 286, 252, 227, 200, 170, 144, 115, 91, 71, 48, 25, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
@@ -477,10 +477,10 @@ INSERT INTO `inverter_day_data` (`id`, `p0000`, `p0005`, `p0010`, `p0015`, `p002
 -- --------------------------------------------------------
 
 --
--- Table structure for table `inverter_month_data`
+-- Table structure for table `inverter_data_graph_month`
 --
 
-CREATE TABLE `inverter_month_data` (
+CREATE TABLE `inverter_data_graph_month` (
   `id` varchar(20) NOT NULL,
   `p01` int(11) DEFAULT NULL,
   `p02` int(11) DEFAULT NULL,
@@ -516,20 +516,20 @@ CREATE TABLE `inverter_month_data` (
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 
 --
--- Dumping data for table `inverter_month_data`
+-- Dumping data for table `inverter_data_graph_month`
 --
 
-INSERT INTO `inverter_month_data` (`id`, `p01`, `p02`, `p03`, `p04`, `p05`, `p06`, `p07`, `p08`, `p09`, `p10`, `p11`, `p12`, `p13`, `p14`, `p15`, `p16`, `p17`, `p18`, `p19`, `p20`, `p21`, `p22`, `p23`, `p24`, `p25`, `p26`, `p27`, `p28`, `p29`, `p30`, `p31`) VALUES
+INSERT INTO `inverter_data_graph_month` (`id`, `p01`, `p02`, `p03`, `p04`, `p05`, `p06`, `p07`, `p08`, `p09`, `p10`, `p11`, `p12`, `p13`, `p14`, `p15`, `p16`, `p17`, `p18`, `p19`, `p20`, `p21`, `p22`, `p23`, `p24`, `p25`, `p26`, `p27`, `p28`, `p29`, `p30`, `p31`) VALUES
 ('0_0525', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 18, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
 ('INV001_0525', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 14, 12, 0, 16, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 
 -- --------------------------------------------------------
 
 --
--- Table structure for table `inverter_total_data`
+-- Table structure for table `inverter_data_graph_total`
 --
 
-CREATE TABLE `inverter_total_data` (
+CREATE TABLE `inverter_data_graph_total` (
   `id` varchar(20) NOT NULL,
   `p25` int(11) DEFAULT NULL,
   `p26` int(11) DEFAULT NULL,
@@ -585,20 +585,20 @@ CREATE TABLE `inverter_total_data` (
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 
 --
--- Dumping data for table `inverter_total_data`
+-- Dumping data for table `inverter_data_graph_total`
 --
 
-INSERT INTO `inverter_total_data` (`id`, `p25`, `p26`, `p27`, `p28`, `p29`, `p30`, `p31`, `p32`, `p33`, `p34`, `p35`, `p36`, `p37`, `p38`, `p39`, `p40`, `p41`, `p42`, `p43`, `p44`, `p45`, `p46`, `p47`, `p48`, `p49`, `p50`, `p51`, `p52`, `p53`, `p54`, `p55`, `p56`, `p57`, `p58`, `p59`, `p60`, `p61`, `p62`, `p63`, `p64`, `p65`, `p66`, `p67`, `p68`, `p69`, `p70`, `p71`, `p72`, `p73`, `p74`, `p75`) VALUES
+INSERT INTO `inverter_data_graph_total` (`id`, `p25`, `p26`, `p27`, `p28`, `p29`, `p30`, `p31`, `p32`, `p33`, `p34`, `p35`, `p36`, `p37`, `p38`, `p39`, `p40`, `p41`, `p42`, `p43`, `p44`, `p45`, `p46`, `p47`, `p48`, `p49`, `p50`, `p51`, `p52`, `p53`, `p54`, `p55`, `p56`, `p57`, `p58`, `p59`, `p60`, `p61`, `p62`, `p63`, `p64`, `p65`, `p66`, `p67`, `p68`, `p69`, `p70`, `p71`, `p72`, `p73`, `p74`, `p75`) VALUES
 ('0', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
 ('INV001', 32, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 
 -- --------------------------------------------------------
 
 --
--- Table structure for table `inverter_year_data`
+-- Table structure for table `inverter_data_graph_year`
 --
 
-CREATE TABLE `inverter_year_data` (
+CREATE TABLE `inverter_data_graph_year` (
   `id` varchar(20) NOT NULL,
   `p01` int(11) DEFAULT NULL,
   `p02` int(11) DEFAULT NULL,
@@ -615,10 +615,10 @@ CREATE TABLE `inverter_year_data` (
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 
 --
--- Dumping data for table `inverter_year_data`
+-- Dumping data for table `inverter_data_graph_year`
 --
 
-INSERT INTO `inverter_year_data` (`id`, `p01`, `p02`, `p03`, `p04`, `p05`, `p06`, `p07`, `p08`, `p09`, `p10`, `p11`, `p12`) VALUES
+INSERT INTO `inverter_data_graph_year` (`id`, `p01`, `p02`, `p03`, `p04`, `p05`, `p06`, `p07`, `p08`, `p09`, `p10`, `p11`, `p12`) VALUES
 ('0_25', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
 ('INV001_25', 0, 0, 0, 0, 32, 0, 0, 0, 0, 0, 0, 0);
 
@@ -666,27 +666,27 @@ ALTER TABLE `inverter_data`
   ADD PRIMARY KEY (`serial`);
 
 --
--- Indexes for table `inverter_day_data`
+-- Indexes for table `inverter_data_graph_day`
 --
-ALTER TABLE `inverter_day_data`
+ALTER TABLE `inverter_data_graph_day`
   ADD PRIMARY KEY (`id`);
 
 --
--- Indexes for table `inverter_month_data`
+-- Indexes for table `inverter_data_graph_month`
 --
-ALTER TABLE `inverter_month_data`
+ALTER TABLE `inverter_data_graph_month`
   ADD PRIMARY KEY (`id`);
 
 --
--- Indexes for table `inverter_total_data`
+-- Indexes for table `inverter_data_graph_total`
 --
-ALTER TABLE `inverter_total_data`
+ALTER TABLE `inverter_data_graph_total`
   ADD PRIMARY KEY (`id`);
 
 --
--- Indexes for table `inverter_year_data`
+-- Indexes for table `inverter_data_graph_year`
 --
-ALTER TABLE `inverter_year_data`
+ALTER TABLE `inverter_data_graph_year`
   ADD PRIMARY KEY (`id`);
 
 --
