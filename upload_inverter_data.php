@@ -30,11 +30,11 @@ if (!is_array($data) || count($data) !== 5) {
 
 // Table and key definitions
 $tables = [
-    ["table" => "inverter_data_now",               "key" => "serial"],
-    ["table" => "inverter_data_graph_day",     "key" => "serial_yymmdd"],
-    ["table" => "inverter_data_graph_month",   "key" => "serial_yymm"],
-    ["table" => "inverter_data_graph_year",    "key" => "serial_yy"],
-    ["table" => "inverter_data_graph_total",   "key" => "serial"]
+    ["table" => "inverter_data",               "key" => "serial"],
+    ["table" => "inverter_day_data",     "key" => "serial_yymmdd"],
+    ["table" => "inverter_month_data",   "key" => "serial_yymm"],
+    ["table" => "inverter_year_data",    "key" => "serial_yy"],
+    ["table" => "inverter_total_data",   "key" => "serial"]
 ];
 
 // Process each dataset
@@ -81,18 +81,18 @@ $c_time = date('H:i:s');
 echo '<p>SDate=' . $c_date . '</p>';
 echo '<p>STime=' . $c_time . '</p>';
 
-// Check and echo `toinverter` from inverter_data_now if available
+// Check and echo `toinverter` from inverter_data if available
 $serial = $mysqli->real_escape_string($data[0]['serial']);
-$query = "SELECT toinverter FROM inverter_data_now WHERE serial = '$serial' LIMIT 1";
+$query = "SELECT toinverter FROM inverter_data WHERE serial = '$serial' LIMIT 1";
 $result = $mysqli->query($query);
 
 if ($result && $row = $result->fetch_assoc()) {
-    $toinverter = trim($row['toinverter'] ?? '');
+    $toinverter = trim($row['toinverter']);
     if (!is_null($toinverter) && $toinverter !== "") {
         echo "$toinverter";
 
         // Clear the field after echoing
-        $clear_sql = "UPDATE inverter_data_now SET toinverter = '' WHERE serial = '$serial'";
+        $clear_sql = "UPDATE inverter_data SET toinverter = '' WHERE serial = '$serial'";
         $mysqli->query($clear_sql);  // Optional: check result and log error if needed
     }
 }
