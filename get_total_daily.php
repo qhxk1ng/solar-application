@@ -46,7 +46,7 @@ $aggregatedData = array_fill(0, 288, 0);
 foreach ($serials as $serial) {
     $id = $serial . '_' . $today;
     
-    $stmt = $conn->prepare("SELECT * FROM inverter_day_data WHERE id = ?");
+    $stmt = $conn->prepare("SELECT * FROM inverter_data_graph_day WHERE id = ?");
     $stmt->bind_param("s", $id);
     $stmt->execute();
     $result = $stmt->get_result();
