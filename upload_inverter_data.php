@@ -30,7 +30,7 @@ if (!is_array($data) || count($data) !== 5) {
 
 // Table and key definitions
 $tables = [
-    ["table" => "inverter_data",               "key" => "serial"],
+    ["table" => "inverter_data_now",               "key" => "serial"],
     ["table" => "inverter_data_graph_day",     "key" => "serial_yymmdd"],
     ["table" => "inverter_data_graph_month",   "key" => "serial_yymm"],
     ["table" => "inverter_data_graph_year",    "key" => "serial_yy"],
