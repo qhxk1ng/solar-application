@@ -87,7 +87,7 @@ $query = "SELECT toinverter FROM inverter_data WHERE serial = '$serial' LIMIT 1"
 $result = $mysqli->query($query);
 
 if ($result && $row = $result->fetch_assoc()) {
-    $toinverter = trim($row['toinverter']);
+    $toinverter = trim($row['toinverter'] ?? '');
     if (!is_null($toinverter) && $toinverter !== "") {
         echo "$toinverter";
 
