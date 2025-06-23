@@ -31,10 +31,10 @@ if (!is_array($data) || count($data) !== 5) {
 // Table and key definitions
 $tables = [
     ["table" => "inverter_data",               "key" => "serial"],
-    ["table" => "inverter_data_graph_day",     "key" => "serial_yymmdd"],
-    ["table" => "inverter_data_graph_month",   "key" => "serial_yymm"],
-    ["table" => "inverter_data_graph_year",    "key" => "serial_yy"],
-    ["table" => "inverter_data_graph_total",   "key" => "serial"]
+    ["table" => "inverter_day_data",     "key" => "serial_yymmdd"],
+    ["table" => "inverter_month_data",   "key" => "serial_yymm"],
+    ["table" => "inverter_year_data",    "key" => "serial_yy"],
+    ["table" => "inverter_total_data",   "key" => "serial"]
 ];
 
 // Process each dataset
