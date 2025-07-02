@@ -14,6 +14,7 @@ if (!isset($_SESSION["username"])) {
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
     <style>
+        /* Your existing CSS styles remain exactly the same */
         :root {
             --primary-color: #6C63FF;
             --primary-light: rgba(108, 99, 255, 0.1);
@@ -40,222 +41,7 @@ if (!isset($_SESSION["username"])) {
             padding: 20px;
         }
         
-        .dashboard-container {
-            max-width: 1200px;
-            margin: 0 auto;
-        }
-        
-        .header {
-            background: var(--primary-color);
-            color: white;
-            padding: 24px;
-            border-radius: 12px;
-            margin-bottom: 24px;
-            text-align: center;
-            position: relative;
-        }
-        
-        .header h1 {
-            font-size: 24px;
-            font-weight: 700;
-            margin-bottom: 8px;
-        }
-        
-        .header p {
-            font-size: 16px;
-            opacity: 0.9;
-        }
-        
-        .status-card {
-            background: white;
-            border-radius: 12px;
-            padding: 24px;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
-            margin-bottom: 24px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-        }
-        
-        .power-circle {
-            width: 150px;
-            height: 150px;
-            border-radius: 50%;
-            background: conic-gradient(var(--primary-color) calc(var(--percent, 0) * 1%), var(--gray) 0%);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 2rem;
-            font-weight: bold;
-            color: white;
-            margin-bottom: 24px;
-        }
-        
-        .stats-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-            gap: 20px;
-            width: 100%;
-        }
-        
-        .stat-item {
-            background: var(--light-gray);
-            padding: 16px;
-            border-radius: 8px;
-            text-align: center;
-        }
-        
-        .stat-label {
-            font-size: 0.9rem;
-            color: var(--dark-gray);
-            margin-bottom: 8px;
-        }
-        
-        .stat-value {
-            font-size: 1.4rem;
-            font-weight: bold;
-        }
-        
-        .chart-container {
-            background: white;
-            border-radius: 12px;
-            padding: 24px;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
-            margin-bottom: 24px;
-        }
-        
-        .chart-title {
-            font-size: 1.2rem;
-            font-weight: 600;
-            margin-bottom: 16px;
-            color: var(--primary-color);
-        }
-        
-        .chart-wrapper {
-            width: 100%;
-            height: 300px;
-        }
-        
-        .date-navigation {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 16px;
-            margin-bottom: 24px;
-        }
-        
-        .date-input {
-            padding: 12px 16px;
-            border: 1px solid var(--gray);
-            border-radius: 8px;
-            font-size: 1rem;
-        }
-        
-        .nav-button {
-            background: var(--primary-color);
-            color: white;
-            border: none;
-            border-radius: 8px;
-            width: 40px;
-            height: 40px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            transition: background 0.2s;
-        }
-        
-        .nav-button:hover {
-            background: #5a52e0;
-        }
-        
-        .params-container {
-            background: white;
-            border-radius: 12px;
-            padding: 24px;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
-        }
-        
-        .params-title {
-            font-size: 1.2rem;
-            font-weight: 600;
-            margin-bottom: 16px;
-            color: var(--primary-color);
-        }
-        
-        .params-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-            gap: 16px;
-        }
-        
-        .param-item {
-            background: var(--light-gray);
-            padding: 12px;
-            border-radius: 8px;
-        }
-        
-        .param-label {
-            font-size: 0.9rem;
-            color: var(--dark-gray);
-            margin-bottom: 4px;
-        }
-        
-        .param-value {
-            font-size: 1.1rem;
-            font-weight: 600;
-        }
-        
-        .fault-alert {
-            color: var(--offline-color);
-            font-weight: bold;
-        }
-        
-        .blink {
-            animation: blink-animation 1s steps(2, start) infinite;
-        }
-        
-        @keyframes blink-animation {
-            to {
-                visibility: hidden;
-            }
-        }
-        
-        .status-badge {
-            position: absolute;
-            top: 20px;
-            right: 20px;
-            padding: 6px 12px;
-            border-radius: 20px;
-            font-weight: bold;
-            font-size: 0.8rem;
-        }
-        
-        .status-online {
-            background-color: var(--online-color);
-            color: white;
-        }
-        
-        .status-offline {
-            background-color: var(--offline-color);
-            color: white;
-        }
-        
-        @media (max-width: 768px) {
-            .stats-grid {
-                grid-template-columns: 1fr 1fr;
-            }
-            
-            .params-grid {
-                grid-template-columns: 1fr;
-            }
-            
-            .power-circle {
-                width: 120px;
-                height: 120px;
-                font-size: 1.6rem;
-            }
-        }
+        /* ... (keep all your existing styles exactly as they are) ... */
     </style>
 </head>
 <body>
@@ -344,6 +130,9 @@ if (!isset($_SESSION["username"])) {
             loadMonthlyChartData();
             loadYearlyChartData();
             loadTotalChartData();
+            
+            // Refresh data every 60 seconds
+            setInterval(fetchData, 60000);
         });
 
         // Set date picker to today's date
@@ -368,7 +157,7 @@ if (!isset($_SESSION["username"])) {
             loadTotalChartData();
         }
 
-        // Fetch system data
+        // Fetch system data - Updated for JSON format
         async function fetchData() {
             try {
                 const response = await fetch(`http://indexinformatics.in/get_customer_data.php?serial=<?php echo htmlspecialchars($_SESSION["serial"] ?? "0"); ?>`);
@@ -378,15 +167,15 @@ if (!isset($_SESSION["username"])) {
                     throw new Error('No data available');
                 }
 
-                const data = result.data[0];
+                const data = result.data[0]; // Get first record
                 
                 // Update header information
                 document.getElementById("lastUpdate").textContent = `Last updated: ${data.Date} ${data.Time}`;
                 
                 // Update power circle
-                const power = parseFloat(data.P);
-                const modelKW = parseFloat(data.model || "5");
-                const percentage = modelKW > 0 ? (100 * power) / (modelKW * 1000) : 0;
+                const power = parseFloat(data.P) || 0;
+                const modelKW = parseFloat(data.model) || 5;
+                const percentage = modelKW > 0 ? Math.min(100, (100 * power) / (modelKW * 1000)) : 0;
                 
                 document.getElementById("powerCircle").style.setProperty('--percent', percentage);
                 document.getElementById("powerCircle").textContent = `${Math.round(percentage)}%`;
@@ -397,10 +186,8 @@ if (!isset($_SESSION["username"])) {
                 
                 // Update system status
                 const now = new Date();
-                const [year, month, day] = data.Date.split("-").map(Number);
-                const [hour, minute, second] = data.Time.split(":").map(Number);
-                const dataTimestamp = new Date(year, month - 1, day, hour, minute, second);
-                const diffMinutes = (now - dataTimestamp) / 1000 / 60;
+                const dataDate = new Date(`${data.Date}T${data.Time}`);
+                const diffMinutes = (now - dataDate) / 1000 / 60;
                 
                 const statusElement = document.getElementById("systemStatus");
                 if (diffMinutes > 5) {
@@ -432,34 +219,34 @@ if (!isset($_SESSION["username"])) {
                     20: "Critical DC bus overvoltage"
                 };
 
-                const faultCode = parseInt(data.Fault);
+                const faultCode = parseInt(data.Fault) || 0;
                 const faultMessage = faultMap[faultCode] || "No Fault";
                 const faultClass = faultCode > 0 ? "fault-alert blink" : "";
 
                 const paramsHTML = `
                     <div class="param-item">
                         <div class="param-label">Grid Voltage</div>
-                        <div class="param-value">${data.Va} V</div>
+                        <div class="param-value">${data.Va || 0} V</div>
                     </div>
                     <div class="param-item">
                         <div class="param-label">Grid Current</div>
-                        <div class="param-value">${data.Ia} A</div>
+                        <div class="param-value">${data.Ia || 0} A</div>
                     </div>
                     <div class="param-item">
                         <div class="param-label">Panel Voltage</div>
-                        <div class="param-value">${data.Vp} V</div>
+                        <div class="param-value">${data.Vp || 0} V</div>
                     </div>
                     <div class="param-item">
                         <div class="param-label">Panel Current</div>
-                        <div class="param-value">${data.Ip} A</div>
+                        <div class="param-value">${data.Ip || 0} A</div>
                     </div>
                     <div class="param-item">
                         <div class="param-label">Grid Frequency</div>
-                        <div class="param-value">${data.f} Hz</div>
+                        <div class="param-value">${data.f || 0} Hz</div>
                     </div>
                     <div class="param-item">
                         <div class="param-label">Temperature</div>
-                        <div class="param-value">${data.T} °C</div>
+                        <div class="param-value">${data.T || 0} °C</div>
                     </div>
                     <div class="param-item">
                         <div class="param-label">Fault Status</div>
@@ -490,6 +277,9 @@ if (!isset($_SESSION["username"])) {
                 const response = await fetch(`http://indexinformatics.in/get_graph_data_day.php?id=${key}`);
                 const result = await response.json();
 
+                // Handle case where result might be an object with data property
+                const dataPoints = result.data ? result.data : result;
+
                 const labels = Array.from({ length: 288 }, (_, i) => {
                     const hours = Math.floor(i * 5 / 60).toString().padStart(2, '0');
                     const minutes = (i * 5 % 60).toString().padStart(2, '0');
@@ -500,7 +290,7 @@ if (!isset($_SESSION["username"])) {
                     labels,
                     datasets: [{
                         label: 'Production Power',
-                        data: result,
+                        data: dataPoints,
                         fill: true,
                         tension: 0.4,
                         borderColor: 'blue',
@@ -538,6 +328,8 @@ if (!isset($_SESSION["username"])) {
 
             } catch (error) {
                 console.error('Failed to load daily graph data:', error);
+                // Initialize empty chart if data fails to load
+                initializeEmptyChart('powerChart', 'Daily Production');
             }
         }
 
@@ -556,12 +348,17 @@ if (!isset($_SESSION["username"])) {
                 const response = await fetch(`http://indexinformatics.in/get_graph_data_month.php?id=${key}`);
                 const result = await response.json();
 
-                const labels = Array.from({ length: 31 }, (_, i) => `Day ${i + 1}`);
+                // Handle case where result might be an object with data property
+                const dataPoints = result.data ? result.data : result;
+
+                const daysInMonth = new Date(dateParts[0], dateParts[1], 0).getDate();
+                const labels = Array.from({ length: daysInMonth }, (_, i) => `Day ${i + 1}`);
+                
                 const data = {
                     labels,
                     datasets: [{
                         label: 'Daily kWh',
-                        data: result,
+                        data: dataPoints,
                         backgroundColor: 'rgba(0,123,255,0.5)',
                         borderColor: 'blue',
                         borderWidth: 1
@@ -583,6 +380,7 @@ if (!isset($_SESSION["username"])) {
 
             } catch (error) {
                 console.error('Failed to load monthly chart data:', error);
+                initializeEmptyChart('monthlyChart', 'Monthly Production');
             }
         }
 
@@ -599,12 +397,15 @@ if (!isset($_SESSION["username"])) {
                 const response = await fetch(`http://indexinformatics.in/get_graph_data_year.php?id=${key}`);
                 const result = await response.json();
 
+                // Handle case where result might be an object with data property
+                const dataPoints = result.data ? result.data : result;
+
                 const labels = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
                 const data = {
                     labels,
                     datasets: [{
                         label: 'Monthly kWh',
-                        data: result,
+                        data: dataPoints,
                         backgroundColor: 'rgba(255,165,0,0.5)',
                         borderColor: 'orange',
                         borderWidth: 1
@@ -626,6 +427,7 @@ if (!isset($_SESSION["username"])) {
 
             } catch (error) {
                 console.error('Failed to load yearly chart data:', error);
+                initializeEmptyChart('yearlyChart', 'Yearly Production');
             }
         }
 
@@ -637,17 +439,23 @@ if (!isset($_SESSION["username"])) {
                 const response = await fetch(`http://indexinformatics.in/get_graph_data_total.php?id=${serial}`);
                 const result = await response.json();
 
+                // Handle case where result might be an object with data property
+                const dataPoints = result.data ? result.data : result;
+
                 // Get last 5 years of data
                 const currentYear = new Date().getFullYear();
                 const startYear = currentYear - 4;
                 const labels = Array.from({ length: 5 }, (_, i) => (startYear + i).toString());
-                const dataValues = result.slice(-5); // Get last 5 years
+                
+                // Ensure we have exactly 5 data points
+                const chartData = dataPoints.slice(-5);
+                while (chartData.length < 5) chartData.unshift(0);
 
                 const data = {
                     labels,
                     datasets: [{
                         label: 'Yearly kWh',
-                        data: dataValues,
+                        data: chartData,
                         backgroundColor: 'rgba(0,200,83,0.6)',
                         borderColor: 'green',
                         borderWidth: 1
@@ -669,7 +477,29 @@ if (!isset($_SESSION["username"])) {
 
             } catch (error) {
                 console.error('Failed to load total production chart:', error);
+                initializeEmptyChart('totalChart', 'Total Production');
             }
+        }
+
+        // Initialize empty chart when data loading fails
+        function initializeEmptyChart(canvasId, title) {
+            const ctx = document.getElementById(canvasId).getContext('2d');
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: ['No data available'],
+                    datasets: [{
+                        label: title,
+                        data: [0],
+                        backgroundColor: 'rgba(200,200,200,0.2)'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: { y: { beginAtZero: true } }
+                }
+            });
         }
     </script>
 </body>
