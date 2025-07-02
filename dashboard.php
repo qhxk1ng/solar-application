@@ -14,7 +14,6 @@ if (!isset($_SESSION["username"])) {
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
     <style>
-        /* Your existing CSS styles remain exactly the same */
         :root {
             --primary-color: #6C63FF;
             --primary-light: rgba(108, 99, 255, 0.1);
@@ -41,7 +40,222 @@ if (!isset($_SESSION["username"])) {
             padding: 20px;
         }
         
-        /* ... (keep all your existing styles exactly as they are) ... */
+        .dashboard-container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            background: var(--primary-color);
+            color: white;
+            padding: 24px;
+            border-radius: 12px;
+            margin-bottom: 24px;
+            text-align: center;
+            position: relative;
+        }
+        
+        .header h1 {
+            font-size: 24px;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+        
+        .header p {
+            font-size: 16px;
+            opacity: 0.9;
+        }
+        
+        .status-card {
+            background: white;
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+            margin-bottom: 24px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        
+        .power-circle {
+            width: 150px;
+            height: 150px;
+            border-radius: 50%;
+            background: conic-gradient(var(--primary-color) calc(var(--percent, 0) * 1%), var(--gray) 0%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            font-weight: bold;
+            color: white;
+            margin-bottom: 24px;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            width: 100%;
+        }
+        
+        .stat-item {
+            background: var(--light-gray);
+            padding: 16px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        
+        .stat-label {
+            font-size: 0.9rem;
+            color: var(--dark-gray);
+            margin-bottom: 8px;
+        }
+        
+        .stat-value {
+            font-size: 1.4rem;
+            font-weight: bold;
+        }
+        
+        .chart-container {
+            background: white;
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+            margin-bottom: 24px;
+        }
+        
+        .chart-title {
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin-bottom: 16px;
+            color: var(--primary-color);
+        }
+        
+        .chart-wrapper {
+            width: 100%;
+            height: 300px;
+        }
+        
+        .date-navigation {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+        
+        .date-input {
+            padding: 12px 16px;
+            border: 1px solid var(--gray);
+            border-radius: 8px;
+            font-size: 1rem;
+        }
+        
+        .nav-button {
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        
+        .nav-button:hover {
+            background: #5a52e0;
+        }
+        
+        .params-container {
+            background: white;
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+        }
+        
+        .params-title {
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin-bottom: 16px;
+            color: var(--primary-color);
+        }
+        
+        .params-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 16px;
+        }
+        
+        .param-item {
+            background: var(--light-gray);
+            padding: 12px;
+            border-radius: 8px;
+        }
+        
+        .param-label {
+            font-size: 0.9rem;
+            color: var(--dark-gray);
+            margin-bottom: 4px;
+        }
+        
+        .param-value {
+            font-size: 1.1rem;
+            font-weight: 600;
+        }
+        
+        .fault-alert {
+            color: var(--offline-color);
+            font-weight: bold;
+        }
+        
+        .blink {
+            animation: blink-animation 1s steps(2, start) infinite;
+        }
+        
+        @keyframes blink-animation {
+            to {
+                visibility: hidden;
+            }
+        }
+        
+        .status-badge {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-weight: bold;
+            font-size: 0.8rem;
+        }
+        
+        .status-online {
+            background-color: var(--online-color);
+            color: white;
+        }
+        
+        .status-offline {
+            background-color: var(--offline-color);
+            color: white;
+        }
+        
+        @media (max-width: 768px) {
+            .stats-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+            
+            .params-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .power-circle {
+                width: 120px;
+                height: 120px;
+                font-size: 1.6rem;
+            }
+        }
     </style>
 </head>
 <body>
@@ -157,48 +371,73 @@ if (!isset($_SESSION["username"])) {
             loadTotalChartData();
         }
 
-        // Fetch system data - Updated for JSON format
+        // Fetch system data with robust error handling
         async function fetchData() {
             try {
                 const response = await fetch(`http://indexinformatics.in/get_customer_data.php?serial=<?php echo htmlspecialchars($_SESSION["serial"] ?? "0"); ?>`);
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
                 const result = await response.json();
                 
+                console.log("API Response:", result); // Debug log
+                
                 if (result.status !== 'success' || !result.data || result.data.length === 0) {
-                    throw new Error('No data available');
+                    throw new Error('No data available in response');
                 }
 
-                const data = result.data[0]; // Get first record
+                const data = result.data[0];
                 
-                // Update header information
-                document.getElementById("lastUpdate").textContent = `Last updated: ${data.Date} ${data.Time}`;
+                // Debug log to check received data
+                console.log("Parsed Data:", data);
+
+                // Update header information with null checks
+                const updateTime = data.Date && data.Time ? `${data.Date} ${data.Time}` : 'No timestamp available';
+                document.getElementById("lastUpdate").textContent = `Last updated: ${updateTime}`;
                 
-                // Update power circle
+                // Update power circle with safe parsing
                 const power = parseFloat(data.P) || 0;
-                const modelKW = parseFloat(data.model) || 5;
+                const modelKW = parseFloat(data.model) || 3.3; // Default to 3.3KW if not specified
                 const percentage = modelKW > 0 ? Math.min(100, (100 * power) / (modelKW * 1000)) : 0;
                 
                 document.getElementById("powerCircle").style.setProperty('--percent', percentage);
                 document.getElementById("powerCircle").textContent = `${Math.round(percentage)}%`;
                 document.getElementById("powerWatts").textContent = `${power} W`;
                 document.getElementById("capacity").textContent = `${modelKW} KW`;
-                document.getElementById("todayKwh").textContent = `${data.Today} kWh`;
-                document.getElementById("totalKwh").textContent = `${data.Total} kWh`;
+                document.getElementById("todayKwh").textContent = `${data.Today || 0} kWh`;
+                document.getElementById("totalKwh").textContent = `${data.Total || 0} kWh`;
                 
-                // Update system status
-                const now = new Date();
-                const dataDate = new Date(`${data.Date}T${data.Time}`);
-                const diffMinutes = (now - dataDate) / 1000 / 60;
+                // Update system status with proper date parsing
+                let status = "OFFLINE";
+                let statusClass = "status-offline";
                 
-                const statusElement = document.getElementById("systemStatus");
-                if (diffMinutes > 5) {
-                    statusElement.textContent = "OFFLINE";
-                    statusElement.className = "status-badge status-offline";
-                } else {
-                    statusElement.textContent = "ONLINE";
-                    statusElement.className = "status-badge status-online";
+                if (data.Date && data.Time) {
+                    try {
+                        const now = new Date();
+                        // Handle different date formats
+                        const dateStr = data.Date.includes('/') ? 
+                            data.Date.split('/').reverse().join('-') : 
+                            data.Date;
+                        const dataDate = new Date(`${dateStr}T${data.Time}`);
+                        
+                        if (!isNaN(dataDate.getTime())) {
+                            const diffMinutes = (now - dataDate) / 1000 / 60;
+                            if (diffMinutes <= 5) {
+                                status = "ONLINE";
+                                statusClass = "status-online";
+                            }
+                        }
+                    } catch (e) {
+                        console.error("Date parsing error:", e);
+                    }
                 }
                 
-                // Update system parameters
+                document.getElementById("systemStatus").textContent = status;
+                document.getElementById("systemStatus").className = `status-badge ${statusClass}`;
+                
+                // Update system parameters with fault detection
                 const faultMap = {
                     1: "Communication error with display processor",
                     2: "Grid voltage spike detected",
@@ -260,6 +499,7 @@ if (!isset($_SESSION["username"])) {
                 console.error('Error fetching data:', error);
                 document.getElementById("systemStatus").textContent = "ERROR";
                 document.getElementById("systemStatus").className = "status-badge status-offline";
+                document.getElementById("lastUpdate").textContent = "Last updated: Error loading data";
             }
         }
 
@@ -277,8 +517,8 @@ if (!isset($_SESSION["username"])) {
                 const response = await fetch(`http://indexinformatics.in/get_graph_data_day.php?id=${key}`);
                 const result = await response.json();
 
-                // Handle case where result might be an object with data property
-                const dataPoints = result.data ? result.data : result;
+                // Handle both array and object responses
+                const dataPoints = Array.isArray(result) ? result : (result.data || []);
 
                 const labels = Array.from({ length: 288 }, (_, i) => {
                     const hours = Math.floor(i * 5 / 60).toString().padStart(2, '0');
@@ -328,7 +568,6 @@ if (!isset($_SESSION["username"])) {
 
             } catch (error) {
                 console.error('Failed to load daily graph data:', error);
-                // Initialize empty chart if data fails to load
                 initializeEmptyChart('powerChart', 'Daily Production');
             }
         }
@@ -348,8 +587,8 @@ if (!isset($_SESSION["username"])) {
                 const response = await fetch(`http://indexinformatics.in/get_graph_data_month.php?id=${key}`);
                 const result = await response.json();
 
-                // Handle case where result might be an object with data property
-                const dataPoints = result.data ? result.data : result;
+                // Handle both array and object responses
+                const dataPoints = Array.isArray(result) ? result : (result.data || []);
 
                 const daysInMonth = new Date(dateParts[0], dateParts[1], 0).getDate();
                 const labels = Array.from({ length: daysInMonth }, (_, i) => `Day ${i + 1}`);
@@ -397,8 +636,8 @@ if (!isset($_SESSION["username"])) {
                 const response = await fetch(`http://indexinformatics.in/get_graph_data_year.php?id=${key}`);
                 const result = await response.json();
 
-                // Handle case where result might be an object with data property
-                const dataPoints = result.data ? result.data : result;
+                // Handle both array and object responses
+                const dataPoints = Array.isArray(result) ? result : (result.data || []);
 
                 const labels = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
                 const data = {
@@ -439,8 +678,8 @@ if (!isset($_SESSION["username"])) {
                 const response = await fetch(`http://indexinformatics.in/get_graph_data_total.php?id=${serial}`);
                 const result = await response.json();
 
-                // Handle case where result might be an object with data property
-                const dataPoints = result.data ? result.data : result;
+                // Handle both array and object responses
+                const dataPoints = Array.isArray(result) ? result : (result.data || []);
 
                 // Get last 5 years of data
                 const currentYear = new Date().getFullYear();
