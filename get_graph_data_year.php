@@ -16,11 +16,11 @@ $dbname = 'dbsolar';
 
 try {
     // Check if 'id' parameter is present (should be called 'serial_yy' to match your table)
-    if (!isset($_GET['id'])) {
-        throw new Exception("Missing serial_yy parameter");
-    }
+   if (!isset($_GET['serial_yy'])) {
+    throw new Exception("Missing serial_yy parameter");
+}
+$serial_yy = $_GET['serial_yy'];
 
-    $serial_yy = $_GET['id'];
     
     // Connect to database
     $conn = new mysqli($host, $user, $password, $dbname);

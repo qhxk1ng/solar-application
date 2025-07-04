@@ -13,18 +13,18 @@ $password = 'zeroday3259';
 $dbname = 'dbsolar';
 
 try {
-    if (!isset($_GET['id'])) {
-        throw new Exception("Missing id parameter");
+    // Expecting serial_yymm in URL
+    if (!isset($_GET['serial_yymm'])) {
+        throw new Exception("Missing serial_yymm parameter");
     }
 
-    $serial_yymm = $_GET['id'];
+    $serial_yymm = $_GET['serial_yymm'];
     $conn = new mysqli($host, $user, $password, $dbname);
     
     if ($conn->connect_error) {
         throw new Exception("Connection failed: " . $conn->connect_error);
     }
 
-    // Use the correct column name 'serial_yymm'
     $stmt = $conn->prepare("SELECT * FROM inverter_data_graph_month WHERE serial_yymm = ?");
     
     if (!$stmt) {
@@ -42,10 +42,8 @@ try {
     $result = $stmt->get_result();
     
     if ($row = $result->fetch_assoc()) {
-        // Remove the identifier column from output
         unset($row['serial_yymm']); 
         
-        // Prepare the output data
         $output = [];
         foreach ($row as $key => $value) {
             if (strpos($key, 'day_') === 0) {
@@ -60,7 +58,7 @@ try {
     } else {
         echo json_encode([
             "status" => "error",
-            "message" => "No data found for serial: $serial_yymm"
+            "message" => "No data found for serial_yymm: $serial_yymm"
         ]);
     }
 

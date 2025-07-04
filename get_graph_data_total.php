@@ -15,12 +15,12 @@ $password = 'zeroday3259';
 $dbname = 'dbsolar';
 
 try {
-    // Check if 'id' parameter is present (should be called 'serial' to match your table)
-    if (!isset($_GET['id'])) {
+    // Check if 'serial' parameter is present
+    if (!isset($_GET['serial'])) {
         throw new Exception("Missing serial parameter");
     }
 
-    $serial = $_GET['id'];
+    $serial = $_GET['serial'];
     
     // Connect to database
     $conn = new mysqli($host, $user, $password, $dbname);
@@ -28,7 +28,7 @@ try {
         throw new Exception("Connection failed: " . $conn->connect_error);
     }
 
-    // Prepare and execute the query - using 'serial' instead of 'id'
+    // Prepare and execute the query
     $stmt = $conn->prepare("SELECT * FROM inverter_data_graph_total WHERE serial = ?");
     if (!$stmt) {
         throw new Exception("Prepare failed: " . $conn->error);
@@ -48,7 +48,7 @@ try {
         // Remove the serial from output
         unset($row['serial']); 
         
-        // Prepare the output data - only include year_XX columns
+        // Extract only year_XX columns
         $output = [];
         foreach ($row as $key => $value) {
             if (strpos($key, 'year_') === 0) {
