@@ -119,7 +119,7 @@ if (json_last_error() === JSON_ERROR_NONE && isset($dataArray['Serial'])) {
     $id = $serial . '_' . $today;
     //$id = '0_101';
 
-    $checkSql = "SELECT id FROM inverter_day_data WHERE id = '$id'";
+    $checkSql = "SELECT id FROM inverter_data_graph_day WHERE id = '$id'";
     $result = $conn->query($checkSql);
 
     if ($result->num_rows === 0) {
@@ -133,7 +133,7 @@ if (json_last_error() === JSON_ERROR_NONE && isset($dataArray['Serial'])) {
     
         $zeroValues = implode(",", array_fill(0, 288, 0));
     
-        $insertSql = "INSERT INTO inverter_day_data (id, " . implode(", ", $columns) . 
+        $insertSql = "INSERT INTO inverter_data_graph_day (id, " . implode(", ", $columns) . 
                      ") VALUES ('$id', $zeroValues)";
     
         if (!$conn->query($insertSql)) {
@@ -153,7 +153,7 @@ if (json_last_error() === JSON_ERROR_NONE && isset($dataArray['Serial'])) {
         $column = "p" . $hh . $mm;  // e.g., p0930
     
         // Build update query
-        $updateSql = "UPDATE inverter_day_data SET `$column` = $power WHERE id = '$id'";
+        $updateSql = "UPDATE inverter_data_graph_day SET `$column` = $power WHERE id = '$id'";
         
         if (!$conn->query($updateSql)) {
             echo "Error updating power: " . $conn->error;
@@ -170,7 +170,7 @@ if (json_last_error() === JSON_ERROR_NONE && isset($dataArray['Serial'])) {
         $monthId = $serial . '_' . $month . $year;
     
         // Check if the row exists
-        $checkMonthSql = "SELECT id FROM inverter_month_data WHERE id = '$monthId'";
+        $checkMonthSql = "SELECT id FROM inverter_data_graph_month WHERE id = '$monthId'";
         $monthResult = $conn->query($checkMonthSql);
     
         if ($monthResult->num_rows === 0) {
@@ -181,7 +181,7 @@ if (json_last_error() === JSON_ERROR_NONE && isset($dataArray['Serial'])) {
             }
             $monthValues = implode(",", array_fill(0, 31, 0));
     
-            $insertMonthSql = "INSERT INTO inverter_month_data (id, " . implode(", ", $monthColumns) . 
+            $insertMonthSql = "INSERT INTO inverter_data_graph_month (id, " . implode(", ", $monthColumns) . 
                               ") VALUES ('$monthId', $monthValues)";
     
             if (!$conn->query($insertMonthSql)) {
@@ -195,7 +195,7 @@ if (json_last_error() === JSON_ERROR_NONE && isset($dataArray['Serial'])) {
     
 /*   
         // Update current day's production value
-        $updateMonthSql = "UPDATE inverter_month_data SET `$monthCol` = $monthkwh WHERE id = '$monthId'";
+        $updateMonthSql = "UPDATE inverter_data_graph_month SET `$monthCol` = $monthkwh WHERE id = '$monthId'";
            
         if (!$conn->query($updateMonthSql)) {
             echo "Error updating month data: " . $conn->error;
@@ -204,7 +204,7 @@ if (json_last_error() === JSON_ERROR_NONE && isset($dataArray['Serial'])) {
 
   
                    // Fetch existing value from the database
-                   $selectSql = "SELECT `$monthCol` FROM inverter_month_data WHERE id = '$monthId'";
+                   $selectSql = "SELECT `$monthCol` FROM inverter_data_graph_month WHERE id = '$monthId'";
                    $result = $conn->query($selectSql);
                    
                    if ($result && $result->num_rows > 0) {
@@ -213,7 +213,7 @@ if (json_last_error() === JSON_ERROR_NONE && isset($dataArray['Serial'])) {
                    
                        // Only update if the new value is greater than the existing value
                        if ($monthkwh > $existingValue) {
-                           $updateSql = "UPDATE inverter_month_data SET `$monthCol` = $monthkwh WHERE id = '$monthId'";
+                           $updateSql = "UPDATE inverter_data_graph_month SET `$monthCol` = $monthkwh WHERE id = '$monthId'";
                            $conn->query($updateSql);
                        } 
                        
@@ -234,7 +234,7 @@ if (json_last_error() === JSON_ERROR_NONE && isset($dataArray['Serial'])) {
            $yearId = $serial . '_' . $year;
        
            // Check if the row exists
-           $checkYearSql = "SELECT id FROM inverter_year_data WHERE id = '$yearId'";
+           $checkYearSql = "SELECT id FROM inverter_data_graph_year WHERE id = '$yearId'";
            $yearResult = $conn->query($checkYearSql);
        
            if ($yearResult->num_rows === 0) {
@@ -245,7 +245,7 @@ if (json_last_error() === JSON_ERROR_NONE && isset($dataArray['Serial'])) {
                }
                $yearValues = implode(",", array_fill(0, 12, 0));
        
-               $insertYearSql = "INSERT INTO inverter_year_data (id, " . implode(", ", $yearColumns) . 
+               $insertYearSql = "INSERT INTO inverter_data_graph_year (id, " . implode(", ", $yearColumns) . 
                                 ") VALUES ('$yearId', $yearValues)";
        
                if (!$conn->query($insertYearSql)) {
@@ -258,7 +258,7 @@ if (json_last_error() === JSON_ERROR_NONE && isset($dataArray['Serial'])) {
            $yearCol = "p" . $monthNum;
        
            // Update current month's production value
-           $updateYearSql = "UPDATE inverter_year_data SET `$yearCol` = $yearkwh WHERE id = '$yearId'";
+           $updateYearSql = "UPDATE inverter_data_graph_year SET `$yearCol` = $yearkwh WHERE id = '$yearId'";
        
            if (!$conn->query($updateYearSql)) {
                echo "Error updating year data: " . $conn->error;

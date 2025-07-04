@@ -47,7 +47,7 @@ $yearlyData = array_fill(0, 12, 0);
 foreach ($serials as $serial) {
     $id = $serial . '_' . $currentYear;
 
-    $stmt = $conn->prepare("SELECT * FROM inverter_year_data WHERE id = ?");
+    $stmt = $conn->prepare("SELECT * FROM inverter_data_graph_year WHERE id = ?");
     $stmt->bind_param("s", $id);
     $stmt->execute();
     $result = $stmt->get_result();

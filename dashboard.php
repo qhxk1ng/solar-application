@@ -344,6 +344,9 @@ if (!isset($_SESSION["username"])) {
             loadMonthlyChartData();
             loadYearlyChartData();
             loadTotalChartData();
+            
+            // Refresh data every 60 seconds
+            setInterval(fetchData, 60000);
         });
 
         // Set date picker to today's date
@@ -368,50 +371,73 @@ if (!isset($_SESSION["username"])) {
             loadTotalChartData();
         }
 
-        // Fetch system data
+        // Fetch system data with robust error handling
         async function fetchData() {
             try {
                 const response = await fetch(`http://indexinformatics.in/get_customer_data.php?serial=<?php echo htmlspecialchars($_SESSION["serial"] ?? "0"); ?>`);
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
                 const result = await response.json();
                 
+                console.log("API Response:", result); // Debug log
+                
                 if (result.status !== 'success' || !result.data || result.data.length === 0) {
-                    throw new Error('No data available');
+                    throw new Error('No data available in response');
                 }
 
                 const data = result.data[0];
                 
-                // Update header information
-                document.getElementById("lastUpdate").textContent = `Last updated: ${data.Date} ${data.Time}`;
+                // Debug log to check received data
+                console.log("Parsed Data:", data);
+
+                // Update header information with null checks
+                const updateTime = data.date && data.time ? `${data.date} ${data.time}` : 'No timestamp available';
+                document.getElementById("lastUpdate").textContent = `Last updated: ${updateTime}`;
                 
-                // Update power circle
-                const power = parseFloat(data.P);
-                const modelKW = parseFloat(data.model || "5");
-                const percentage = modelKW > 0 ? (100 * power) / (modelKW * 1000) : 0;
+                // Update power circle with safe parsing
+                const power = parseFloat(data.power) || 0;
+                const modelKW = parseFloat(data.model) || 3.3; // Default to 3.3KW if not specified
+                const percentage = modelKW > 0 ? Math.min(100, (100 * power) / (modelKW * 1000)) : 0;
                 
                 document.getElementById("powerCircle").style.setProperty('--percent', percentage);
                 document.getElementById("powerCircle").textContent = `${Math.round(percentage)}%`;
                 document.getElementById("powerWatts").textContent = `${power} W`;
                 document.getElementById("capacity").textContent = `${modelKW} KW`;
-                document.getElementById("todayKwh").textContent = `${data.Today} kWh`;
-                document.getElementById("totalKwh").textContent = `${data.Total} kWh`;
+                document.getElementById("todayKwh").textContent = `${data.today || 0} kWh`;
+                document.getElementById("totalKwh").textContent = `${data.total || 0} kWh`;
                 
-                // Update system status
-                const now = new Date();
-                const [year, month, day] = data.Date.split("-").map(Number);
-                const [hour, minute, second] = data.Time.split(":").map(Number);
-                const dataTimestamp = new Date(year, month - 1, day, hour, minute, second);
-                const diffMinutes = (now - dataTimestamp) / 1000 / 60;
+                // Update system status with proper date parsing
+                let status = "OFFLINE";
+                let statusClass = "status-offline";
                 
-                const statusElement = document.getElementById("systemStatus");
-                if (diffMinutes > 5) {
-                    statusElement.textContent = "OFFLINE";
-                    statusElement.className = "status-badge status-offline";
-                } else {
-                    statusElement.textContent = "ONLINE";
-                    statusElement.className = "status-badge status-online";
+                if (data.date && data.time) {
+                    try {
+                        const now = new Date();
+                        // Handle different date formats
+                        const dateStr = data.date.includes('/') ? 
+                            data.date.split('/').reverse().join('-') : 
+                            data.date;
+                        const dataDate = new Date(`${dateStr}T${data.time}`);
+                        
+                        if (!isNaN(dataDate.getTime())) {
+                            const diffMinutes = (now - dataDate) / 1000 / 60;
+                            if (diffMinutes <= 5) {
+                                status = "ONLINE";
+                                statusClass = "status-online";
+                            }
+                        }
+                    } catch (e) {
+                        console.error("Date parsing error:", e);
+                    }
                 }
                 
-                // Update system parameters
+                document.getElementById("systemStatus").textContent = status;
+                document.getElementById("systemStatus").className = `status-badge ${statusClass}`;
+                
+                // Update system parameters with fault detection
                 const faultMap = {
                     1: "Communication error with display processor",
                     2: "Grid voltage spike detected",
@@ -432,34 +458,34 @@ if (!isset($_SESSION["username"])) {
                     20: "Critical DC bus overvoltage"
                 };
 
-                const faultCode = parseInt(data.Fault);
+                const faultCode = parseInt(data.fault) || 0;
                 const faultMessage = faultMap[faultCode] || "No Fault";
                 const faultClass = faultCode > 0 ? "fault-alert blink" : "";
 
                 const paramsHTML = `
                     <div class="param-item">
                         <div class="param-label">Grid Voltage</div>
-                        <div class="param-value">${data.Va} V</div>
+                        <div class="param-value">${data.vgrid || 0} V</div>
                     </div>
                     <div class="param-item">
                         <div class="param-label">Grid Current</div>
-                        <div class="param-value">${data.Ia} A</div>
+                        <div class="param-value">${data.igrid || 0} A</div>
                     </div>
                     <div class="param-item">
                         <div class="param-label">Panel Voltage</div>
-                        <div class="param-value">${data.Vp} V</div>
+                        <div class="param-value">${data.vpanel || 0} V</div>
                     </div>
                     <div class="param-item">
                         <div class="param-label">Panel Current</div>
-                        <div class="param-value">${data.Ip} A</div>
+                        <div class="param-value">${data.ipanel || 0} A</div>
                     </div>
                     <div class="param-item">
                         <div class="param-label">Grid Frequency</div>
-                        <div class="param-value">${data.f} Hz</div>
+                        <div class="param-value">${data.freq || 0} Hz</div>
                     </div>
                     <div class="param-item">
                         <div class="param-label">Temperature</div>
-                        <div class="param-value">${data.T} °C</div>
+                        <div class="param-value">${data.temp || 0} °C</div>
                     </div>
                     <div class="param-item">
                         <div class="param-label">Fault Status</div>
@@ -473,10 +499,11 @@ if (!isset($_SESSION["username"])) {
                 console.error('Error fetching data:', error);
                 document.getElementById("systemStatus").textContent = "ERROR";
                 document.getElementById("systemStatus").className = "status-badge status-offline";
+                document.getElementById("lastUpdate").textContent = "Last updated: Error loading data";
             }
         }
 
-        // Load daily production chart
+        // Load daily production chart - Updated for new table structure
         async function loadGraphData() {
             const dateInput = document.getElementById('datePicker').value;
             if (!dateInput) return;
@@ -490,6 +517,25 @@ if (!isset($_SESSION["username"])) {
                 const response = await fetch(`http://indexinformatics.in/get_graph_data_day.php?id=${key}`);
                 const result = await response.json();
 
+                console.log("Daily Graph API Response:", result); // Debug log
+
+                // Extract all val_* values from the response
+                let dataPoints = [];
+                if (result.data) {
+                    // Handle new column-based format
+                    for (let i = 0; i < 288; i++) { // 288 = 24h * 12 (5-min intervals)
+                        const hour = Math.floor(i * 5 / 60).toString().padStart(2, '0');
+                        const minute = (i * 5 % 60).toString().padStart(2, '0');
+                        const colName = `val_${hour}${minute}`;
+                        dataPoints.push(result.data[colName] || 0);
+                    }
+                } else if (Array.isArray(result)) {
+                    // Fallback to array format
+                    dataPoints = result;
+                } else {
+                    throw new Error("Unexpected data format");
+                }
+
                 const labels = Array.from({ length: 288 }, (_, i) => {
                     const hours = Math.floor(i * 5 / 60).toString().padStart(2, '0');
                     const minutes = (i * 5 % 60).toString().padStart(2, '0');
@@ -500,7 +546,7 @@ if (!isset($_SESSION["username"])) {
                     labels,
                     datasets: [{
                         label: 'Production Power',
-                        data: result,
+                        data: dataPoints,
                         fill: true,
                         tension: 0.4,
                         borderColor: 'blue',
@@ -538,10 +584,11 @@ if (!isset($_SESSION["username"])) {
 
             } catch (error) {
                 console.error('Failed to load daily graph data:', error);
+                initializeEmptyChart('powerChart', 'Daily Production');
             }
         }
 
-        // Load monthly production chart
+        // Load monthly production chart - Updated for new table structure
         async function loadMonthlyChartData() {
             const dateInput = document.getElementById('datePicker').value;
             if (!dateInput) return;
@@ -556,12 +603,32 @@ if (!isset($_SESSION["username"])) {
                 const response = await fetch(`http://indexinformatics.in/get_graph_data_month.php?id=${key}`);
                 const result = await response.json();
 
-                const labels = Array.from({ length: 31 }, (_, i) => `Day ${i + 1}`);
+                console.log("Monthly Graph API Response:", result); // Debug log
+
+                // Extract all day_* values from the response
+                let dataPoints = [];
+                const daysInMonth = new Date(dateParts[0], dateParts[1], 0).getDate();
+                
+                if (result.data) {
+                    // Handle new column-based format
+                    for (let day = 1; day <= daysInMonth; day++) {
+                        const colName = `day_${day.toString().padStart(2, '0')}`;
+                        dataPoints.push(result.data[colName] || 0);
+                    }
+                } else if (Array.isArray(result)) {
+                    // Fallback to array format
+                    dataPoints = result;
+                } else {
+                    throw new Error("Unexpected data format");
+                }
+
+                const labels = Array.from({ length: daysInMonth }, (_, i) => `Day ${i + 1}`);
+                
                 const data = {
                     labels,
                     datasets: [{
                         label: 'Daily kWh',
-                        data: result,
+                        data: dataPoints,
                         backgroundColor: 'rgba(0,123,255,0.5)',
                         borderColor: 'blue',
                         borderWidth: 1
@@ -583,10 +650,11 @@ if (!isset($_SESSION["username"])) {
 
             } catch (error) {
                 console.error('Failed to load monthly chart data:', error);
+                initializeEmptyChart('monthlyChart', 'Monthly Production');
             }
         }
 
-        // Load yearly production chart
+        // Load yearly production chart - Updated for new table structure
         async function loadYearlyChartData() {
             const dateInput = document.getElementById('datePicker').value;
             if (!dateInput) return;
@@ -599,12 +667,29 @@ if (!isset($_SESSION["username"])) {
                 const response = await fetch(`http://indexinformatics.in/get_graph_data_year.php?id=${key}`);
                 const result = await response.json();
 
+                console.log("Yearly Graph API Response:", result); // Debug log
+
+                // Extract all month_* values from the response
+                let dataPoints = [];
+                if (result.data) {
+                    // Handle new column-based format
+                    for (let month = 1; month <= 12; month++) {
+                        const colName = `month_${month.toString().padStart(2, '0')}`;
+                        dataPoints.push(result.data[colName] || 0);
+                    }
+                } else if (Array.isArray(result)) {
+                    // Fallback to array format
+                    dataPoints = result;
+                } else {
+                    throw new Error("Unexpected data format");
+                }
+
                 const labels = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
                 const data = {
                     labels,
                     datasets: [{
                         label: 'Monthly kWh',
-                        data: result,
+                        data: dataPoints,
                         backgroundColor: 'rgba(255,165,0,0.5)',
                         borderColor: 'orange',
                         borderWidth: 1
@@ -626,10 +711,11 @@ if (!isset($_SESSION["username"])) {
 
             } catch (error) {
                 console.error('Failed to load yearly chart data:', error);
+                initializeEmptyChart('yearlyChart', 'Yearly Production');
             }
         }
 
-        // Load total production chart
+        // Load total production chart - Updated for new table structure
         async function loadTotalChartData() {
             const serial = '<?php echo $_SESSION["serial"]; ?>';
 
@@ -637,17 +723,38 @@ if (!isset($_SESSION["username"])) {
                 const response = await fetch(`http://indexinformatics.in/get_graph_data_total.php?id=${serial}`);
                 const result = await response.json();
 
-                // Get last 5 years of data
+                console.log("Total Graph API Response:", result); // Debug log
+
+                // Extract all year_* values from the response
+                let dataPoints = [];
                 const currentYear = new Date().getFullYear();
                 const startYear = currentYear - 4;
+                
+                if (result.data) {
+                    // Handle new column-based format
+                    for (let i = 0; i < 5; i++) {
+                        const year = startYear + i;
+                        const shortYear = year.toString().slice(-2);
+                        const colName = `year_${shortYear}`;
+                        dataPoints.push(result.data[colName] || 0);
+                    }
+                } else if (Array.isArray(result)) {
+                    // Fallback to array format
+                    dataPoints = result.slice(-5);
+                } else {
+                    throw new Error("Unexpected data format");
+                }
+
+                // Ensure we have exactly 5 data points
+                while (dataPoints.length < 5) dataPoints.unshift(0);
+
                 const labels = Array.from({ length: 5 }, (_, i) => (startYear + i).toString());
-                const dataValues = result.slice(-5); // Get last 5 years
 
                 const data = {
                     labels,
                     datasets: [{
                         label: 'Yearly kWh',
-                        data: dataValues,
+                        data: dataPoints,
                         backgroundColor: 'rgba(0,200,83,0.6)',
                         borderColor: 'green',
                         borderWidth: 1
@@ -669,7 +776,29 @@ if (!isset($_SESSION["username"])) {
 
             } catch (error) {
                 console.error('Failed to load total production chart:', error);
+                initializeEmptyChart('totalChart', 'Total Production');
             }
+        }
+
+        // Initialize empty chart when data loading fails
+        function initializeEmptyChart(canvasId, title) {
+            const ctx = document.getElementById(canvasId).getContext('2d');
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: ['No data available'],
+                    datasets: [{
+                        label: title,
+                        data: [0],
+                        backgroundColor: 'rgba(200,200,200,0.2)'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: { y: { beginAtZero: true } }
+                }
+            });
         }
     </script>
 </body>

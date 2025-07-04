@@ -135,7 +135,7 @@ if (isset($dataArray['P'])) {
     $id = $serial . '_' . $today;
 
     write_log("Day Data: Checking/Updating $id, column $column with power $power");
-    $checkUrl = "$supabaseUrl/rest/v1/inverter_day_data?id=eq.$id&select=id";
+    $checkUrl = "$supabaseUrl/rest/v1/inverter_data_graph_day?id=eq.$id&select=id";
     $checkResult = makeSupabaseRequest($checkUrl, 'GET', [], $supabaseKey);
 
     if (!isset($checkResult['error']) && empty($checkResult['data'])) {
