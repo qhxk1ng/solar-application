@@ -505,90 +505,84 @@ if (!isset($_SESSION["username"])) {
 
         // Load daily production chart - uses serial_yymmdd
         async function loadGraphData() {
-            const dateInput = document.getElementById('datePicker').value;
-            if (!dateInput) return;
+    const dateInput = document.getElementById('datePicker').value;
+    if (!dateInput) return;
 
-            const dateParts = dateInput.split("-");
-            const year = dateParts[0].slice(-2); // Last 2 digits of year
-            const month = dateParts[1];
-            const day = dateParts[2];
-            const serial = '<?php echo $_SESSION["serial"]; ?>';
-            const key = `${serial}_${year}${month}${day}`;
+    const dateParts = dateInput.split("-");
+    const year = dateParts[0].slice(-2); // e.g., "25"
+    const month = dateParts[1];          // e.g., "07"
+    const day = dateParts[2];            // e.g., "04"
+    const serial = '<?php echo $_SESSION["serial"]; ?>';
+    const key = `INVJSON${serial}_${year}${month}${day}`; // <-- Use the new format
 
-            try {
-                const response = await fetch(`http://indexinformatics.in/get_graph_data_day.php?serial_yymmdd=${key}`);
-                const result = await response.json();
+    try {
+        const response = await fetch(`http://indexinformatics.in/get_graph_data_day.php?serial_yymmdd=${key}`);
+        const result = await response.json();
 
-                console.log("Daily Graph API Response:", result); // Debug log
+        let dataPoints = [];
+        if (result.data) {
+            for (let i = 0; i < 288; i++) {
+                const hour = Math.floor(i * 5 / 60).toString().padStart(2, '0');
+                const minute = (i * 5 % 60).toString().padStart(2, '0');
+                const colName = `val_${hour}${minute}`;
+                dataPoints.push(result.data[colName] || 0);
+            }
+        } else {
+            throw new Error("Data not found in response");
+        }
 
-                // Extract all val_* values from the response
-                let dataPoints = [];
-                if (result.data) {
-                    // Handle column-based format
-                    for (let i = 0; i < 288; i++) { // 288 = 24h * 12 (5-min intervals)
-                        const hour = Math.floor(i * 5 / 60).toString().padStart(2, '0');
-                        const minute = (i * 5 % 60).toString().padStart(2, '0');
-                        const colName = `val_${hour}${minute}`;
-                        dataPoints.push(result.data[colName] || 0);
-                    }
-                } else if (Array.isArray(result)) {
-                    // Fallback to array format
-                    dataPoints = result;
-                } else {
-                    throw new Error("Unexpected data format");
-                }
+        const labels = Array.from({ length: 288 }, (_, i) => {
+            const h = Math.floor(i * 5 / 60).toString().padStart(2, '0');
+            const m = (i * 5 % 60).toString().padStart(2, '0');
+            return `${h}:${m}`;
+        });
 
-                const labels = Array.from({ length: 288 }, (_, i) => {
-                    const hours = Math.floor(i * 5 / 60).toString().padStart(2, '0');
-                    const minutes = (i * 5 % 60).toString().padStart(2, '0');
-                    return `${hours}:${minutes}`;
-                });
+        const data = {
+            labels,
+            datasets: [{
+                label: 'Production Power',
+                data: dataPoints,
+                fill: true,
+                tension: 0.4,
+                borderColor: 'blue',
+                borderWidth: 1,
+                backgroundColor: 'rgba(0,123,255,0.1)',
+                pointRadius: 0
+            }]
+        };
 
-                const data = {
-                    labels,
-                    datasets: [{
-                        label: 'Production Power',
-                        data: dataPoints,
-                        fill: true,
-                        tension: 0.4,
-                        borderColor: 'blue',
-                        borderWidth: 1,
-                        backgroundColor: 'rgba(0,123,255,0.1)',
-                        pointRadius: 0
-                    }]
-                };
-
-                const options = {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    scales: {
-                        x: {
-                            title: { display: true, text: 'Time' },
-                            grid: { display: false },
-                            ticks: {
-                                callback: function(value, index) {
-                                    return index % 12 === 0 ? this.getLabelForValue(value) : '';
-                                }
-                            }
-                        },
-                        y: {
-                            title: { display: true, text: 'kW' },
-                            ticks: { callback: value => (value / 1000).toFixed(1) },
-                            min: 0,
-                            grid: { display: false }
+        const options = {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                x: {
+                    title: { display: true, text: 'Time' },
+                    grid: { display: false },
+                    ticks: {
+                        callback: function(value, index) {
+                            return index % 12 === 0 ? this.getLabelForValue(value) : '';
                         }
                     }
-                };
-
-                if (dailyChart) dailyChart.destroy();
-                const ctx = document.getElementById('powerChart').getContext('2d');
-                dailyChart = new Chart(ctx, { type: 'line', data, options });
-
-            } catch (error) {
-                console.error('Failed to load daily graph data:', error);
-                initializeEmptyChart('powerChart', 'Daily Production');
+                },
+                y: {
+                    title: { display: true, text: 'kW' },
+                    ticks: { callback: value => (value / 1000).toFixed(1) },
+                    min: 0,
+                    grid: { display: false }
+                }
             }
-        }
+        };
+
+        if (dailyChart) dailyChart.destroy();
+        const ctx = document.getElementById('powerChart').getContext('2d');
+        dailyChart = new Chart(ctx, { type: 'line', data, options });
+
+    } catch (error) {
+        console.error('Failed to load daily graph data:', error);
+        initializeEmptyChart('powerChart', 'Daily Production');
+    }
+}
+
 
         // Load monthly production chart - uses serial_yymm
         async function loadMonthlyChartData() {
