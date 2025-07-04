@@ -4,61 +4,36 @@ header("Access-Control-Allow-Origin: *");
 header("Access-Control-Allow-Methods: GET, POST, OPTIONS");
 header("Access-Control-Allow-Headers: Content-Type");
 
-// Enable error reporting
 error_reporting(E_ALL);
 ini_set('display_errors', 1);
 
-// Database credentials
 $host = 'database-1.cnq840u8mfa7.us-east-2.rds.amazonaws.com';
 $user = 'admin';
 $password = 'zeroday3259';
 $dbname = 'dbsolar';
 
 try {
-    // Check if 'serial' parameter is present
     if (!isset($_GET['serial'])) {
         throw new Exception("Missing serial parameter");
     }
 
     $serial = $_GET['serial'];
-    
-    // Connect to database
     $conn = new mysqli($host, $user, $password, $dbname);
+
     if ($conn->connect_error) {
         throw new Exception("Connection failed: " . $conn->connect_error);
     }
 
-    // Prepare and execute the query
     $stmt = $conn->prepare("SELECT * FROM inverter_data_graph_total WHERE serial = ?");
-    if (!$stmt) {
-        throw new Exception("Prepare failed: " . $conn->error);
-    }
-
-    if (!$stmt->bind_param("s", $serial)) {
-        throw new Exception("Bind failed: " . $stmt->error);
-    }
-
-    if (!$stmt->execute()) {
-        throw new Exception("Execute failed: " . $stmt->error);
-    }
-
+    $stmt->bind_param("s", $serial);
+    $stmt->execute();
     $result = $stmt->get_result();
-    
+
     if ($row = $result->fetch_assoc()) {
-        // Remove the serial from output
-        unset($row['serial']); 
-        
-        // Extract only year_XX columns
-        $output = [];
-        foreach ($row as $key => $value) {
-            if (strpos($key, 'year_') === 0) {
-                $output[] = (float)$value;
-            }
-        }
-        
+        unset($row['serial']);
         echo json_encode([
             "status" => "success",
-            "data" => $output
+            "data" => $row
         ]);
     } else {
         echo json_encode([

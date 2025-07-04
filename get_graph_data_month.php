@@ -13,47 +13,27 @@ $password = 'zeroday3259';
 $dbname = 'dbsolar';
 
 try {
-    // Expecting serial_yymm in URL
     if (!isset($_GET['serial_yymm'])) {
         throw new Exception("Missing serial_yymm parameter");
     }
 
     $serial_yymm = $_GET['serial_yymm'];
     $conn = new mysqli($host, $user, $password, $dbname);
-    
+
     if ($conn->connect_error) {
         throw new Exception("Connection failed: " . $conn->connect_error);
     }
 
     $stmt = $conn->prepare("SELECT * FROM inverter_data_graph_month WHERE serial_yymm = ?");
-    
-    if (!$stmt) {
-        throw new Exception("Prepare failed: " . $conn->error);
-    }
-
-    if (!$stmt->bind_param("s", $serial_yymm)) {
-        throw new Exception("Bind failed: " . $stmt->error);
-    }
-
-    if (!$stmt->execute()) {
-        throw new Exception("Execute failed: " . $stmt->error);
-    }
-
+    $stmt->bind_param("s", $serial_yymm);
+    $stmt->execute();
     $result = $stmt->get_result();
-    
+
     if ($row = $result->fetch_assoc()) {
-        unset($row['serial_yymm']); 
-        
-        $output = [];
-        foreach ($row as $key => $value) {
-            if (strpos($key, 'day_') === 0) {
-                $output[] = (float)$value;
-            }
-        }
-        
+        unset($row['serial_yymm']);
         echo json_encode([
             "status" => "success",
-            "data" => $output
+            "data" => $row
         ]);
     } else {
         echo json_encode([
