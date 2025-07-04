@@ -503,18 +503,20 @@ if (!isset($_SESSION["username"])) {
             }
         }
 
-        // Load daily production chart - Updated for new table structure
+        // Load daily production chart - uses serial_yymmdd
         async function loadGraphData() {
             const dateInput = document.getElementById('datePicker').value;
             if (!dateInput) return;
 
             const dateParts = dateInput.split("-");
-            const formattedDate = `${dateParts[2]}${dateParts[1]}${dateParts[0].slice(2)}`;
+            const year = dateParts[0].slice(-2); // Last 2 digits of year
+            const month = dateParts[1];
+            const day = dateParts[2];
             const serial = '<?php echo $_SESSION["serial"]; ?>';
-            const key = `${serial}_${formattedDate}`;
+            const key = `${serial}_${year}${month}${day}`;
 
             try {
-                const response = await fetch(`http://indexinformatics.in/get_graph_data_day.php?id=${key}`);
+                const response = await fetch(`http://indexinformatics.in/get_graph_data_day.php?serial_yymmdd=${key}`);
                 const result = await response.json();
 
                 console.log("Daily Graph API Response:", result); // Debug log
@@ -522,7 +524,7 @@ if (!isset($_SESSION["username"])) {
                 // Extract all val_* values from the response
                 let dataPoints = [];
                 if (result.data) {
-                    // Handle new column-based format
+                    // Handle column-based format
                     for (let i = 0; i < 288; i++) { // 288 = 24h * 12 (5-min intervals)
                         const hour = Math.floor(i * 5 / 60).toString().padStart(2, '0');
                         const minute = (i * 5 % 60).toString().padStart(2, '0');
@@ -588,19 +590,19 @@ if (!isset($_SESSION["username"])) {
             }
         }
 
-        // Load monthly production chart - Updated for new table structure
+        // Load monthly production chart - uses serial_yymm
         async function loadMonthlyChartData() {
             const dateInput = document.getElementById('datePicker').value;
             if (!dateInput) return;
 
             const dateParts = dateInput.split("-");
+            const year = dateParts[0].slice(-2); // Last 2 digits of year
             const month = dateParts[1];
-            const year = dateParts[0].slice(2);
             const serial = '<?php echo $_SESSION["serial"]; ?>';
-            const key = `${serial}_${month}${year}`;
+            const key = `${serial}_${year}${month}`;
 
             try {
-                const response = await fetch(`http://indexinformatics.in/get_graph_data_month.php?id=${key}`);
+                const response = await fetch(`http://indexinformatics.in/get_graph_data_month.php?serial_yymm=${key}`);
                 const result = await response.json();
 
                 console.log("Monthly Graph API Response:", result); // Debug log
@@ -610,7 +612,7 @@ if (!isset($_SESSION["username"])) {
                 const daysInMonth = new Date(dateParts[0], dateParts[1], 0).getDate();
                 
                 if (result.data) {
-                    // Handle new column-based format
+                    // Handle column-based format
                     for (let day = 1; day <= daysInMonth; day++) {
                         const colName = `day_${day.toString().padStart(2, '0')}`;
                         dataPoints.push(result.data[colName] || 0);
@@ -654,17 +656,17 @@ if (!isset($_SESSION["username"])) {
             }
         }
 
-        // Load yearly production chart - Updated for new table structure
+        // Load yearly production chart - uses serial_yy
         async function loadYearlyChartData() {
             const dateInput = document.getElementById('datePicker').value;
             if (!dateInput) return;
 
-            const year = dateInput.split("-")[0].slice(2);
+            const year = dateInput.split("-")[0].slice(-2); // Last 2 digits of year
             const serial = '<?php echo $_SESSION["serial"]; ?>';
             const key = `${serial}_${year}`;
 
             try {
-                const response = await fetch(`http://indexinformatics.in/get_graph_data_year.php?id=${key}`);
+                const response = await fetch(`http://indexinformatics.in/get_graph_data_year.php?serial_yy=${key}`);
                 const result = await response.json();
 
                 console.log("Yearly Graph API Response:", result); // Debug log
@@ -672,7 +674,7 @@ if (!isset($_SESSION["username"])) {
                 // Extract all month_* values from the response
                 let dataPoints = [];
                 if (result.data) {
-                    // Handle new column-based format
+                    // Handle column-based format
                     for (let month = 1; month <= 12; month++) {
                         const colName = `month_${month.toString().padStart(2, '0')}`;
                         dataPoints.push(result.data[colName] || 0);
@@ -715,12 +717,12 @@ if (!isset($_SESSION["username"])) {
             }
         }
 
-        // Load total production chart - Updated for new table structure
+        // Load total production chart - uses serial
         async function loadTotalChartData() {
             const serial = '<?php echo $_SESSION["serial"]; ?>';
 
             try {
-                const response = await fetch(`http://indexinformatics.in/get_graph_data_total.php?id=${serial}`);
+                const response = await fetch(`http://indexinformatics.in/get_graph_data_total.php?serial=${serial}`);
                 const result = await response.json();
 
                 console.log("Total Graph API Response:", result); // Debug log
@@ -731,7 +733,7 @@ if (!isset($_SESSION["username"])) {
                 const startYear = currentYear - 4;
                 
                 if (result.data) {
-                    // Handle new column-based format
+                    // Handle column-based format
                     for (let i = 0; i < 5; i++) {
                         const year = startYear + i;
                         const shortYear = year.toString().slice(-2);
