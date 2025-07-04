@@ -40,8 +40,19 @@ $tables = [
 // Process each dataset
 foreach ($tables as $i => $info) {
     $row = $data[$i];
-    if (!is_array($row) || empty($row)) {
-        continue;
+if (!is_array($row) || empty($row)) {
+    continue;
+}
+
+// Auto-generate proper keys for date-based tables
+if ($info["key"] === "serial_yymmdd" && isset($row["serial"])) {
+    $row[$info["key"]] = $row["serial"] . '_' . date('ymd');
+} elseif ($info["key"] === "serial_yymm" && isset($row["serial"])) {
+    $row[$info["key"]] = $row["serial"] . '_' . date('ym');
+} elseif ($info["key"] === "serial_yy" && isset($row["serial"])) {
+    $row[$info["key"]] = $row["serial"] . '_' . date('y');
+}
+
     }
 
     if (!isset($row[$info["key"]])) {
