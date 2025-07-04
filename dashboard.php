@@ -504,37 +504,40 @@ if (!isset($_SESSION["username"])) {
         }
 
         // Load daily production chart - uses serial_yymmdd
-        async function loadGraphData() {
+async function loadGraphData() {
     const dateInput = document.getElementById('datePicker').value;
     if (!dateInput) return;
 
     const dateParts = dateInput.split("-");
-    const year = dateParts[0].slice(-2); // e.g., "25"
-    const month = dateParts[1];          // e.g., "07"
-    const day = dateParts[2];            // e.g., "04"
-    const serial = '<?php echo $_SESSION["serial"]; ?>';
-    const key = `INVJSON${serial}_${year}${month}${day}`; // <-- Use the new format
+    const year = dateParts[0].slice(-2); // Last 2 digits of year
+    const month = dateParts[1];
+    const day = dateParts[2];
+    const serial = '<?php echo htmlspecialchars($_SESSION["serial"]); ?>';
+    const key = `${serial}_${year}${month}${day}`;
 
     try {
         const response = await fetch(`http://indexinformatics.in/get_graph_data_day.php?serial_yymmdd=${key}`);
         const result = await response.json();
 
+        console.log("Daily Graph API Response:", result); // Debug log
+
+        // Extract all val_* values from the response
         let dataPoints = [];
         if (result.data) {
-            for (let i = 0; i < 288; i++) {
+            for (let i = 0; i < 288; i++) { // 288 = 24h * 12 (5-min intervals)
                 const hour = Math.floor(i * 5 / 60).toString().padStart(2, '0');
                 const minute = (i * 5 % 60).toString().padStart(2, '0');
                 const colName = `val_${hour}${minute}`;
                 dataPoints.push(result.data[colName] || 0);
             }
         } else {
-            throw new Error("Data not found in response");
+            throw new Error("Invalid or empty data format");
         }
 
         const labels = Array.from({ length: 288 }, (_, i) => {
-            const h = Math.floor(i * 5 / 60).toString().padStart(2, '0');
-            const m = (i * 5 % 60).toString().padStart(2, '0');
-            return `${h}:${m}`;
+            const hours = Math.floor(i * 5 / 60).toString().padStart(2, '0');
+            const minutes = (i * 5 % 60).toString().padStart(2, '0');
+            return `${hours}:${minutes}`;
         });
 
         const data = {
@@ -544,9 +547,9 @@ if (!isset($_SESSION["username"])) {
                 data: dataPoints,
                 fill: true,
                 tension: 0.4,
-                borderColor: 'blue',
+                borderColor: 'orange',
                 borderWidth: 1,
-                backgroundColor: 'rgba(0,123,255,0.1)',
+                backgroundColor: 'rgba(255,165,0,0.2)',
                 pointRadius: 0
             }]
         };
@@ -560,7 +563,7 @@ if (!isset($_SESSION["username"])) {
                     grid: { display: false },
                     ticks: {
                         callback: function(value, index) {
-                            return index % 12 === 0 ? this.getLabelForValue(value) : '';
+                            return index % 24 === 0 ? this.getLabelForValue(value) : '';
                         }
                     }
                 },
