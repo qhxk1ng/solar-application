@@ -15,9 +15,8 @@ $conn = new mysqli($host, $user, $password, $dbname);
 // Check connection
 if ($conn->connect_error) {
     die(json_encode([
-        'status' => 'error', 
-        'message' => 'Database connection failed: ' . $conn->connect_error,
-        'debug' => ['host' => $host, 'user' => $user, 'db' => $dbname]
+        'status' => 'error',
+        'message' => 'Database connection failed: ' . $conn->connect_error
     ]));
 }
 
@@ -34,47 +33,32 @@ if (!$serial && !$appuser && !$phone) {
     ]));
 }
 
-$appusers = [];
+$serials = [];
+
+// Get serials based on phone (from customer_data)
 if ($phone) {
     $sqlAppusers = "SELECT DISTINCT Appuser FROM customer_data WHERE Phone = '$phone'";
     $resAppusers = $conn->query($sqlAppusers);
+    $appusers = [];
     if ($resAppusers) {
         while ($row = $resAppusers->fetch_assoc()) {
             $appusers[] = $row['Appuser'];
         }
     }
-}
 
-$serials = [];
-if (!empty($appusers)) {
-    $quotedAppusers = array_map(fn($a) => "'" . $conn->real_escape_string($a) . "'", $appusers);
-    $appuserList = implode(",", $quotedAppusers);
-    $sqlSerials = "SELECT DISTINCT Serial FROM customer_data WHERE Appuser IN ($appuserList)";
-    $resSerials = $conn->query($sqlSerials);
-    if ($resSerials) {
-        while ($row = $resSerials->fetch_assoc()) {
-            $serials[] = $row['Serial'];
+    if (!empty($appusers)) {
+        $quotedAppusers = array_map(fn($a) => "'" . $conn->real_escape_string($a) . "'", $appusers);
+        $appuserList = implode(",", $quotedAppusers);
+        $sqlSerials = "SELECT DISTINCT Serial FROM customer_data WHERE Appuser IN ($appuserList)";
+        $resSerials = $conn->query($sqlSerials);
+        if ($resSerials) {
+            while ($row = $resSerials->fetch_assoc()) {
+                $serials[] = $row['Serial'];
+            }
         }
     }
-}
 
-if ($serial) {
-    $serials[] = $serial;
-}
-
-if ($appuser) {
-    $escapedAppuser = $conn->real_escape_string($appuser);
-    $sqlSerials = "SELECT DISTINCT Serial FROM customer_data WHERE Appuser = '$escapedAppuser'";
-    $resSerials = $conn->query($sqlSerials);
-    if ($resSerials) {
-        while ($row = $resSerials->fetch_assoc()) {
-            $serials[] = $row['Serial'];
-        }
-    }
-}
-
-// Also get serials directly from inverter_data_now if phone is provided
-if ($phone) {
+    // Also get serials from inverter_data_now using phone
     $sqlNowSerials = "SELECT DISTINCT serial FROM inverter_data_now WHERE phone = '$phone'";
     $resNowSerials = $conn->query($sqlNowSerials);
     if ($resNowSerials) {
@@ -84,6 +68,36 @@ if ($phone) {
     }
 }
 
+// Add serial directly if passed
+if ($serial) {
+    $serials[] = $serial;
+}
+
+// Get serials based on appuser (from customer_data)
+if ($appuser) {
+    $sqlSerials = "SELECT DISTINCT Serial FROM customer_data WHERE Appuser = '$appuser'";
+    $resSerials = $conn->query($sqlSerials);
+    if ($resSerials) {
+        while ($row = $resSerials->fetch_assoc()) {
+            $serials[] = $row['Serial'];
+        }
+    }
+
+    // ALSO: Check if appuser is a dealer_id in users table
+    $sqlUserSerials = "SELECT serial FROM users WHERE dealer_id = '$appuser'";
+    $resUserSerials = $conn->query($sqlUserSerials);
+    if ($resUserSerials) {
+        while ($row = $resUserSerials->fetch_assoc()) {
+            // Split comma-separated serials like 'invjson1,invjson2'
+            $userSerials = explode(',', $row['serial']);
+            foreach ($userSerials as $us) {
+                $serials[] = trim($us);
+            }
+        }
+    }
+}
+
+// Remove duplicates
 $serials = array_unique($serials);
 
 if (empty($serials)) {
@@ -95,6 +109,7 @@ if (empty($serials)) {
     exit;
 }
 
+// Fetch data from inverter_data_now for those serials
 $quotedSerials = array_map(fn($s) => "'" . $conn->real_escape_string($s) . "'", $serials);
 $serialList = implode(",", $quotedSerials);
 $sqlData = "SELECT * FROM inverter_data_now WHERE serial IN ($serialList)";
@@ -107,7 +122,7 @@ if ($result) {
     }
 }
 
-// Return response
+// Output response
 echo json_encode([
     'status' => 'success',
     'records' => count($data),
