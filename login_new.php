@@ -41,7 +41,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     }
 
     // 2. App user login from users table
-    $sql = "SELECT * FROM users WHERE username='$username'";
+    $sql = "SELECT * FROM inverter_data_now WHERE username='$username'";
     $result = $conn->query($sql);
     if ($result->num_rows === 1) {
         $row = $result->fetch_assoc();
@@ -65,7 +65,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     }
 
     // 3. Customer login from external JSON API
-    $url = "http://50.16.148.91/get_customer_data.php?phone=" . urlencode($phone);
+    $url = "http://indexinformatics.in/get_customer_data.php?phone=" . urlencode($phone);
     $json = @file_get_contents($url);
     if ($json !== false) {
         $data = json_decode($json, true);
