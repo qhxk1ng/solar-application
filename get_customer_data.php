@@ -88,11 +88,13 @@ if ($appuser) {
     $resUserSerials = $conn->query($sqlUserSerials);
     if ($resUserSerials) {
         while ($row = $resUserSerials->fetch_assoc()) {
-            // Split comma-separated serials like 'invjson1,invjson2'
-            $userSerials = explode(',', $row['serial']);
-            foreach ($userSerials as $us) {
-                $serials[] = trim($us);
-            }
+            if (!empty($row['serial'])) {
+    $userSerials = explode(',', $row['serial']);
+    foreach ($userSerials as $us) {
+        $serials[] = trim($us);
+    }
+}
+
         }
     }
 }
