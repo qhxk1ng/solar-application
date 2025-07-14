@@ -3,16 +3,13 @@
 ini_set('display_errors', 1);
 error_reporting(E_ALL);
 
-// Database credentials
+// DB credentials
 $host = 'database-1.cnq840u8mfa7.us-east-2.rds.amazonaws.com';
 $user = 'admin';
 $password = 'zeroday3259';
 $dbname = 'dbsolar';
 
-// Create connection
 $conn = new mysqli($host, $user, $password, $dbname);
-
-// Check connection
 if ($conn->connect_error) {
     die(json_encode([
         'status' => 'error',
@@ -20,7 +17,6 @@ if ($conn->connect_error) {
     ]));
 }
 
-// Get and sanitize parameters
 $serial = isset($_GET['serial']) ? $conn->real_escape_string($_GET['serial']) : null;
 $appuser = isset($_GET['appuser']) ? $conn->real_escape_string($_GET['appuser']) : null;
 $phone = isset($_GET['phone']) ? $conn->real_escape_string($_GET['phone']) : null;
@@ -29,78 +25,65 @@ if (!$serial && !$appuser && !$phone) {
     die(json_encode([
         'status' => 'error',
         'message' => 'Missing parameter: appuser, serial or phone required',
-        'received_params' => $_GET
     ]));
 }
 
 $serials = [];
 
-// Get serials based on phone (from customer_data)
+// 1. If phone is given, get related Appusers
+$appusers = [];
 if ($phone) {
-    $sqlAppusers = "SELECT DISTINCT Appuser FROM customer_data WHERE Phone = '$phone'";
-    $resAppusers = $conn->query($sqlAppusers);
-    $appusers = [];
-    if ($resAppusers) {
-        while ($row = $resAppusers->fetch_assoc()) {
-            $appusers[] = $row['Appuser'];
-        }
-    }
-
-    if (!empty($appusers)) {
-        $quotedAppusers = array_map(fn($a) => "'" . $conn->real_escape_string($a) . "'", $appusers);
-        $appuserList = implode(",", $quotedAppusers);
-        $sqlSerials = "SELECT DISTINCT Serial FROM customer_data WHERE Appuser IN ($appuserList)";
-        $resSerials = $conn->query($sqlSerials);
-        if ($resSerials) {
-            while ($row = $resSerials->fetch_assoc()) {
-                $serials[] = $row['Serial'];
-            }
-        }
-    }
-
-    // Also get serials from inverter_data_now using phone
-    $sqlNowSerials = "SELECT DISTINCT serial FROM inverter_data_now WHERE phone = '$phone'";
-    $resNowSerials = $conn->query($sqlNowSerials);
-    if ($resNowSerials) {
-        while ($row = $resNowSerials->fetch_assoc()) {
-            $serials[] = $row['serial'];
-        }
+    $res = $conn->query("SELECT DISTINCT Appuser FROM customer_data WHERE Phone = '$phone'");
+    while ($row = $res->fetch_assoc()) {
+        $appusers[] = $row['Appuser'];
     }
 }
 
-// Add serial directly if passed
+// 2. Get serials from those Appusers
+if (!empty($appusers)) {
+    $inList = implode(",", array_map(fn($a) => "'$a'", $appusers));
+    $res = $conn->query("SELECT DISTINCT Serial FROM customer_data WHERE Appuser IN ($inList)");
+    while ($row = $res->fetch_assoc()) {
+        $serials[] = $row['Serial'];
+    }
+}
+
+// 3. Direct serial from ?serial
 if ($serial) {
     $serials[] = $serial;
 }
 
-// Get serials based on appuser (from customer_data)
+// 4. Lookup by Appuser as actual Appuser (existing behavior)
 if ($appuser) {
-    $sqlSerials = "SELECT DISTINCT Serial FROM customer_data WHERE Appuser = '$appuser'";
-    $resSerials = $conn->query($sqlSerials);
-    if ($resSerials) {
-        while ($row = $resSerials->fetch_assoc()) {
-            $serials[] = $row['Serial'];
-        }
-    }
-
-    // ALSO: Check if appuser is a dealer_id in users table
-    $sqlUserSerials = "SELECT serial FROM users WHERE dealer_id = '$appuser'";
-    $resUserSerials = $conn->query($sqlUserSerials);
-    if ($resUserSerials) {
-        while ($row = $resUserSerials->fetch_assoc()) {
-            if (!empty($row['serial'])) {
-    $userSerials = explode(',', $row['serial']);
-    foreach ($userSerials as $us) {
-        $serials[] = trim($us);
+    $res = $conn->query("SELECT DISTINCT Serial FROM customer_data WHERE Appuser = '$appuser'");
+    while ($row = $res->fetch_assoc()) {
+        $serials[] = $row['Serial'];
     }
 }
 
+// 5. New — Treat appuser as dealer_id if nothing returned so far
+if ($appuser && empty($serials)) {
+    $res = $conn->query("SELECT serial FROM users WHERE dealer_id = '$appuser'");
+    while ($row = $res->fetch_assoc()) {
+        if (!empty($row['serial'])) {
+            // Handle possible CSV values
+            $parts = explode(",", $row['serial']);
+            foreach ($parts as $s) {
+                $serials[] = trim($s);
+            }
         }
     }
 }
 
-// Remove duplicates
-$serials = array_unique($serials);
+// 6. Also check inverter_data_now for phone matches
+if ($phone) {
+    $res = $conn->query("SELECT DISTINCT serial FROM inverter_data_now WHERE phone = '$phone'");
+    while ($row = $res->fetch_assoc()) {
+        $serials[] = $row['serial'];
+    }
+}
+
+$serials = array_unique(array_filter($serials));
 
 if (empty($serials)) {
     echo json_encode([
@@ -111,20 +94,17 @@ if (empty($serials)) {
     exit;
 }
 
-// Fetch data from inverter_data_now for those serials
-$quotedSerials = array_map(fn($s) => "'" . $conn->real_escape_string($s) . "'", $serials);
-$serialList = implode(",", $quotedSerials);
-$sqlData = "SELECT * FROM inverter_data_now WHERE serial IN ($serialList)";
-$result = $conn->query($sqlData);
+// Now fetch data
+$inList = implode(",", array_map(fn($s) => "'" . $conn->real_escape_string($s) . "'", $serials));
+$res = $conn->query("SELECT * FROM inverter_data_now WHERE serial IN ($inList)");
 
 $data = [];
-if ($result) {
-    while ($row = $result->fetch_assoc()) {
+if ($res) {
+    while ($row = $res->fetch_assoc()) {
         $data[] = $row;
     }
 }
 
-// Output response
 echo json_encode([
     'status' => 'success',
     'records' => count($data),
