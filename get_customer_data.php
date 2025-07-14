@@ -1,7 +1,6 @@
 <?php
 ini_set('display_errors', 1);
 error_reporting(E_ALL);
-header('Content-Type: application/json');
 
 $host = 'database-1.cnq840u8mfa7.us-east-2.rds.amazonaws.com';
 $user = 'admin';
@@ -10,109 +9,79 @@ $dbname = 'dbsolar';
 
 $conn = new mysqli($host, $user, $password, $dbname);
 if ($conn->connect_error) {
-    die(json_encode(['status' => 'error', 'message' => 'DB connection failed']));
+    die(json_encode([
+        'status' => 'error',
+        'message' => 'Database connection failed: ' . $conn->connect_error
+    ]));
 }
 
-$serial = $_GET['serial'] ?? null;
-$appuser = $_GET['appuser'] ?? null;
-$phone = $_GET['phone'] ?? null;
+$serial = isset($_GET['serial']) ? $conn->real_escape_string($_GET['serial']) : null;
+$appuser = isset($_GET['appuser']) ? $conn->real_escape_string($_GET['appuser']) : null;
+$phone = isset($_GET['phone']) ? $conn->real_escape_string($_GET['phone']) : null;
+
+if (!$serial && !$appuser && !$phone) {
+    die(json_encode([
+        'status' => 'error',
+        'message' => 'Missing parameter: appuser, serial or phone required',
+        'received_params' => $_GET
+    ]));
+}
 
 $serials = [];
 
-if (!$serial && !$appuser && !$phone) {
-    die(json_encode(['status' => 'error', 'message' => 'Missing parameter']));
-}
-
-// 1. If appuser is dealer_id → look up users under this dealer
-if ($appuser) {
-    $dealer_sql = "SELECT phone FROM users WHERE dealer_id = '$appuser' AND phone IS NOT NULL";
-    $dealer_res = $conn->query($dealer_sql);
-    $dealer_phones = [];
-
-    if ($dealer_res && $dealer_res->num_rows > 0) {
-        while ($row = $dealer_res->fetch_assoc()) {
-            $dealer_phones[] = $row['phone'];
-        }
-
-        $dealer_phones_str = "'" . implode("','", array_map(fn($p) => $conn->real_escape_string($p), $dealer_phones)) . "'";
-        $sql = "SELECT * FROM inverter_data_now WHERE phone IN ($dealer_phones_str)";
-        $result = $conn->query($sql);
-
-        $data = [];
-        if ($result) {
-            while ($row = $result->fetch_assoc()) {
-                $data[] = $row;
-            }
-        }
-
-        echo json_encode([
-            'status' => 'success',
-            'records' => count($data),
-            'data' => $data
-        ], JSON_PRETTY_PRINT);
-        $conn->close();
-        exit;
-    }
-}
-
-// 2. Legacy path — fallback (serial / appuser / phone)
-$appusers = [];
-if ($phone) {
-    $sqlAppusers = "SELECT DISTINCT Appuser FROM customer_data WHERE Phone = '$phone'";
-    $resAppusers = $conn->query($sqlAppusers);
-    if ($resAppusers) {
-        while ($row = $resAppusers->fetch_assoc()) {
-            $appusers[] = $row['Appuser'];
-        }
-    }
-}
-
-if (!empty($appusers)) {
-    $quotedAppusers = array_map(fn($a) => "'" . $conn->real_escape_string($a) . "'", $appusers);
-    $appuserList = implode(",", $quotedAppusers);
-    $sqlSerials = "SELECT DISTINCT Serial FROM customer_data WHERE Appuser IN ($appuserList)";
-    $resSerials = $conn->query($sqlSerials);
-    if ($resSerials) {
-        while ($row = $resSerials->fetch_assoc()) {
-            $serials[] = $row['Serial'];
-        }
-    }
-}
-
+// If serial is directly provided
 if ($serial) {
     $serials[] = $serial;
 }
 
-if ($appuser) {
-    $escapedAppuser = $conn->real_escape_string($appuser);
-    $sqlSerials = "SELECT DISTINCT Serial FROM customer_data WHERE Appuser = '$escapedAppuser'";
-    $resSerials = $conn->query($sqlSerials);
-    if ($resSerials) {
-        while ($row = $resSerials->fetch_assoc()) {
-            $serials[] = $row['Serial'];
-        }
+// If phone is directly provided
+if ($phone) {
+    $sql = "SELECT DISTINCT serial FROM inverter_data_now WHERE phone = '$phone'";
+    $res = $conn->query($sql);
+    while ($res && $row = $res->fetch_assoc()) {
+        $serials[] = $row['serial'];
     }
 }
 
-if ($phone) {
-    $sqlNowSerials = "SELECT DISTINCT serial FROM inverter_data_now WHERE phone = '$phone'";
-    $resNowSerials = $conn->query($sqlNowSerials);
-    if ($resNowSerials) {
-        while ($row = $resNowSerials->fetch_assoc()) {
+// If appuser is provided
+if ($appuser) {
+    // Try to find matching phone in users table via dealer_id
+    $sqlPhone = "SELECT phone FROM users WHERE dealer_id = '$appuser' AND phone IS NOT NULL LIMIT 1";
+    $resPhone = $conn->query($sqlPhone);
+    if ($resPhone && $resPhone->num_rows > 0) {
+        $row = $resPhone->fetch_assoc();
+        $foundPhone = $conn->real_escape_string($row['phone']);
+
+        // Now use this phone to find inverters in inverter_data_now
+        $sql = "SELECT DISTINCT serial FROM inverter_data_now WHERE phone = '$foundPhone'";
+        $res = $conn->query($sql);
+        while ($res && $row = $res->fetch_assoc()) {
             $serials[] = $row['serial'];
         }
     }
+
+    // Old fallback logic: if appuser exists in customer_data
+    $sql = "SELECT DISTINCT Serial FROM customer_data WHERE Appuser = '$appuser'";
+    $res = $conn->query($sql);
+    while ($res && $row = $res->fetch_assoc()) {
+        $serials[] = $row['Serial'];
+    }
 }
 
-$serials = array_unique($serials);
-
+$serials = array_filter(array_unique($serials));
 if (empty($serials)) {
-    echo json_encode(['status' => 'success', 'records' => 0, 'data' => []]);
+    echo json_encode([
+        'status' => 'success',
+        'records' => 0,
+        'data' => []
+    ]);
     exit;
 }
 
+// Now fetch data from inverter_data_now
 $quotedSerials = array_map(fn($s) => "'" . $conn->real_escape_string($s) . "'", $serials);
 $serialList = implode(",", $quotedSerials);
+
 $sqlData = "SELECT * FROM inverter_data_now WHERE serial IN ($serialList)";
 $result = $conn->query($sqlData);
 
@@ -123,6 +92,7 @@ if ($result) {
     }
 }
 
+// Output final data
 echo json_encode([
     'status' => 'success',
     'records' => count($data),
