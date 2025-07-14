@@ -41,7 +41,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     }
 
     // 2. App user login from users table
-    $sql = "SELECT * FROM inverter_data_now WHERE username='$username'";
+    $sql = "SELECT * FROM users WHERE username='$username'";
     $result = $conn->query($sql);
     if ($result->num_rows === 1) {
         $row = $result->fetch_assoc();
