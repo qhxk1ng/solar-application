@@ -538,7 +538,10 @@ if (!isset($_SESSION["username"])) {
         // Load daily production chart - uses serial_yymmdd
 async function loadGraphData() {
     const dateInput = document.getElementById('datePicker').value;
-    if (!dateInput) return;
+    if (!dateInput) {
+        console.log("No date selected");
+        return;
+    }
 
     const dateParts = dateInput.split("-");
     const year = dateParts[0].slice(-2); // Last 2 digits of year
@@ -546,24 +549,56 @@ async function loadGraphData() {
     const day = dateParts[2];
     const serial = '<?php echo htmlspecialchars($_SESSION["serial"]); ?>';
     const key = `${serial}_${year}${month}${day}`;
+    const url = `http://indexinformatics.in/get_graph_data_day.php?serial_yymmdd=${key}`;
+
+    console.log("Fetching daily data from:", url); // Debug log
 
     try {
-        const response = await fetch(`http://indexinformatics.in/get_graph_data_day.php?serial_yymmdd=${key}`);
+        const response = await fetch(url);
+        
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        
         const result = await response.json();
 
-        console.log("Daily Graph API Response:", result); // Debug log
+        console.log("API Response:", result); // Debug log
+
+        // Handle empty or invalid response
+        if (!result || typeof result !== 'object') {
+            throw new Error("Invalid response format");
+        }
+
+        // Check if data exists but is empty
+        if (result.status === 'success' && (!result.data || Object.keys(result.data).length === 0)) {
+            console.log("No data available for selected date");
+            initializeEmptyChart('powerChart', 'No data for selected date');
+            return;
+        }
+
+        // Handle error responses
+        if (result.status === 'error') {
+            throw new Error(result.message || "Unknown error from server");
+        }
 
         // Extract all val_* values from the response
         let dataPoints = [];
-        if (result.data) {
-            for (let i = 0; i < 288; i++) { // 288 = 24h * 12 (5-min intervals)
-                const hour = Math.floor(i * 5 / 60).toString().padStart(2, '0');
-                const minute = (i * 5 % 60).toString().padStart(2, '0');
-                const colName = `val_${hour}${minute}`;
-                dataPoints.push(result.data[colName] || 0);
-            }
-        } else {
-            throw new Error("Invalid or empty data format");
+        let hasData = false;
+        
+        for (let i = 0; i < 288; i++) { // 288 = 24h * 12 (5-min intervals)
+            const hour = Math.floor(i * 5 / 60).toString().padStart(2, '0');
+            const minute = (i * 5 % 60).toString().padStart(2, '0');
+            const colName = `val_${hour}${minute}`;
+            const value = parseFloat(result.data[colName]) || 0;
+            dataPoints.push(value);
+            
+            if (value > 0) hasData = true;
+        }
+
+        if (!hasData) {
+            console.log("All data points are zero");
+            initializeEmptyChart('powerChart', 'No production data for selected date');
+            return;
         }
 
         const labels = Array.from({ length: 288 }, (_, i) => {
@@ -614,10 +649,39 @@ async function loadGraphData() {
 
     } catch (error) {
         console.error('Failed to load daily graph data:', error);
-        initializeEmptyChart('powerChart', 'Daily Production');
+        
+        // Show user-friendly error message
+        const ctx = document.getElementById('powerChart').getContext('2d');
+        if (dailyChart) dailyChart.destroy();
+        
+        dailyChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: ['Error loading data'],
+                datasets: [{
+                    label: 'Daily Production',
+                    data: [0],
+                    backgroundColor: 'rgba(255, 99, 132, 0.2)',
+                    borderColor: 'rgba(255, 99, 132, 1)',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    title: {
+                        display: true,
+                        text: 'Error: Could not load daily data',
+                        color: 'red'
+                    }
+                },
+                scales: {
+                    y: { beginAtZero: true }
+                }
+            }
+        });
     }
 }
-
 
         // Load monthly production chart - uses serial_yymm
         async function loadMonthlyChartData() {
