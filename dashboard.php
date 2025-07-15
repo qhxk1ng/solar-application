@@ -541,7 +541,7 @@ async function loadGraphData() {
     if (!dateInput) return;
 
     const dateParts = dateInput.split("-");
-    const year = dateParts[0].slice(-2); // Last 2 digits of year
+    const year = dateParts[0].slice(-2);
     const month = dateParts[1];
     const day = dateParts[2];
     const serial = '<?php echo htmlspecialchars($_SESSION["serial"]); ?>';
@@ -551,19 +551,21 @@ async function loadGraphData() {
         const response = await fetch(`http://indexinformatics.in/get_graph_data_day.php?serial_yymmdd=${key}`);
         const result = await response.json();
 
-        console.log("Daily Graph API Response:", result); // Debug log
-
-        // Extract all val_* values from the response
-        let dataPoints = [];
+        // Initialize array with 288 zeros (24h * 12 intervals)
+        let dataPoints = new Array(288).fill(0);
+        
+        // Fill in the data we received from API
         if (result.data) {
-            for (let i = 0; i < 288; i++) { // 288 = 24h * 12 (5-min intervals)
+            for (let i = 0; i < 288; i++) {
                 const hour = Math.floor(i * 5 / 60).toString().padStart(2, '0');
                 const minute = (i * 5 % 60).toString().padStart(2, '0');
                 const colName = `val_${hour}${minute}`;
-                dataPoints.push(result.data[colName] || 0);
+                
+                // Use the API value if available, otherwise keep 0
+                if (result.data[colName] !== undefined && result.data[colName] !== null) {
+                    dataPoints[i] = parseFloat(result.data[colName]) || 0;
+                }
             }
-        } else {
-            throw new Error("Invalid or empty data format");
         }
 
         const labels = Array.from({ length: 288 }, (_, i) => {
@@ -614,10 +616,37 @@ async function loadGraphData() {
 
     } catch (error) {
         console.error('Failed to load daily graph data:', error);
-        initializeEmptyChart('powerChart', 'Daily Production');
+        // Show error message to user
+        const ctx = document.getElementById('powerChart').getContext('2d');
+        if (dailyChart) dailyChart.destroy();
+        dailyChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: ['Error'],
+                datasets: [{
+                    label: 'Daily Production',
+                    data: [0],
+                    backgroundColor: 'rgba(255, 99, 132, 0.2)',
+                    borderColor: 'rgba(255, 99, 132, 1)',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    title: {
+                        display: true,
+                        text: 'Error loading data - try another date',
+                        color: 'red'
+                    }
+                },
+                scales: {
+                    y: { beginAtZero: true }
+                }
+            }
+        });
     }
 }
-
 
         // Load monthly production chart - uses serial_yymm
         async function loadMonthlyChartData() {
