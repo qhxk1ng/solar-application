@@ -20,7 +20,7 @@ $data = json_decode($json, true);
 if (json_last_error() !== JSON_ERROR_NONE) {
     http_response_code(400);
     echo $data;
-    die(json_encode(["status" => "error", "message" => json_last_error_msg()])); 
+    die(json_encode(["status" => "error", "data" => $data, "message" => json_last_error_msg()])); 
 }
 
 // Validate JSON structure
