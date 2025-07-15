@@ -409,30 +409,48 @@ if (!isset($_SESSION["username"])) {
                 document.getElementById("todayKwh").textContent = `${data.today || 0} kWh`;
                 document.getElementById("totalKwh").textContent = `${data.total || 0} kWh`;
                 
-                // Update system status with proper date parsing
                 let status = "OFFLINE";
-                let statusClass = "status-offline";
-                
-                if (data.date && data.time) {
-                    try {
-                        const now = new Date();
-                        // Handle different date formats
-                        const dateStr = data.date.includes('/') ? 
-                            data.date.split('/').reverse().join('-') : 
-                            data.date;
-                        const dataDate = new Date(`${dateStr}T${data.time}`);
-                        alert(dataDate + " dataDate");
-                        if (!isNaN(dataDate.getTime())) {
-                            const diffMinutes = (now - dataDate) / 1000 / 60;
-                            if (diffMinutes <= 5) {
-                                status = "ONLINE";
-                                statusClass = "status-online";
-                            }
-                        }
-                    } catch (e) {
-                        console.error("Date parsing error:", e);
+        let statusClass = "status-offline";
+        
+        if (data.date && data.time) {
+            try {
+                const now = new Date();
+        
+                // Normalize date (e.g., dd/mm/yyyy → yyyy-mm-dd)
+                const parts = data.date.includes('/') ? data.date.split('/') : data.date.split('-');
+                let yyyy, mm, dd;
+        
+                if (parts[0].length === 4) {
+                    // Already yyyy-mm-dd
+                    [yyyy, mm, dd] = parts;
+                } else {
+                    // Assume dd/mm/yyyy
+                    [dd, mm, yyyy] = parts;
+                }
+        
+                // Normalize time
+                let [hour, minute, second] = data.time.split(':');
+                second = second || '00';
+        
+                // Create UTC-safe date
+                const dataDate = new Date(yyyy, parseInt(mm) - 1, dd, hour, minute, second);
+        
+                // Debug
+                console.log("Parsed dataDate:", dataDate);
+                console.log("Now:", now);
+        
+                if (!isNaN(dataDate.getTime())) {
+                    const diffMinutes = (now - dataDate) / 1000 / 60;
+                    if (diffMinutes <= 5) {
+                        status = "ONLINE";
+                        statusClass = "status-online";
                     }
                 }
+            } catch (e) {
+                console.error("Date parsing error:", e);
+            }
+        }
+
                 
                 document.getElementById("systemStatus").textContent = status;
                 document.getElementById("systemStatus").className = `status-badge ${statusClass}`;
