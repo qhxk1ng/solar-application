@@ -418,34 +418,48 @@ if (!isset($_SESSION["username"])) {
         
                 // Normalize date (e.g., dd/mm/yyyy → yyyy-mm-dd)
                 const parts = data.date.includes('/') ? data.date.split('/') : data.date.split('-');
-                let yyyy, mm, dd;
-        
-                if (parts[0].length === 4) {
-                    // Already yyyy-mm-dd
-                    [yyyy, mm, dd] = parts;
-                } else {
-                    // Assume dd/mm/yyyy
-                    [dd, mm, yyyy] = parts;
-                }
-        
-                // Normalize time
-                let [hour, minute, second] = data.time.split(':');
-                second = second || '00';
-        
-                // Create UTC-safe date
-                const dataDate = new Date(yyyy, parseInt(mm) - 1, dd, hour, minute, second);
-        
-                // Debug
-                console.log("Parsed dataDate:", dataDate);
-                console.log("Now:", now);
-        
-                if (!isNaN(dataDate.getTime())) {
-                    const diffMinutes = (now - dataDate) / 1000 / 60;
-                    if (diffMinutes <= 5) {
-                        status = "ONLINE";
-                        statusClass = "status-online";
-                    }
-                }
+                // Normalize date (e.g., dd/mm/yy → yyyy-mm-dd)
+                   let yyyy, mm, dd;
+                   
+                   if (data.date.includes('/')) {
+                       // Handle dd/mm/yyyy or dd/mm/yy
+                       const parts = data.date.split('/');
+                       [dd, mm, yyyy] = parts;
+                   } else {
+                       // Handle yyyy-mm-dd or dd-mm-yy
+                       const parts = data.date.split('-');
+                       if (parts[0].length === 4) {
+                           [yyyy, mm, dd] = parts;
+                       } else {
+                           [dd, mm, yyyy] = parts;
+                       }
+                   }
+                   
+                   // Fix 2-digit years by assuming 2000+
+                   if (yyyy.length === 2) {
+                       yyyy = '20' + yyyy;
+                   }
+                   
+                   // Normalize time
+                   let [hour, minute, second] = data.time.split(':');
+                   second = second || '00';
+                   
+                   // Create proper Date object
+                   const dataDate = new Date(yyyy, parseInt(mm) - 1, dd, hour, minute, second);
+                   
+                   // Debug logs
+                   console.log("Parsed dataDate:", dataDate);
+                   console.log("Now:", new Date());
+                   
+                   if (!isNaN(dataDate.getTime())) {
+                       const now = new Date();
+                       const diffMinutes = (now - dataDate) / 1000 / 60;
+                       if (diffMinutes <= 5) {
+                           status = "ONLINE";
+                           statusClass = "status-online";
+                       }
+                   }
+
             } catch (e) {
                 console.error("Date parsing error:", e);
             }
