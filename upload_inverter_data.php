@@ -76,7 +76,7 @@ foreach ($tables as $i => $info) {
 // Output basic response
 echo "<p>Done</p>";
 date_default_timezone_set('Asia/Kolkata');
-$c_date = date('d:m:y');
+$c_date = date('yyyy:mm:dd');
 $c_time = date('H:i:s');
 echo '<p>SDate=' . $c_date . '</p>';
 echo '<p>STime=' . $c_time . '</p>';
