@@ -539,7 +539,7 @@ if (!isset($_SESSION["username"])) {
 async function loadGraphData() {
     const dateInput = document.getElementById('datePicker').value;
     if (!dateInput) {
-        console.log("No date selected");
+        console.error("No date selected");
         return;
     }
 
@@ -551,39 +551,45 @@ async function loadGraphData() {
     const key = `${serial}_${year}${month}${day}`;
     const url = `http://indexinformatics.in/get_graph_data_day.php?serial_yymmdd=${key}`;
 
-    console.log("Fetching daily data from:", url); // Debug log
+    console.log("Attempting to fetch data from:", url);
 
     try {
+        // First get raw response text for debugging
         const response = await fetch(url);
-        
-        if (!response.ok) {
-            throw new Error(`HTTP error! status: ${response.status}`);
+        const rawResponse = await response.text();
+        console.log("Raw API response:", rawResponse);
+
+        // Try to parse JSON
+        let result;
+        try {
+            result = JSON.parse(rawResponse);
+        } catch (e) {
+            console.error("Failed to parse JSON:", e);
+            throw new Error("Invalid JSON response from server");
         }
-        
-        const result = await response.json();
 
-        console.log("API Response:", result); // Debug log
+        console.log("Parsed API response:", result);
 
-        // Handle empty or invalid response
+        // Check for empty or invalid response
         if (!result || typeof result !== 'object') {
-            throw new Error("Invalid response format");
-        }
-
-        // Check if data exists but is empty
-        if (result.status === 'success' && (!result.data || Object.keys(result.data).length === 0)) {
-            console.log("No data available for selected date");
-            initializeEmptyChart('powerChart', 'No data for selected date');
-            return;
+            throw new Error("Empty or invalid response from server");
         }
 
         // Handle error responses
         if (result.status === 'error') {
-            throw new Error(result.message || "Unknown error from server");
+            throw new Error(result.message || "Server returned an error");
         }
 
-        // Extract all val_* values from the response
+        // Check if data exists
+        if (!result.data || Object.keys(result.data).length === 0) {
+            console.warn("No data available for selected date");
+            showNoDataMessage();
+            return;
+        }
+
+        // Process data points
         let dataPoints = [];
-        let hasData = false;
+        let hasNonZeroData = false;
         
         for (let i = 0; i < 288; i++) { // 288 = 24h * 12 (5-min intervals)
             const hour = Math.floor(i * 5 / 60).toString().padStart(2, '0');
@@ -592,95 +598,135 @@ async function loadGraphData() {
             const value = parseFloat(result.data[colName]) || 0;
             dataPoints.push(value);
             
-            if (value > 0) hasData = true;
+            if (value > 0) hasNonZeroData = true;
         }
 
-        if (!hasData) {
-            console.log("All data points are zero");
-            initializeEmptyChart('powerChart', 'No production data for selected date');
+        if (!hasNonZeroData) {
+            console.warn("All data points are zero for selected date");
+            showNoDataMessage();
             return;
         }
 
+        // Generate labels for the chart
         const labels = Array.from({ length: 288 }, (_, i) => {
             const hours = Math.floor(i * 5 / 60).toString().padStart(2, '0');
             const minutes = (i * 5 % 60).toString().padStart(2, '0');
             return `${hours}:${minutes}`;
         });
 
-        const data = {
-            labels,
-            datasets: [{
-                label: 'Production Power',
-                data: dataPoints,
-                fill: true,
-                tension: 0.4,
-                borderColor: 'orange',
-                borderWidth: 1,
-                backgroundColor: 'rgba(255,165,0,0.2)',
-                pointRadius: 0
-            }]
-        };
-
-        const options = {
-            responsive: true,
-            maintainAspectRatio: false,
-            scales: {
-                x: {
-                    title: { display: true, text: 'Time' },
-                    grid: { display: false },
-                    ticks: {
-                        callback: function(value, index) {
-                            return index % 24 === 0 ? this.getLabelForValue(value) : '';
-                        }
-                    }
-                },
-                y: {
-                    title: { display: true, text: 'kW' },
-                    ticks: { callback: value => (value / 1000).toFixed(1) },
-                    min: 0,
-                    grid: { display: false }
-                }
-            }
-        };
-
-        if (dailyChart) dailyChart.destroy();
-        const ctx = document.getElementById('powerChart').getContext('2d');
-        dailyChart = new Chart(ctx, { type: 'line', data, options });
+        // Create chart
+        renderDailyChart(labels, dataPoints);
 
     } catch (error) {
-        console.error('Failed to load daily graph data:', error);
-        
-        // Show user-friendly error message
-        const ctx = document.getElementById('powerChart').getContext('2d');
-        if (dailyChart) dailyChart.destroy();
-        
-        dailyChart = new Chart(ctx, {
-            type: 'line',
-            data: {
-                labels: ['Error loading data'],
-                datasets: [{
-                    label: 'Daily Production',
-                    data: [0],
-                    backgroundColor: 'rgba(255, 99, 132, 0.2)',
-                    borderColor: 'rgba(255, 99, 132, 1)',
-                    borderWidth: 1
-                }]
-            },
-            options: {
-                responsive: true,
-                plugins: {
-                    title: {
-                        display: true,
-                        text: 'Error: Could not load daily data',
-                        color: 'red'
-                    }
-                },
-                scales: {
-                    y: { beginAtZero: true }
-                }
-            }
-        });
+        console.error("Failed to load daily graph data:", error);
+        showErrorMessage(error.message || "Could not load daily data");
     }
+}
+
+function renderDailyChart(labels, dataPoints) {
+    const data = {
+        labels,
+        datasets: [{
+            label: 'Production Power',
+            data: dataPoints,
+            fill: true,
+            tension: 0.4,
+            borderColor: 'orange',
+            borderWidth: 1,
+            backgroundColor: 'rgba(255,165,0,0.2)',
+            pointRadius: 0
+        }]
+    };
+
+    const options = {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+            x: {
+                title: { display: true, text: 'Time' },
+                grid: { display: false },
+                ticks: {
+                    callback: function(value, index) {
+                        return index % 24 === 0 ? this.getLabelForValue(value) : '';
+                    }
+                }
+            },
+            y: {
+                title: { display: true, text: 'kW' },
+                ticks: { callback: value => (value / 1000).toFixed(1) },
+                min: 0,
+                grid: { display: false }
+            }
+        }
+    };
+
+    if (dailyChart) dailyChart.destroy();
+    const ctx = document.getElementById('powerChart').getContext('2d');
+    dailyChart = new Chart(ctx, { type: 'line', data, options });
+}
+
+function showNoDataMessage() {
+    const ctx = document.getElementById('powerChart').getContext('2d');
+    if (dailyChart) dailyChart.destroy();
+    
+    dailyChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: ['No data available'],
+            datasets: [{
+                label: 'Daily Production',
+                data: [0],
+                backgroundColor: 'rgba(200, 200, 200, 0.2)',
+                borderColor: 'rgba(200, 200, 200, 1)',
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                title: {
+                    display: true,
+                    text: 'No production data for selected date',
+                    color: '#666'
+                }
+            },
+            scales: {
+                y: { beginAtZero: true }
+            }
+        }
+    });
+}
+
+function showErrorMessage(message) {
+    const ctx = document.getElementById('powerChart').getContext('2d');
+    if (dailyChart) dailyChart.destroy();
+    
+    dailyChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: ['Error'],
+            datasets: [{
+                label: 'Daily Production',
+                data: [0],
+                backgroundColor: 'rgba(255, 99, 132, 0.2)',
+                borderColor: 'rgba(255, 99, 132, 1)',
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                title: {
+                    display: true,
+                    text: message,
+                    color: 'red'
+                }
+            },
+            scales: {
+                y: { beginAtZero: true }
+            }
+        }
+    });
 }
 
         // Load monthly production chart - uses serial_yymm
