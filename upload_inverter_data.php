@@ -19,7 +19,7 @@ $json = file_get_contents("php://input");
 $data = json_decode($json, true);
 if (json_last_error() !== JSON_ERROR_NONE) {
     http_response_code(400);
-    die(json_encode(["status" => "error", "message" => json_last_error_msg()]));
+    die(json_encode(["status" => "error", "message:" => json_last_error_msg()]));
 }
 
 // Validate JSON structure
