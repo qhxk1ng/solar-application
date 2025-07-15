@@ -421,7 +421,7 @@ if (!isset($_SESSION["username"])) {
                             data.date.split('/').reverse().join('-') : 
                             data.date;
                         const dataDate = new Date(`${dateStr}T${data.time}`);
-                        
+                        alert(dataDate + " dataDate");
                         if (!isNaN(dataDate.getTime())) {
                             const diffMinutes = (now - dataDate) / 1000 / 60;
                             if (diffMinutes <= 5) {
