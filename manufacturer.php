@@ -418,38 +418,37 @@
     }
 
     async function loadDealerDataTable() {
-      try {
-        const dealerCodes = Object.keys(dealerStatsCache);
-        const response = await fetch('get_dealer_data.php');
-        const result = await response.json();
+  try {
+    const response = await fetch('get_dealer_data.php');
+    const result = await response.json();
 
-        const existingData = {};
-        result.forEach(entry => {
-          existingData[entry.dealer_code] = entry;
-        });
+    const tbody = document.getElementById("dealerDataBody");
+    tbody.innerHTML = "";
 
-        const tbody = document.getElementById("dealerDataBody");
-        tbody.innerHTML = "";
+    let rowNo = 1;
+    result.forEach(dealer => {
+      const code = dealer.dealer_code || '';
+      const phone = dealer.phone || '';
+      const name = dealer.name || '';
+      const password = dealer.password || '';
 
-        let rowNo = 1;
-        dealerCodes.forEach(code => {
-          const data = existingData[code] || {};
-          const row = `
-            <tr>
-              <td>${rowNo++}</td>
-              <td>${code}</td>
-              <td><input type="text" id="phone_${code}" value="${data.phone || ''}"></td>
-              <td><input type="text" id="name_${code}" value="${data.name || ''}"></td>
-              <td><input type="text" id="password_${code}" value="${data.password || ''}"></td>
-              <td><input type="text" id="captcha_${code}" placeholder="Enter 1234"></td>
-              <td><button class="btn" onclick="updateDealer('${code}')">Update</button></td>
-            </tr>`;
-          tbody.insertAdjacentHTML("beforeend", row);
-        });
-      } catch (error) {
-        console.error("Error loading dealer data table:", error);
-      }
-    }
+      const row = `
+        <tr>
+          <td>${rowNo++}</td>
+          <td>${code}</td>
+          <td><input type="text" id="phone_${code}" value="${phone}"></td>
+          <td><input type="text" id="name_${code}" value="${name}"></td>
+          <td><input type="text" id="password_${code}" value="${password}"></td>
+          <td><input type="text" id="captcha_${code}" placeholder="Enter 1234"></td>
+          <td><button class="btn" onclick="updateDealer('${code}')">Update</button></td>
+        </tr>`;
+      tbody.insertAdjacentHTML("beforeend", row);
+    });
+  } catch (error) {
+    console.error("Error loading dealer data table:", error);
+  }
+}
+
 
     async function updateDealer(code) {
       try {
