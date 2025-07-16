@@ -330,88 +330,96 @@
       document.getElementById(tabId).style.display = 'block';
     }
 
-    async function loadDealerData() {
-      try {
-        const response = await fetch("http://indexinformatics.in/get_customer_data.php");
-        const result = await response.json();
-        if (result.status !== "success") return;
+   async function loadDealerData() {
+  try {
+    const dealerRes = await fetch("get_dealer_data.php");
+    const dealerList = await dealerRes.json();
 
-        const now = new Date();
-        const dealers = {};
-        const totals = { count: 0, capacity: 0, faults: 0, offline: 0, today: 0, total: 0 };
+    const dealers = {};
+    const totals = { count: 0, capacity: 0, faults: 0, offline: 0, today: 0, total: 0 };
+    const now = new Date();
 
-        result.data.forEach(entry => {
-          const dealer = entry.Appuser;
-          if (!dealers[dealer]) {
-            dealers[dealer] = { count: 0, capacity: 0, faults: 0, offline: 0, today: 0, total: 0 };
-          }
-          const dealerStats = dealers[dealer];
+    for (const dealer of dealerList) {
+      const code = dealer.dealer_code;
+      const res = await fetch(`get_customer_data.php?appuser=${code}`);
+      const result = await res.json();
+      if (result.status !== "success") continue;
 
-          dealerStats.count++;
-          dealerStats.capacity += parseFloat(entry.model) || 0;
-          dealerStats.today += parseFloat(entry.Today) || 0;
-          dealerStats.total += parseFloat(entry.Total) || 0;
+      if (!dealers[code]) {
+        dealers[code] = { count: 0, capacity: 0, faults: 0, offline: 0, today: 0, total: 0 };
+      }
 
-          totals.count++;
-          totals.capacity += parseFloat(entry.model) || 0;
-          totals.today += parseFloat(entry.Today) || 0;
-          totals.total += parseFloat(entry.Total) || 0;
+      result.data.forEach(entry => {
+        const stats = dealers[code];
 
-          if (parseInt(entry.Fault) !== 0) {
-            dealerStats.faults++;
-            totals.faults++;
-          }
+        stats.count++;
+        stats.capacity += parseFloat(entry.model) || 0;
+        stats.today += parseFloat(entry.Today) || 0;
+        stats.total += parseFloat(entry.Total) || 0;
 
-          const dataDate = new Date(entry.Date + 'T' + entry.Time);
-          const diffMins = (now - dataDate) / 1000 / 60;
-          if (diffMins > 5) {
-            dealerStats.offline++;
-            totals.offline++;
-          }
-        });
+        totals.count++;
+        totals.capacity += parseFloat(entry.model) || 0;
+        totals.today += parseFloat(entry.Today) || 0;
+        totals.total += parseFloat(entry.Total) || 0;
 
-        const tableBody = document.querySelector("#dealerTable tbody");
-        tableBody.innerHTML = "";
-
-        let rowNo = 1;
-        for (const [dealer, stats] of Object.entries(dealers)) {
-          dealerStatsCache[dealer] = stats;
-          const normal = stats.count - stats.faults;
-          const row = `
-            <tr>
-              <td>${rowNo++}</td>
-              <td><span class="dealer-code" onclick="viewDealer('${dealer}')">${dealer}</span></td>
-              <td>${stats.count}</td>
-              <td>${stats.capacity.toFixed(2)}</td>
-              <td>${stats.faults}</td>
-              <td>${normal}</td>
-              <td>${stats.offline}</td>
-              <td>${stats.today.toFixed(2)}</td>
-              <td>${stats.total.toFixed(2)}</td>
-            </tr>
-          `;
-          tableBody.insertAdjacentHTML("beforeend", row);
+        if (parseInt(entry.Fault) !== 0) {
+          stats.faults++;
+          totals.faults++;
         }
 
-        const totalNormal = totals.count - totals.faults;
-        const totalRow = `
-          <tr class="total-row">
-            <td>Total</td>
-            <td>-</td>
-            <td>${totals.count}</td>
-            <td>${totals.capacity.toFixed(2)}</td>
-            <td>${totals.faults}</td>
-            <td>${totalNormal}</td>
-            <td>${totals.offline}</td>
-            <td>${totals.today.toFixed(2)}</td>
-            <td>${totals.total.toFixed(2)}</td>
-          </tr>
-        `;
-        tableBody.insertAdjacentHTML("beforeend", totalRow);
-      } catch (error) {
-        console.error("Error loading dealer data:", error);
-      }
+        const dataDate = new Date(entry.Date + 'T' + entry.Time);
+        const diffMins = (now - dataDate) / 1000 / 60;
+        if (diffMins > 5) {
+          stats.offline++;
+          totals.offline++;
+        }
+      });
     }
+
+    const tableBody = document.querySelector("#dealerTable tbody");
+    tableBody.innerHTML = "";
+    let rowNo = 1;
+
+    for (const [dealer, stats] of Object.entries(dealers)) {
+      dealerStatsCache[dealer] = stats;
+      const normal = stats.count - stats.faults;
+      const row = `
+        <tr>
+          <td>${rowNo++}</td>
+          <td><span class="dealer-code" onclick="viewDealer('${dealer}')">${dealer}</span></td>
+          <td>${stats.count}</td>
+          <td>${stats.capacity.toFixed(2)}</td>
+          <td>${stats.faults}</td>
+          <td>${normal}</td>
+          <td>${stats.offline}</td>
+          <td>${stats.today.toFixed(2)}</td>
+          <td>${stats.total.toFixed(2)}</td>
+        </tr>
+      `;
+      tableBody.insertAdjacentHTML("beforeend", row);
+    }
+
+    const totalNormal = totals.count - totals.faults;
+    const totalRow = `
+      <tr class="total-row">
+        <td>Total</td>
+        <td>-</td>
+        <td>${totals.count}</td>
+        <td>${totals.capacity.toFixed(2)}</td>
+        <td>${totals.faults}</td>
+        <td>${totalNormal}</td>
+        <td>${totals.offline}</td>
+        <td>${totals.today.toFixed(2)}</td>
+        <td>${totals.total.toFixed(2)}</td>
+      </tr>
+    `;
+    tableBody.insertAdjacentHTML("beforeend", totalRow);
+
+  } catch (error) {
+    console.error("Error loading dealer data:", error);
+  }
+}
+
 
     function viewDealer(code) {
       window.location.href = `dealer.php?appuser=${encodeURIComponent(code)}`;
