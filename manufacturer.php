@@ -1,522 +1,233 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Manufacturer Dashboard</title>
-  <!-- jsPDF + autoTable -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js"></script>
-  <style>
-    :root {
-      --primary-color: #6C63FF;
-      --primary-light: rgba(108, 99, 255, 0.1);
-      --text-color: #2D3748;
-      --light-gray: #F7FAFC;
-      --gray: #E2E8F0;
-      --dark-gray: #718096;
-      --sidebar-width: 250px;
-    }
-    
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-      font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
-    }
-    
-    body {
-      background-color: var(--light-gray);
-      color: var(--text-color);
-      display: flex;
-      min-height: 100vh;
-    }
-    
-    .sidebar {
-      width: var(--sidebar-width);
-      background: white;
-      box-shadow: 2px 0 10px rgba(0, 0, 0, 0.05);
-      padding: 40px 20px;
-    }
-    
-    .sidebar-header {
-      margin-bottom: 40px;
-      text-align: center;
-    }
-    
-    .sidebar-header h2 {
-      color: var(--primary-color);
-      font-size: 20px;
-    }
-    
-    .nav-menu {
-      list-style: none;
-    }
-    
-    .nav-item {
-      margin-bottom: 8px;
-    }
-    
-    .nav-link {
-      display: flex;
-      align-items: center;
-      padding: 12px 16px;
-      border-radius: 8px;
-      color: var(--text-color);
-      text-decoration: none;
-      transition: all 0.2s;
-    }
-    
-    .nav-link:hover, .nav-link.active {
-      background-color: var(--primary-light);
-      color: var(--primary-color);
-    }
-    
-    .nav-link i {
-      margin-right: 12px;
-      width: 20px;
-      text-align: center;
-    }
-    
-    .main-content {
-      flex: 1;
-      padding: 40px;
-    }
-    
-    .header {
-      background: var(--primary-color);
-      color: white;
-      padding: 24px;
-      border-radius: 12px;
-      margin-bottom: 24px;
-      text-align: center;
-    }
-    
-    .header h1 {
-      font-size: 24px;
-      font-weight: 700;
-      margin-bottom: 8px;
-    }
-    
-    .table-container {
-      background: white;
-      border-radius: 12px;
-      padding: 24px;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
-      margin-bottom: 24px;
-      overflow-x: auto;
-    }
-    
-    table {
-      width: 100%;
-      border-collapse: collapse;
-    }
-    
-    th {
-      background-color: var(--primary-color);
-      color: white;
-      padding: 12px;
-      text-align: left;
-    }
-    
-    td {
-      padding: 12px;
-      border-bottom: 1px solid var(--gray);
-    }
-    
-    tr:last-child td {
-      border-bottom: none;
-    }
-    
-    .total-row {
-      background-color: var(--primary-light);
-      font-weight: 600;
-    }
-    
-    .dealer-code {
-      color: var(--primary-color);
-      cursor: pointer;
-      text-decoration: none;
-      font-weight: 500;
-    }
-    
-    .dealer-code:hover {
-      text-decoration: underline;
-    }
-    
-    .btn {
-      display: inline-block;
-      padding: 8px 16px;
-      background-color: var(--primary-color);
-      color: white;
-      border: none;
-      border-radius: 6px;
-      font-size: 14px;
-      cursor: pointer;
-      transition: background-color 0.2s;
-    }
-    
-    .btn:hover {
-      background-color: #5a52e0;
-    }
-    
-    .btn-export {
-      background-color: #38A169;
-    }
-    
-    .btn-export:hover {
-      background-color: #2F855A;
-    }
-    
-    .btn-back {
-      background-color: var(--dark-gray);
-    }
-    
-    .btn-back:hover {
-      background-color: #5A6C7D;
-    }
-    
-    input[type="text"] {
-      padding: 8px 12px;
-      border: 1px solid var(--gray);
-      border-radius: 6px;
-      width: 100%;
-    }
-    
-    .action-buttons {
-      display: flex;
-      justify-content: flex-end;
-      gap: 12px;
-      margin-bottom: 24px;
-    }
-    
-    .mobile-menu-btn {
-      display: none;
-      position: fixed;
-      top: 20px;
-      left: 20px;
-      background: var(--primary-color);
-      color: white;
-      border: none;
-      border-radius: 8px;
-      padding: 10px;
-      z-index: 1000;
-    }
-    
-    @media (max-width: 991px) {
-      .mobile-menu-btn {
-        display: block;
-      }
-      
-      .sidebar {
-        position: fixed;
-        top: 0;
-        left: 0;
-        height: 100vh;
-        z-index: 999;
-        transform: translateX(-100%);
-        transition: transform 0.3s ease;
-      }
-      
-      .sidebar.open {
-        transform: translateX(0);
-      }
-      
-      .main-content {
-        padding: 80px 24px 24px;
-      }
-    }
-  </style>
-</head>
-<body>
-  <button class="mobile-menu-btn" id="menuToggle">
-    ☰
-  </button>
-  
-  <div class="sidebar" id="sidebar">
-    <div class="sidebar-header">
-      <h2>Manufacturer</h2>
-    </div>
-    <ul class="nav-menu">
-      <li class="nav-item">
-        <a href="#" class="nav-link active" onclick="showTab('overview')">
-          <i>📊</i> Dealer Overview
-        </a>
-      </li>
-      <li class="nav-item">
-        <a href="#" class="nav-link" onclick="showTab('details')">
-          <i>✏️</i> Dealer Profile Editor
-        </a>
-      </li>
-      <li class="nav-item">
-        <a href="settings_all.php" class="nav-link">
-          <i>👤</i> User Profile Editor
-        </a>
-      </li>
-    </ul>
-  </div>
-  
-  <div class="main-content">
-    <div class="header">
-      <h1>Manufacturer Dashboard</h1>
-      <p>Index Informatics</p>
-    </div>
-    
-    <!-- Dealer Overview -->
-    <div id="overview" class="table-container">
-      <table id="dealerTable">
-        <thead>
-          <tr>
-            <th>No</th>
-            <th>Dealer Code</th>
-            <th># Inverters</th>
-            <th>Capacity (KW)</th>
-            <th>Faulty</th>
-            <th>Normal</th>
-            <th>Offline</th>
-            <th>Today (kWh)</th>
-            <th>Total (kWh)</th>
-          </tr>
-        </thead>
-        <tbody></tbody>
-      </table>
-      <div style="text-align: center; margin-top: 24px;">
-        <button class="btn btn-back" onclick="window.location.href='login_new.php'">Back</button>
-      </div>
-    </div>
-    
-    <!-- Dealer Profile Editor -->
-    <div id="details" class="table-container" style="display: none;">
-      <div class="action-buttons">
-        <button class="btn btn-export" onclick="exportDealerProfilePDF()">Export PDF</button>
-      </div>
-      <table id="dealerDataTable">
-        <thead>
-          <tr>
-            <th>No</th>
-            <th>Dealer Code</th>
-            <th>Phone</th>
-            <th>Name</th>
-            <th>Password</th>
-            <th>Captcha</th>
-            <th>Action</th>
-          </tr>
-        </thead>
-        <tbody id="dealerDataBody"></tbody>
-      </table>
-    </div>
-  </div>
+<?php
+header("Access-Control-Allow-Origin: *");
+header("Content-Type: application/json; charset=UTF-8");
+header("Access-Control-Allow-Methods: GET, POST, PUT, DELETE");
+header("Access-Control-Allow-Headers: Content-Type, Authorization");
 
-  <script>
-    // Mobile menu toggle
-    const menuToggle = document.getElementById('menuToggle');
-    const sidebar = document.getElementById('sidebar');
+require_once 'db_connect.php';
+session_start();
+
+// Authentication check
+if (!isset($_SESSION['user_id']) {
+    http_response_code(401);
+    echo json_encode(["status" => "error", "message" => "Unauthorized"]);
+    exit;
+}
+
+$response = ["status" => "error", "message" => "Invalid request"];
+$requestMethod = $_SERVER['REQUEST_METHOD'];
+
+try {
+    $conn = new mysqli(DB_SERVER, DB_USERNAME, DB_PASSWORD, DB_NAME);
     
-    menuToggle.addEventListener('click', () => {
-      sidebar.classList.toggle('open');
-    });
-
-    const dealerStatsCache = {};
-
-    function showTab(tabId) {
-      document.querySelectorAll('.nav-link').forEach(link => {
-        link.classList.remove('active');
-      });
-      document.querySelector(`.nav-link[onclick="showTab('${tabId}')"]`).classList.add('active');
-      
-      document.querySelectorAll('.table-container').forEach(tab => {
-        tab.style.display = 'none';
-      });
-      document.getElementById(tabId).style.display = 'block';
+    if ($conn->connect_error) {
+        throw new Exception("Connection failed: " . $conn->connect_error);
     }
 
-    async function loadDealerData() {
-      try {
-        const response = await fetch("http://indexinformatics.in/get_customer_data.php");
-        const result = await response.json();
-        if (result.status !== "success") return;
-
-        const now = new Date();
-        const dealers = {};
-        const totals = { count: 0, capacity: 0, faults: 0, offline: 0, today: 0, total: 0 };
-
-        result.data.forEach(entry => {
-          const dealer = entry.Appuser;
-          if (!dealers[dealer]) {
-            dealers[dealer] = { count: 0, capacity: 0, faults: 0, offline: 0, today: 0, total: 0 };
-          }
-          const dealerStats = dealers[dealer];
-
-          dealerStats.count++;
-          dealerStats.capacity += parseFloat(entry.model) || 0;
-          dealerStats.today += parseFloat(entry.Today) || 0;
-          dealerStats.total += parseFloat(entry.Total) || 0;
-
-          totals.count++;
-          totals.capacity += parseFloat(entry.model) || 0;
-          totals.today += parseFloat(entry.Today) || 0;
-          totals.total += parseFloat(entry.Total) || 0;
-
-          if (parseInt(entry.Fault) !== 0) {
-            dealerStats.faults++;
-            totals.faults++;
-          }
-
-          const dataDate = new Date(entry.Date + 'T' + entry.Time);
-          const diffMins = (now - dataDate) / 1000 / 60;
-          if (diffMins > 5) {
-            dealerStats.offline++;
-            totals.offline++;
-          }
-        });
-
-        const tableBody = document.querySelector("#dealerTable tbody");
-        tableBody.innerHTML = "";
-
-        let rowNo = 1;
-        for (const [dealer, stats] of Object.entries(dealers)) {
-          dealerStatsCache[dealer] = stats;
-          const normal = stats.count - stats.faults;
-          const row = `
-            <tr>
-              <td>${rowNo++}</td>
-              <td><span class="dealer-code" onclick="viewDealer('${dealer}')">${dealer}</span></td>
-              <td>${stats.count}</td>
-              <td>${stats.capacity.toFixed(2)}</td>
-              <td>${stats.faults}</td>
-              <td>${normal}</td>
-              <td>${stats.offline}</td>
-              <td>${stats.today.toFixed(2)}</td>
-              <td>${stats.total.toFixed(2)}</td>
-            </tr>
-          `;
-          tableBody.insertAdjacentHTML("beforeend", row);
+    if ($requestMethod === 'GET') {
+        // Handle different GET requests based on parameters
+        if (isset($_GET['action'])) {
+            switch ($_GET['action']) {
+                case 'get_dealers':
+                    $response = getDealersWithStats($conn);
+                    break;
+                case 'get_users':
+                    $response = getUsers($conn);
+                    break;
+                default:
+                    $response = ["status" => "error", "message" => "Invalid action"];
+            }
+        } else {
+            // Default GET - get dashboard summary
+            $response = getDashboardSummary($conn);
         }
-
-        const totalNormal = totals.count - totals.faults;
-        const totalRow = `
-          <tr class="total-row">
-            <td>Total</td>
-            <td>-</td>
-            <td>${totals.count}</td>
-            <td>${totals.capacity.toFixed(2)}</td>
-            <td>${totals.faults}</td>
-            <td>${totalNormal}</td>
-            <td>${totals.offline}</td>
-            <td>${totals.today.toFixed(2)}</td>
-            <td>${totals.total.toFixed(2)}</td>
-          </tr>
-        `;
-        tableBody.insertAdjacentHTML("beforeend", totalRow);
-      } catch (error) {
-        console.error("Error loading dealer data:", error);
-      }
-    }
-
-    function viewDealer(code) {
-      window.location.href = `dealer.php?appuser=${encodeURIComponent(code)}`;
-    }
-
-    async function loadDealerDataTable() {
-      try {
-        const dealerCodes = Object.keys(dealerStatsCache);
-        const response = await fetch('get_dealer_data.php');
-        const result = await response.json();
-
-        const existingData = {};
-        result.forEach(entry => {
-          existingData[entry.dealer_code] = entry;
-        });
-
-        const tbody = document.getElementById("dealerDataBody");
-        tbody.innerHTML = "";
-
-        let rowNo = 1;
-        dealerCodes.forEach(code => {
-          const data = existingData[code] || {};
-          const row = `
-            <tr>
-              <td>${rowNo++}</td>
-              <td>${code}</td>
-              <td><input type="text" id="phone_${code}" value="${data.phone || ''}"></td>
-              <td><input type="text" id="name_${code}" value="${data.name || ''}"></td>
-              <td><input type="text" id="password_${code}" value="${data.password || ''}"></td>
-              <td><input type="text" id="captcha_${code}" placeholder="Enter 1234"></td>
-              <td><button class="btn" onclick="updateDealer('${code}')">Update</button></td>
-            </tr>`;
-          tbody.insertAdjacentHTML("beforeend", row);
-        });
-      } catch (error) {
-        console.error("Error loading dealer data table:", error);
-      }
-    }
-
-    async function updateDealer(code) {
-      try {
-        const phone = document.getElementById(`phone_${code}`).value;
-        const name = document.getElementById(`name_${code}`).value;
-        const password = document.getElementById(`password_${code}`).value;
-        const captcha = document.getElementById(`captcha_${code}`).value;
-
-        if (captcha !== '1234') {
-          alert("Invalid captcha");
-          return;
+        
+    } elseif ($requestMethod === 'POST') {
+        $data = json_decode(file_get_contents("php://input"), true);
+        
+        if (isset($data['action'])) {
+            switch ($data['action']) {
+                case 'update_dealer':
+                    $response = updateDealer($conn, $data);
+                    break;
+                case 'create_user':
+                    $response = createUser($conn, $data);
+                    break;
+                case 'reset_password':
+                    $response = resetPassword($conn, $data);
+                    break;
+                default:
+                    $response = ["status" => "error", "message" => "Invalid action"];
+            }
         }
-
-        const response = await fetch('update_dealer_data.php', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ dealer_code: code, phone, name, password })
-        });
-
-        const result = await response.text();
-        alert(result);
-      } catch (error) {
-        console.error("Error updating dealer:", error);
-        alert("Error updating dealer");
-      }
     }
+    
+} catch (Exception $e) {
+    http_response_code(500);
+    $response = ["status" => "error", "message" => $e->getMessage()];
+} finally {
+    if (isset($conn)) $conn->close();
+    echo json_encode($response);
+}
 
-    async function exportDealerProfilePDF() {
-      try {
-        const { jsPDF } = window.jspdf;
-        const doc = new jsPDF();
-
-        const headers = [["No", "Dealer Code", "Phone", "Name", "Password"]];
-        const data = [];
-
-        const rows = document.querySelectorAll("#dealerDataBody tr");
-        rows.forEach(row => {
-          const cols = row.querySelectorAll("td");
-          const rowData = [
-            cols[0]?.innerText || '',
-            cols[1]?.innerText || '',
-            cols[2]?.querySelector("input")?.value || '',
-            cols[3]?.querySelector("input")?.value || '',
-            cols[4]?.querySelector("input")?.value || ''
-          ];
-          data.push(rowData);
-        });
-
-        doc.text("Dealer Profile List", 14, 15);
-        doc.autoTable({
-          head: headers,
-          body: data,
-          startY: 20,
-          styles: { fontSize: 10 }
-        });
-
-        doc.save("dealer_profile.pdf");
-      } catch (error) {
-        console.error("Error exporting PDF:", error);
-        alert("Error exporting PDF");
-      }
+// Function to get dealers with their inverter stats
+function getDealersWithStats($conn) {
+    $query = "
+        SELECT 
+            d.dealer_code,
+            d.name AS dealer_name,
+            d.phone AS dealer_phone,
+            COUNT(c.id) AS inverter_count,
+            SUM(i.capacity) AS total_capacity,
+            SUM(CASE WHEN i.status = 'faulty' THEN 1 ELSE 0 END) AS faulty_count,
+            SUM(CASE WHEN i.last_update < NOW() - INTERVAL 5 MINUTE THEN 1 ELSE 0 END) AS offline_count,
+            SUM(idn.today_generation) AS today_generation,
+            SUM(idn.total_generation) AS total_generation
+        FROM dealer_data d
+        LEFT JOIN customer_data c ON d.dealer_code = c.dealer_code
+        LEFT JOIN inverter_data i ON c.inverter_id = i.inverter_id
+        LEFT JOIN inverter_data_now idn ON c.inverter_id = idn.inverter_id
+        GROUP BY d.dealer_code
+    ";
+    
+    $result = $conn->query($query);
+    $dealers = [];
+    
+    while ($row = $result->fetch_assoc()) {
+        $dealers[] = $row;
     }
+    
+    return [
+        "status" => "success",
+        "data" => $dealers,
+        "total" => count($dealers)
+    ];
+}
 
-    window.onload = async () => {
-      await loadDealerData();
-      await loadDealerDataTable();
+// Function to get all users
+function getUsers($conn) {
+    $query = "SELECT id, phone, user_type, created_at FROM users";
+    $result = $conn->query($query);
+    $users = [];
+    
+    while ($row = $result->fetch_assoc()) {
+        $users[] = $row;
     }
-  </script>
-</body>
-</html>
+    
+    return [
+        "status" => "success",
+        "data" => $users,
+        "total" => count($users)
+    ];
+}
+
+// Function to create new user
+function createUser($conn, $data) {
+    if (empty($data['phone']) || empty($data['password']) || empty($data['user_type'])) {
+        return ["status" => "error", "message" => "Missing required fields"];
+    }
+    
+    // Check if phone already exists
+    $check = $conn->prepare("SELECT id FROM users WHERE phone = ?");
+    $check->bind_param("s", $data['phone']);
+    $check->execute();
+    $check->store_result();
+    
+    if ($check->num_rows > 0) {
+        return ["status" => "error", "message" => "Phone number already registered"];
+    }
+    
+    $hashedPassword = password_hash($data['password'], PASSWORD_DEFAULT);
+    $stmt = $conn->prepare("INSERT INTO users (phone, password, user_type) VALUES (?, ?, ?)");
+    $stmt->bind_param("sss", $data['phone'], $hashedPassword, $data['user_type']);
+    
+    if ($stmt->execute()) {
+        return ["status" => "success", "message" => "User created successfully"];
+    } else {
+        return ["status" => "error", "message" => "Failed to create user"];
+    }
+}
+
+// Function to update dealer information
+function updateDealer($conn, $data) {
+    if (empty($data['dealer_code'])) {
+        return ["status" => "error", "message" => "Dealer code is required"];
+    }
+    
+    $fields = [];
+    $params = [];
+    $types = "";
+    
+    if (!empty($data['name'])) {
+        $fields[] = "name = ?";
+        $params[] = $data['name'];
+        $types .= "s";
+    }
+    
+    if (!empty($data['phone'])) {
+        $fields[] = "phone = ?";
+        $params[] = $data['phone'];
+        $types .= "s";
+    }
+    
+    if (!empty($data['password'])) {
+        $fields[] = "password = ?";
+        $params[] = password_hash($data['password'], PASSWORD_DEFAULT);
+        $types .= "s";
+    }
+    
+    if (empty($fields)) {
+        return ["status" => "error", "message" => "No fields to update"];
+    }
+    
+    $params[] = $data['dealer_code'];
+    $types .= "s";
+    
+    $query = "UPDATE dealer_data SET " . implode(", ", $fields) . " WHERE dealer_code = ?";
+    $stmt = $conn->prepare($query);
+    $stmt->bind_param($types, ...$params);
+    
+    if ($stmt->execute()) {
+        return ["status" => "success", "message" => "Dealer updated successfully"];
+    } else {
+        return ["status" => "error", "message" => "Failed to update dealer"];
+    }
+}
+
+// Function to get dashboard summary
+function getDashboardSummary($conn) {
+    // Total dealers
+    $dealers = $conn->query("SELECT COUNT(*) AS total FROM dealer_data")->fetch_assoc();
+    
+    // Total users
+    $users = $conn->query("SELECT COUNT(*) AS total FROM users")->fetch_assoc();
+    
+    // Total inverters
+    $inverters = $conn->query("SELECT COUNT(*) AS total FROM inverter_data")->fetch_assoc();
+    
+    // Faulty inverters
+    $faulty = $conn->query("SELECT COUNT(*) AS total FROM inverter_data WHERE status = 'faulty'")->fetch_assoc();
+    
+    // Offline inverters (not updated in last 5 minutes)
+    $offline = $conn->query("
+        SELECT COUNT(*) AS total 
+        FROM inverter_data_now 
+        WHERE last_update < NOW() - INTERVAL 5 MINUTE
+    ")->fetch_assoc();
+    
+    // Today's generation
+    $today = $conn->query("SELECT SUM(today_generation) AS total FROM inverter_data_now")->fetch_assoc();
+    
+    return [
+        "status" => "success",
+        "data" => [
+            "dealers" => $dealers['total'],
+            "users" => $users['total'],
+            "inverters" => $inverters['total'],
+            "faulty_inverters" => $faulty['total'],
+            "offline_inverters" => $offline['total'],
+            "today_generation" => $today['total'] ?? 0
+        ]
+    ];
+}
+?>
