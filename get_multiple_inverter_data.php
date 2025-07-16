@@ -25,7 +25,7 @@ if (empty($phone) || empty($apppass)) {
 }
 
 // Prepare SQL to find matching records
-$stmt = $mysqli->prepare("SELECT serial, customer, model, power, today, total, fault FROM inverter_data_now WHERE phone = ? AND apppass = ?");
+$stmt = $mysqli->prepare("SELECT serial, customer, model, power, today, total, fault, time, date FROM inverter_data_now WHERE phone = ? AND apppass = ?");
 $stmt->bind_param("ss", $phone, $apppass);
 $stmt->execute();
 $result = $stmt->get_result();
@@ -49,7 +49,9 @@ while ($row = $result->fetch_assoc()) {
         "power" => $row["power"],
         "today" => $row["today"],
         "total" => $row["total"],
-        "fault" => $row["fault"]
+        "fault" => $row["fault"],
+		"time" => $row["time"],
+		"date" => $row["date"]
     ];
 
     // Append this entry to response
@@ -72,7 +74,9 @@ if ($sl > 1) {
         "power" => number_format($total_power, 2),
         "today" => number_format($total_today, 2),
         "total" => number_format($total_total, 2),
-        "fault" => ""
+        "fault" => "",
+		"time" => "",
+		"date" => ""
     ];
 } else {
     $response[] = ["sl" => "0", "error" => "No matching records found"];
