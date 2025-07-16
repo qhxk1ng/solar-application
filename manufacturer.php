@@ -403,7 +403,7 @@ if ($_SESSION["user_type"] !== "manufacturer") {
         // Load all customer data
         async function loadCustomerData() {
             try {
-                const response = await fetch('get_all_customers.php');
+                const response = await fetch('http://indexinformatics.in/get_all_customers.php');
                 const result = await response.json();
                 
                 if (result.status === 'success') {
@@ -521,22 +521,22 @@ if ($_SESSION["user_type"] !== "manufacturer") {
         async function loadCustomerCharts(serial) {
             try {
                 // Load daily chart
-                const dailyResponse = await fetch(`get_graph_data_day.php?serial=${serial}`);
+                const dailyResponse = await fetch(`http://indexinformatics.in/get_graph_data_day.php?serial=${serial}`);
                 const dailyData = await dailyResponse.json();
                 updateDailyChart(dailyData);
                 
                 // Load monthly chart
-                const monthlyResponse = await fetch(`get_graph_data_month.php?serial=${serial}`);
+                const monthlyResponse = await fetch(`http://indexinformatics.in/get_graph_data_month.php?serial=${serial}`);
                 const monthlyData = await monthlyResponse.json();
                 updateMonthlyChart(monthlyData);
                 
                 // Load yearly chart
-                const yearlyResponse = await fetch(`get_graph_data_year.php?serial=${serial}`);
+                const yearlyResponse = await fetch(`http://indexinformatics.in/get_graph_data_year.php?serial=${serial}`);
                 const yearlyData = await yearlyResponse.json();
                 updateYearlyChart(yearlyData);
                 
                 // Load total production chart
-                const totalResponse = await fetch(`get_graph_data_total.php?serial=${serial}`);
+                const totalResponse = await fetch(`http://indexinformatics.in/get_graph_data_total.php?serial=${serial}`);
                 const totalData = await totalResponse.json();
                 updateTotalChart(totalData);
                 
@@ -549,7 +549,7 @@ if ($_SESSION["user_type"] !== "manufacturer") {
         // View customer details
         async function viewCustomerDetails(serial) {
             try {
-                const response = await fetch(`get_customer_data.php?serial=${serial}`);
+                const response = await fetch(`http://indexinformatics.in/get_customer_data.php?serial=${serial}`);
                 const result = await response.json();
                 
                 if (result.status === 'success') {
@@ -634,7 +634,7 @@ if ($_SESSION["user_type"] !== "manufacturer") {
         // Load all users
         async function loadUsers() {
             try {
-                const response = await fetch('get_all_users.php');
+                const response = await fetch('http://indexinformatics.in/get_all_users.php');
                 const result = await response.json();
                 
                 if (result.status === 'success') {
@@ -679,7 +679,7 @@ if ($_SESSION["user_type"] !== "manufacturer") {
             const formData = new FormData(form);
             
             try {
-                const response = await fetch('create_user.php', {
+                const response = await fetch('http://indexinformatics.in/create_user.php', {
                     method: 'POST',
                     body: formData
                 });
@@ -704,7 +704,7 @@ if ($_SESSION["user_type"] !== "manufacturer") {
             if (!confirm('Are you sure you want to delete this user?')) return;
             
             try {
-                const response = await fetch(`delete_user.php?id=${userId}`);
+                const response = await fetch(`http://indexinformatics.in/delete_user.php?id=${userId}`);
                 const result = await response.json();
                 
                 if (result.status === 'success') {
@@ -725,7 +725,7 @@ if ($_SESSION["user_type"] !== "manufacturer") {
             if (!newPassword) return;
             
             try {
-                const response = await fetch('reset_password.php', {
+                const response = await fetch('http://indexinformatics.in/reset_password.php', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json'
