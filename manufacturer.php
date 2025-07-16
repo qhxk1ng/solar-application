@@ -1,6 +1,6 @@
 <?php
 session_start();
-if (!isset($_SESSION["username"]) {
+if (!isset($_SESSION["username"])) {
     header("Location: login.html");
     exit();
 }
@@ -10,6 +10,9 @@ if ($_SESSION["user_type"] !== "manufacturer") {
     header("Location: unauthorized.html");
     exit();
 }
+
+// Database connection
+require_once 'database.php';
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -18,8 +21,8 @@ if ($_SESSION["user_type"] !== "manufacturer") {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Manufacturer Dashboard</title>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
     <style>
         :root {
             --primary-color: #0A1E3D;
@@ -111,7 +114,7 @@ if ($_SESSION["user_type"] !== "manufacturer") {
     <div class="container-fluid">
         <div class="row">
             <!-- Sidebar -->
-            <div class="col-md-3 col-lg-2 d-md-block sidebar collapse">
+            <div class="col-md-3 col-lg-2 d-md-block sidebar">
                 <div class="position-sticky pt-3">
                     <ul class="nav flex-column">
                         <li class="nav-item">
@@ -125,8 +128,13 @@ if ($_SESSION["user_type"] !== "manufacturer") {
                             </a>
                         </li>
                         <li class="nav-item">
+                            <a class="nav-link" href="#" id="dealersTab">
+                                <i class="bi bi-people me-2"></i> Dealer Management
+                            </a>
+                        </li>
+                        <li class="nav-item">
                             <a class="nav-link" href="#" id="usersTab">
-                                <i class="bi bi-people me-2"></i> User Management
+                                <i class="bi bi-person-gear me-2"></i> User Management
                             </a>
                         </li>
                         <li class="nav-item">
@@ -271,6 +279,31 @@ if ($_SESSION["user_type"] !== "manufacturer") {
                     </div>
                 </div>
 
+                <!-- Dealer Management Tab -->
+                <div id="dealersContent" style="display: none;">
+                    <div class="card mb-4">
+                        <div class="card-body">
+                            <h5 class="card-title">Dealer List</h5>
+                            <div class="table-responsive">
+                                <table class="table table-dark table-hover" id="dealersTable">
+                                    <thead>
+                                        <tr>
+                                            <th>Dealer Code</th>
+                                            <th>Name</th>
+                                            <th>Phone</th>
+                                            <th>Total Customers</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <!-- Dealer data will be loaded here -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- User Management Tab -->
                 <div id="usersContent" style="display: none;">
                     <div class="card mb-4">
@@ -344,17 +377,58 @@ if ($_SESSION["user_type"] !== "manufacturer") {
         </div>
     </div>
 
+    <!-- Dealer Edit Modal -->
+    <div class="modal fade" id="dealerModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content bg-dark">
+                <div class="modal-header">
+                    <h5 class="modal-title">Edit Dealer</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body" id="dealerDetails">
+                    <form id="editDealerForm">
+                        <input type="hidden" id="editDealerCode">
+                        <div class="mb-3">
+                            <label class="form-label">Name</label>
+                            <input type="text" class="form-control" id="editDealerName" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Phone</label>
+                            <input type="text" class="form-control" id="editDealerPhone" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Password</label>
+                            <input type="password" class="form-control" id="editDealerPassword">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Confirm Password</label>
+                            <input type="password" class="form-control" id="editDealerPasswordConfirm">
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="button" class="btn btn-primary" onclick="updateDealer()">Save Changes</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         // Global variables
         let customers = [];
+        let dealers = [];
+        let users = [];
         let dailyChart, monthlyChart, yearlyChart, totalChart;
-        const modal = new bootstrap.Modal(document.getElementById('customerModal'));
+        const customerModal = new bootstrap.Modal(document.getElementById('customerModal'));
+        const dealerModal = new bootstrap.Modal(document.getElementById('dealerModal'));
 
         // Initialize dashboard
         document.addEventListener('DOMContentLoaded', function() {
             setupTabNavigation();
             loadCustomerData();
+            loadDealerData();
             loadUsers();
             
             // Set up form submission
@@ -374,6 +448,10 @@ if ($_SESSION["user_type"] !== "manufacturer") {
                 showTab('charts');
             });
             
+            document.getElementById('dealersTab').addEventListener('click', function() {
+                showTab('dealers');
+            });
+            
             document.getElementById('usersTab').addEventListener('click', function() {
                 showTab('users');
             });
@@ -383,11 +461,13 @@ if ($_SESSION["user_type"] !== "manufacturer") {
             // Hide all content
             document.getElementById('overviewContent').style.display = 'none';
             document.getElementById('chartsContent').style.display = 'none';
+            document.getElementById('dealersContent').style.display = 'none';
             document.getElementById('usersContent').style.display = 'none';
             
             // Remove active class from all tabs
             document.getElementById('overviewTab').classList.remove('active');
             document.getElementById('chartsTab').classList.remove('active');
+            document.getElementById('dealersTab').classList.remove('active');
             document.getElementById('usersTab').classList.remove('active');
             
             // Show selected tab and mark as active
@@ -403,7 +483,7 @@ if ($_SESSION["user_type"] !== "manufacturer") {
         // Load all customer data
         async function loadCustomerData() {
             try {
-                const response = await fetch('http://indexinformatics.in/get_all_customers.php');
+                const response = await fetch('get_all_customers.php');
                 const result = await response.json();
                 
                 if (result.status === 'success') {
@@ -433,9 +513,8 @@ if ($_SESSION["user_type"] !== "manufacturer") {
             customers.forEach(customer => {
                 // Calculate status
                 const now = new Date();
-                const lastUpdate = new Date(customer.last_update);
-                const minutesDiff = (now - lastUpdate) / (1000 * 60);
-                const isOnline = minutesDiff <= 5;
+                const lastUpdate = customer.last_update ? new Date(customer.last_update) : null;
+                const isOnline = lastUpdate && ((now - lastUpdate) / (1000 * 60) <= 5);
                 const hasFault = parseInt(customer.fault) > 0;
                 
                 if (isOnline) onlineCount++;
@@ -447,8 +526,8 @@ if ($_SESSION["user_type"] !== "manufacturer") {
                 
                 const row = document.createElement('tr');
                 row.innerHTML = `
-                    <td>${customer.id}</td>
-                    <td>${customer.serial}</td>
+                    <td>${customer.id || ''}</td>
+                    <td>${customer.serial || ''}</td>
                     <td>${customer.dealer || 'N/A'}</td>
                     <td>${customer.model || '0'} KW</td>
                     <td>
@@ -476,8 +555,8 @@ if ($_SESSION["user_type"] !== "manufacturer") {
             document.getElementById('totalCapacity').textContent = customers.reduce((sum, c) => sum + (parseFloat(c.model) || 0), 0).toFixed(2) + ' KW';
             
             const onlineCount = customers.filter(c => {
-                const lastUpdate = new Date(c.last_update);
-                return (new Date() - lastUpdate) / (1000 * 60) <= 5;
+                const lastUpdate = c.last_update ? new Date(c.last_update) : null;
+                return lastUpdate && ((new Date() - lastUpdate) / (1000 * 60) <= 5;
             }).length;
             
             document.getElementById('onlineToday').textContent = onlineCount;
@@ -485,7 +564,7 @@ if ($_SESSION["user_type"] !== "manufacturer") {
             const faultyCount = customers.filter(c => parseInt(c.fault) > 0).length;
             document.getElementById('faultySystems').textContent = faultyCount;
             
-            const todayProduction = customers.reduce((sum, c) => sum + (parseFloat(c.today) || 0, 0).toFixed(2);
+            const todayProduction = customers.reduce((sum, c) => sum + (parseFloat(c.today) || 0), 0).toFixed(2);
             document.getElementById('todayProduction').textContent = todayProduction + ' kWh';
             
             // These would need separate API calls for monthly/yearly totals
@@ -493,6 +572,102 @@ if ($_SESSION["user_type"] !== "manufacturer") {
             document.getElementById('monthProduction').textContent = (todayProduction * 30).toFixed(2) + ' kWh';
             document.getElementById('yearProduction').textContent = (todayProduction * 365).toFixed(2) + ' kWh';
             document.getElementById('totalProduction').textContent = customers.reduce((sum, c) => sum + (parseFloat(c.total) || 0), 0).toFixed(2) + ' kWh';
+        }
+
+        // Load all dealer data
+        async function loadDealerData() {
+            try {
+                const response = await fetch('get_dealer_data.php');
+                const result = await response.json();
+                
+                if (Array.isArray(result)) {
+                    dealers = result;
+                    renderDealerTable();
+                } else {
+                    throw new Error('Failed to load dealer data');
+                }
+            } catch (error) {
+                console.error('Error loading dealer data:', error);
+                alert('Error loading dealer data: ' + error.message);
+            }
+        }
+
+        // Render dealer table
+        function renderDealerTable() {
+            const tbody = document.querySelector('#dealersTable tbody');
+            tbody.innerHTML = '';
+            
+            dealers.forEach(dealer => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${dealer.dealer_code || ''}</td>
+                    <td>${dealer.name || ''}</td>
+                    <td>${dealer.phone || ''}</td>
+                    <td>${dealer.total_customers || '0'}</td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-primary" onclick="editDealer('${dealer.dealer_code}')">
+                            Edit
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+
+        // Edit dealer information
+        function editDealer(dealerCode) {
+            const dealer = dealers.find(d => d.dealer_code === dealerCode);
+            if (!dealer) return;
+            
+            document.getElementById('editDealerCode').value = dealer.dealer_code;
+            document.getElementById('editDealerName').value = dealer.name || '';
+            document.getElementById('editDealerPhone').value = dealer.phone || '';
+            document.getElementById('editDealerPassword').value = '';
+            document.getElementById('editDealerPasswordConfirm').value = '';
+            
+            dealerModal.show();
+        }
+
+        // Update dealer information
+        async function updateDealer() {
+            const dealerCode = document.getElementById('editDealerCode').value;
+            const name = document.getElementById('editDealerName').value;
+            const phone = document.getElementById('editDealerPhone').value;
+            const password = document.getElementById('editDealerPassword').value;
+            const passwordConfirm = document.getElementById('editDealerPasswordConfirm').value;
+            
+            if (password && password !== passwordConfirm) {
+                alert('Passwords do not match');
+                return;
+            }
+            
+            try {
+                const response = await fetch('update_dealer_data.php', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        dealer_code: dealerCode,
+                        name: name,
+                        phone: phone,
+                        password: password || undefined
+                    })
+                });
+                
+                const result = await response.json();
+                
+                if (result.status === 'success') {
+                    alert('Dealer updated successfully');
+                    dealerModal.hide();
+                    loadDealerData();
+                } else {
+                    throw new Error(result.message || 'Failed to update dealer');
+                }
+            } catch (error) {
+                console.error('Error updating dealer:', error);
+                alert('Error updating dealer: ' + error.message);
+            }
         }
 
         // Populate customer dropdown for charts
@@ -521,22 +696,22 @@ if ($_SESSION["user_type"] !== "manufacturer") {
         async function loadCustomerCharts(serial) {
             try {
                 // Load daily chart
-                const dailyResponse = await fetch(`http://indexinformatics.in/get_graph_data_day.php?serial=${serial}`);
+                const dailyResponse = await fetch(`get_graph_data_day.php?serial=${serial}`);
                 const dailyData = await dailyResponse.json();
                 updateDailyChart(dailyData);
                 
                 // Load monthly chart
-                const monthlyResponse = await fetch(`http://indexinformatics.in/get_graph_data_month.php?serial=${serial}`);
+                const monthlyResponse = await fetch(`get_graph_data_month.php?serial=${serial}`);
                 const monthlyData = await monthlyResponse.json();
                 updateMonthlyChart(monthlyData);
                 
                 // Load yearly chart
-                const yearlyResponse = await fetch(`http://indexinformatics.in/get_graph_data_year.php?serial=${serial}`);
+                const yearlyResponse = await fetch(`get_graph_data_year.php?serial=${serial}`);
                 const yearlyData = await yearlyResponse.json();
                 updateYearlyChart(yearlyData);
                 
                 // Load total production chart
-                const totalResponse = await fetch(`http://indexinformatics.in/get_graph_data_total.php?serial=${serial}`);
+                const totalResponse = await fetch(`get_graph_data_total.php?serial=${serial}`);
                 const totalData = await totalResponse.json();
                 updateTotalChart(totalData);
                 
@@ -549,11 +724,11 @@ if ($_SESSION["user_type"] !== "manufacturer") {
         // View customer details
         async function viewCustomerDetails(serial) {
             try {
-                const response = await fetch(`http://indexinformatics.in/get_customer_data.php?serial=${serial}`);
+                const response = await fetch(`get_customer_data.php?serial=${serial}`);
                 const result = await response.json();
                 
                 if (result.status === 'success') {
-                    const customer = result.data;
+                    const customer = result.data[0] || result.data; // Handle both formats
                     const detailsDiv = document.getElementById('customerDetails');
                     
                     // Format last update time
@@ -588,7 +763,7 @@ if ($_SESSION["user_type"] !== "manufacturer") {
                         <div class="row">
                             <div class="col-md-6">
                                 <h6>Basic Information</h6>
-                                <p><strong>Serial Number:</strong> ${customer.serial}</p>
+                                <p><strong>Serial Number:</strong> ${customer.serial || ''}</p>
                                 <p><strong>Dealer:</strong> ${customer.dealer || 'N/A'}</p>
                                 <p><strong>System Capacity:</strong> ${customer.model || '0'} KW</p>
                                 <p><strong>Installation Date:</strong> ${customer.installation_date || 'Unknown'}</p>
@@ -621,7 +796,7 @@ if ($_SESSION["user_type"] !== "manufacturer") {
                         </div>
                     `;
                     
-                    modal.show();
+                    customerModal.show();
                 } else {
                     throw new Error(result.message || 'Failed to load customer details');
                 }
@@ -634,11 +809,12 @@ if ($_SESSION["user_type"] !== "manufacturer") {
         // Load all users
         async function loadUsers() {
             try {
-                const response = await fetch('http://indexinformatics.in/get_all_users.php');
+                const response = await fetch('get_all_users.php');
                 const result = await response.json();
                 
-                if (result.status === 'success') {
-                    renderUserTable(result.data);
+                if (result.status === 'success' || Array.isArray(result)) {
+                    users = Array.isArray(result) ? result : result.data;
+                    renderUserTable(users);
                 } else {
                     throw new Error(result.message || 'Failed to load users');
                 }
@@ -656,10 +832,10 @@ if ($_SESSION["user_type"] !== "manufacturer") {
             users.forEach(user => {
                 const row = document.createElement('tr');
                 row.innerHTML = `
-                    <td>${user.id}</td>
-                    <td>${user.phone}</td>
-                    <td>${user.user_type}</td>
-                    <td>${user.created_at}</td>
+                    <td>${user.id || ''}</td>
+                    <td>${user.phone || ''}</td>
+                    <td>${user.user_type || ''}</td>
+                    <td>${user.created_at || ''}</td>
                     <td>
                         <button class="btn btn-sm btn-outline-danger" onclick="deleteUser(${user.id})">
                             Delete
@@ -679,7 +855,7 @@ if ($_SESSION["user_type"] !== "manufacturer") {
             const formData = new FormData(form);
             
             try {
-                const response = await fetch('http://indexinformatics.in/create_user.php', {
+                const response = await fetch('create_user.php', {
                     method: 'POST',
                     body: formData
                 });
@@ -704,7 +880,7 @@ if ($_SESSION["user_type"] !== "manufacturer") {
             if (!confirm('Are you sure you want to delete this user?')) return;
             
             try {
-                const response = await fetch(`http://indexinformatics.in/delete_user.php?id=${userId}`);
+                const response = await fetch(`delete_user.php?id=${userId}`);
                 const result = await response.json();
                 
                 if (result.status === 'success') {
@@ -725,7 +901,7 @@ if ($_SESSION["user_type"] !== "manufacturer") {
             if (!newPassword) return;
             
             try {
-                const response = await fetch('http://indexinformatics.in/reset_password.php', {
+                const response = await fetch('reset_password.php', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json'
@@ -749,25 +925,241 @@ if ($_SESSION["user_type"] !== "manufacturer") {
             }
         }
 
-        // Chart update functions (similar to your dashboard.php)
+        // Chart update functions
         function updateDailyChart(data) {
-            // Implement similar to your dashboard.php
+            const ctx = document.getElementById('dailyChart').getContext('2d');
+            
+            if (dailyChart) dailyChart.destroy();
+            
+            // Process data based on your API response format
+            const labels = [];
+            const values = [];
+            
+            if (data.data) {
+                // Handle column-based format
+                for (let i = 0; i < 288; i++) {
+                    const hour = Math.floor(i * 5 / 60).toString().padStart(2, '0');
+                    const minute = (i * 5 % 60).toString().padStart(2, '0');
+                    const colName = `val_${hour}${minute}`;
+                    values.push(data.data[colName] || 0);
+                    labels.push(`${hour}:${minute}`);
+                }
+            } else if (Array.isArray(data)) {
+                // Handle array format
+                data.forEach((item, index) => {
+                    values.push(item.value || 0);
+                    labels.push(item.time || index);
+                });
+            }
+            
+            dailyChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Power (W)',
+                        data: values,
+                        borderColor: '#00C2FF',
+                        backgroundColor: 'rgba(0, 194, 255, 0.1)',
+                        tension: 0.1,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'Power (W)'
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Time'
+                            }
+                        }
+                    }
+                }
+            });
         }
 
         function updateMonthlyChart(data) {
-            // Implement similar to your dashboard.php
+            const ctx = document.getElementById('monthlyChart').getContext('2d');
+            
+            if (monthlyChart) monthlyChart.destroy();
+            
+            const labels = [];
+            const values = [];
+            
+            if (data.data) {
+                // Handle column-based format
+                for (let day = 1; day <= 31; day++) {
+                    const colName = `day_${day.toString().padStart(2, '0')}`;
+                    values.push(data.data[colName] || 0);
+                    labels.push(`Day ${day}`);
+                }
+            } else if (Array.isArray(data)) {
+                // Handle array format
+                data.forEach((item, index) => {
+                    values.push(item.value || 0);
+                    labels.push(`Day ${index + 1}`);
+                });
+            }
+            
+            monthlyChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Daily Production (kWh)',
+                        data: values,
+                        backgroundColor: 'rgba(0, 194, 255, 0.5)',
+                        borderColor: '#00C2FF',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'kWh'
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Day of Month'
+                            }
+                        }
+                    }
+                }
+            });
         }
 
         function updateYearlyChart(data) {
-            // Implement similar to your dashboard.php
+            const ctx = document.getElementById('yearlyChart').getContext('2d');
+            
+            if (yearlyChart) yearlyChart.destroy();
+            
+            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+            const values = [];
+            
+            if (data.data) {
+                // Handle column-based format
+                for (let month = 1; month <= 12; month++) {
+                    const colName = `month_${month.toString().padStart(2, '0')}`;
+                    values.push(data.data[colName] || 0);
+                }
+            } else if (Array.isArray(data)) {
+                // Handle array format
+                data.forEach(item => {
+                    values.push(item.value || 0);
+                });
+            }
+            
+            yearlyChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: months,
+                    datasets: [{
+                        label: 'Monthly Production (kWh)',
+                        data: values,
+                        backgroundColor: 'rgba(0, 194, 255, 0.5)',
+                        borderColor: '#00C2FF',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'kWh'
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Month'
+                            }
+                        }
+                    }
+                }
+            });
         }
 
         function updateTotalChart(data) {
-            // Implement similar to your dashboard.php
+            const ctx = document.getElementById('totalProductionChart').getContext('2d');
+            
+            if (totalChart) totalChart.destroy();
+            
+            const currentYear = new Date().getFullYear();
+            const labels = [];
+            const values = [];
+            
+            if (data.data) {
+                // Handle column-based format
+                for (let i = 0; i < 5; i++) {
+                    const year = currentYear - 4 + i;
+                    const shortYear = year.toString().slice(-2);
+                    const colName = `year_${shortYear}`;
+                    values.push(data.data[colName] || 0);
+                    labels.push(year.toString());
+                }
+            } else if (Array.isArray(data)) {
+                // Handle array format
+                data.forEach((item, index) => {
+                    values.push(item.value || 0);
+                    labels.push((currentYear - 4 + index).toString());
+                });
+            }
+            
+            totalChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Yearly Production (kWh)',
+                        data: values,
+                        backgroundColor: 'rgba(0, 194, 255, 0.5)',
+                        borderColor: '#00C2FF',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'kWh'
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Year'
+                            }
+                        }
+                    }
+                }
+            });
         }
 
         function clearCharts() {
-            // Clear all charts
+            if (dailyChart) dailyChart.destroy();
+            if (monthlyChart) monthlyChart.destroy();
+            if (yearlyChart) yearlyChart.destroy();
+            if (totalChart) totalChart.destroy();
         }
     </script>
 </body>
