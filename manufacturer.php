@@ -341,10 +341,11 @@
         const totals = { count: 0, capacity: 0, faults: 0, offline: 0, today: 0, total: 0 };
 
         result.data.forEach(entry => {
-          const dealer = entry.Appuser;
-          if (!dealers[dealer]) {
-            dealers[dealer] = { count: 0, capacity: 0, faults: 0, offline: 0, today: 0, total: 0 };
-          }
+         const dealer = entry.Appuser || entry.dealercode || 'UNKNOWN';
+if (!dealers[dealer]) {
+  dealers[dealer] = { count: 0, capacity: 0, faults: 0, offline: 0, today: 0, total: 0 };
+}
+
           const dealerStats = dealers[dealer];
 
           dealerStats.count++;
