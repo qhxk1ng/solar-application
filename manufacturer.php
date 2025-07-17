@@ -5,11 +5,7 @@ if (!isset($_SESSION["username"])) {
     exit();
 }
 
-// Check if user is manufacturer/admin
-if ($_SESSION["user_type"] !== "manufacturer") {
-    header("Location: unauthorized.html");
-    exit();
-}
+
 ?>
 <!DOCTYPE html>
 <html lang="en">
