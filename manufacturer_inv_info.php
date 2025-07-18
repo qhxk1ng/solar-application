@@ -13,7 +13,6 @@ if ($conn->connect_error) {
     exit;
 }
 
-// Set timezone
 date_default_timezone_set('Asia/Kolkata');
 $currentTime = new DateTime();
 
@@ -34,8 +33,7 @@ if ($result && $result->num_rows > 0) {
         $totalInverters++;
 
         // Installed Capacity
-        $model = floatval($row['model']);
-        $installedCapacity += $model;
+        $installedCapacity += floatval($row['model']);
 
         // Current Power
         $currentPower += floatval($row['power']) / 1000.0; // convert W to kW
@@ -45,17 +43,17 @@ if ($result && $result->num_rows > 0) {
         $totalProduction += floatval($row['total']);
 
         // Faulty
-        if (isset($row['fault']) && $row['fault'] !== '0' && $row['fault'] !== '') {
+        if (!empty($row['fault']) && $row['fault'] !== '0') {
             $faulty++;
         }
 
-        // Online/offline check
-        $datetimeStr = $row['date'] . ' ' . $row['time'];
-        $inverterTime = DateTime::createFromFormat('Y-m-d H:i:s', $datetimeStr);
-        if (!$inverterTime) {
-            // Try alternate format if needed
-            $inverterTime = DateTime::createFromFormat('d-m-Y H:i:s', $datetimeStr);
-        }
+        // Online/offline status
+        $dateStr = $row['date']; // expected format: dd/mm/yy
+        $timeStr = $row['time']; // expected format: HH:MM:SS
+
+        // Combine and parse
+        $datetimeStr = $dateStr . ' ' . $timeStr;
+        $inverterTime = DateTime::createFromFormat('d/m/y H:i:s', $datetimeStr);
 
         if ($inverterTime instanceof DateTime) {
             $interval = $currentTime->getTimestamp() - $inverterTime->getTimestamp();
@@ -65,7 +63,6 @@ if ($result && $result->num_rows > 0) {
                 $offline++;
             }
         } else {
-            // If time parsing fails, treat as offline
             $offline++;
         }
     }
