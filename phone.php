@@ -272,43 +272,76 @@
     });
 
     async function loadPhoneData() {
-      const urlParams = new URLSearchParams(window.location.search);
-      const phone = urlParams.get('phone');
-      if (!phone) return;
+    const urlParams = new URLSearchParams(window.location.search);
+    const phone = urlParams.get('phone');
+    if (!phone) return;
 
-      document.getElementById('phoneHeading').innerText = `Phone: ${phone}`;
-      const response = await fetch(`http://indexinformatics.in/get_customer_data.php?phone=${phone}`);
-      const result = await response.json();
+    document.getElementById('phoneHeading').innerText = `Phone: ${phone}`;
+    const response = await fetch(`http://indexinformatics.in/get_customer_data.php?phone=${phone}`);
+    const result = await response.json();
 
-      const tbody = document.querySelector('#phoneTable tbody');
-      tbody.innerHTML = '';
+    const tbody = document.querySelector('#phoneTable tbody');
+    tbody.innerHTML = '';
 
-      if (result.status !== 'success' || !result.data.length) {
+    if (result.status !== 'success' || !result.data.length) {
         document.getElementById('phoneHeading').innerText += ' - No inverters found';
         return;
-      }
+    }
 
-      const now = new Date();
-      let totalCapacity = 0, totalToday = 0, totalTotal = 0;
-      let rowNum = 1;
+    const now = new Date();
+    let totalCapacity = 0, totalToday = 0, totalTotal = 0;
+    let rowNum = 1;
 
-      result.data.forEach(entry => {
+    result.data.forEach(entry => {
         const cap = parseFloat(entry.model) || 0;
         const today = parseFloat(entry.today) || 0;
         const total = parseFloat(entry.total) || 0;
         const fault = parseInt(entry.fault);
 
-        const dataDate = new Date(`${entry.date.replace(/\//g, '-')}T${entry.time}`);
-        const diffMins = (now - dataDate) / 1000 / 60;
-
-        let status = 'Offline';
-        let statusClass = 'status-offline';
-        if (fault !== 0) {
-          status = 'Fault';
-          statusClass = 'status-fault';
-        } else if (!isNaN(diffMins) && diffMins <= 5) {
-          status = 'Online';
-          statusClass = 'status-online';
+        // Improved date parsing that matches the dashboard
+        let status = "Offline";
+        let statusClass = "status-offline";
+        
+        if (entry.date && entry.time) {
+            try {
+                // Handle different date formats (dd/mm/yyyy or yyyy-mm-dd)
+                let [dd, mm, yyyy] = entry.date.includes('/') ? 
+                    entry.date.split('/') : 
+                    entry.date.split('-').reverse();
+                
+                // Handle 2-digit years
+                if (yyyy.length === 2) yyyy = '20' + yyyy;
+                
+                // Parse time (handle cases where seconds might be missing)
+                const timeParts = entry.time.split(':');
+                const hour = timeParts[0];
+                const minute = timeParts[1] || '00';
+                const second = timeParts[2] || '00';
+                
+                // Create Date object (months are 0-indexed)
+                const dataDate = new Date(`${yyyy}-${mm}-${dd}T${hour}:${minute}:${second}`);
+                
+                // Debug log to verify parsing
+                console.log("Parsed date:", dataDate);
+                
+                if (!isNaN(dataDate.getTime())) {
+                    const diffMinutes = (now - dataDate) / 1000 / 60;
+                    
+                    // Same 5-minute threshold as dashboard
+                    if (diffMinutes <= 5) {
+                        status = "Online";
+                        statusClass = "status-online";
+                    }
+                    
+                    // If there's a fault, override status
+                    if (fault !== 0) {
+                        status = "Fault";
+                        statusClass = "status-fault";
+                    }
+                }
+            } catch (e) {
+                console.error("Date parsing error:", e);
+            }
         }
 
         totalCapacity += cap;
@@ -329,9 +362,9 @@
           </tr>
         `;
         tbody.insertAdjacentHTML('beforeend', row);
-      });
+    });
 
-      const totalRow = `
+    const totalRow = `
         <tr class="total-row">
           <td>Total</td>
           <td>-</td>
@@ -343,9 +376,9 @@
           <td>${totalToday.toFixed(2)}</td>
           <td>${totalTotal.toFixed(2)}</td>
         </tr>
-      `;
-      tbody.insertAdjacentHTML('beforeend', totalRow);
-    }
+    `;
+    tbody.insertAdjacentHTML('beforeend', totalRow);
+}
 
     window.onload = loadPhoneData;
   </script>
