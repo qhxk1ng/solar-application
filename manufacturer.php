@@ -565,8 +565,10 @@ if (!isset($_SESSION["username"])) {
             await loadDealerDataTable();
 
             // Hide modal
-            const modal = bootstrap.Modal.getInstance(document.getElementById('createDealerModal'));
+           const modalEl = document.getElementById('createDealerModal');
+            const modal = new bootstrap.Modal(modalEl);
             modal.hide();
+
 
         } catch (error) {
             console.error("Error creating dealer:", error);
