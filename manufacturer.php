@@ -291,7 +291,9 @@ if (!isset($_SESSION["username"])) {
                 <div id="details" class="table-container" style="display: none;">
                     <div class="action-buttons">
                         <button class="btn btn-export" onclick="exportDealerProfilePDF()">Export PDF</button>
+                        <button class="btn" onclick="showCreateDealerModal()">Create Dealer</button>
                     </div>
+
                     <table class="table table-dark table-hover" id="dealerDataTable">
                         <thead>
                             <tr>
@@ -528,5 +530,43 @@ if (!isset($_SESSION["username"])) {
             await loadDealerDataTable();
         }
     </script>
+    
+    <!-- Create Dealer Modal -->
+<div class="modal fade" id="createDealerModal" tabindex="-1" aria-labelledby="createDealerModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content text-dark">
+      <div class="modal-header">
+        <h5 class="modal-title" id="createDealerModalLabel">Create New Dealer</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <form id="createDealerForm">
+          <div class="mb-3">
+            <label class="form-label">Dealer Code</label>
+            <input type="text" class="form-control" id="new_dealer_code" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Phone</label>
+            <input type="text" class="form-control" id="new_phone" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Name</label>
+            <input type="text" class="form-control" id="new_name" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Password</label>
+            <input type="text" class="form-control" id="new_password" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Captcha (Enter 1234)</label>
+            <input type="text" class="form-control" id="new_captcha" required>
+          </div>
+          <button type="submit" class="btn btn-primary">Create Dealer</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
 </body>
 </html>
