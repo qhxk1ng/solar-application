@@ -524,13 +524,14 @@ if (!isset($_SESSION["username"])) {
                 alert("Error exporting PDF");
             }
         }
+        
 
         window.onload = async () => {
             await loadDealerData();
             await loadDealerDataTable();
         }
-
-        <script>
+    </script>
+    <script>
     function showCreateDealerModal() {
         const modal = new bootstrap.Modal(document.getElementById('createDealerModal'));
         modal.show();
@@ -574,7 +575,6 @@ if (!isset($_SESSION["username"])) {
     });
 </script>
 
-    </script>
     
     <!-- Create Dealer Modal -->
 <div class="modal fade" id="createDealerModal" tabindex="-1" aria-labelledby="createDealerModalLabel" aria-hidden="true">
