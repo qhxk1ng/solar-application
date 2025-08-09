@@ -552,11 +552,18 @@ if (!isset($_SESSION["username"])) {
         }
 
         try {
-            const res = await fetch("create_dealer.php", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ dealer_code, phone, name, password })
-            });
+            const formData = new URLSearchParams();
+formData.append("dealer_code", dealer_code);
+formData.append("phone", phone);
+formData.append("name", name);
+formData.append("password", password);
+
+const res = await fetch("create_dealer.php", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: formData.toString()
+});
+
 
             const result = await res.text();
             alert(result);
