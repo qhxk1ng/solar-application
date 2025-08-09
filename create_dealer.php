@@ -1,27 +1,34 @@
 <?php
-// create_dealer.php
+// DB credentials
+$servername = "database-1.cnq840u8mfa7.us-east-2.rds.amazonaws.com";
+$username = "admin"; // change
+$password = "zeroday3259"; // change
+$dbname = "dbsolar";   // change
 
-header('Content-Type: application/json');
-require_once 'database.php'; // Your DB connection file
-
-// Read parameters (GET for debugging)
-$dealerCode = $_GET['dealer_code'] ?? null;
-$phone      = $_GET['phone'] ?? null;
-$company    = $_GET['company'] ?? null;
-$password   = $_GET['password'] ?? null;
-$email      = $_GET['email'] ?? null;
-
-if (!$dealerCode || !$phone || !$company || !$password || !$email) {
-    die("Missing parameters.");
+$conn = new mysqli($servername, $username, $password, $dbname);
+if ($conn->connect_error) {
+    die("Connection failed: " . $conn->connect_error);
 }
 
-$stmt = $conn->prepare("INSERT INTO dealer_data (dealer_code, phone, name, password, email) VALUES (?, ?, ?, ?, ?)");
-$stmt->bind_param("sssss", $dealerCode, $phone, $company, $password, $email);
+// Accept GET/POST for debugging
+$dealerCode = $_REQUEST['dealer_code'] ?? null;
+$phone      = $_REQUEST['phone'] ?? null;
+$name       = $_REQUEST['name'] ?? null;
+$pass       = $_REQUEST['password'] ?? null;
+$email      = $_REQUEST['email'] ?? null;
 
-if (!$stmt->execute()) {
-    die("Error inserting: " . $stmt->error);
-} else {
+if (!$dealerCode || !$phone || !$name || !$pass) {
+    die("Missing required parameters.");
+}
+
+// Prepare insert
+$stmt = $conn->prepare("INSERT INTO dealer_data (dealer_code, phone, name, password, email) VALUES (?, ?, ?, ?, ?)");
+$stmt->bind_param("sssss", $dealerCode, $phone, $name, $pass, $email);
+
+if ($stmt->execute()) {
     echo "Dealer created successfully.";
+} else {
+    echo "Insert failed: " . $stmt->error;
 }
 
 $stmt->close();
