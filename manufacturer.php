@@ -539,6 +539,7 @@ if (!isset($_SESSION["username"])) {
 
     document.getElementById("createDealerForm").addEventListener("submit", async function(event) {
     event.preventDefault();
+    console.log("Form submission intercepted"); // Debug log
 
     const captcha = document.getElementById("new_captcha").value.trim();
     if (captcha !== "1234") {
@@ -548,15 +549,21 @@ if (!isset($_SESSION["username"])) {
 
     try {
         const formData = new FormData(event.target);
-        formData.delete('new_captcha'); // Remove captcha from data to send
+        formData.delete('new_captcha');
         
+        // Log what's being sent
+        for (let [key, value] of formData.entries()) {
+            console.log(key, value);
+        }
+
         const response = await fetch("create_dealer.php", {
             method: "POST",
             body: formData
         });
 
+        console.log("Response status:", response.status); // Debug log
         const result = await response.text();
-        console.log("Raw response:", result);
+        console.log("Raw response:", result); // Debug log
         
         try {
             const jsonResult = JSON.parse(result);
@@ -565,12 +572,12 @@ if (!isset($_SESSION["username"])) {
                 await loadDealerDataTable();
                 bootstrap.Modal.getInstance(document.getElementById('createDealerModal')).hide();
             }
-        } catch {
-            // If not JSON, show raw response
+        } catch (e) {
+            console.error("JSON parse error:", e);
             alert(result);
         }
     } catch (error) {
-        console.error("Error:", error);
+        console.error("Fetch error:", error);
         alert("Error: " + error.message);
     }
 });
