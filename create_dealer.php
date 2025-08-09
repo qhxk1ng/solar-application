@@ -3,45 +3,73 @@
 error_reporting(E_ALL);
 ini_set('display_errors', 1);
 
-// Simple response header
-header('Content-Type: text/plain');
+// Set JSON header
+header('Content-Type: application/json');
 
-// Log the received data
-file_put_contents('debug.log', date('Y-m-d H:i:s') . " - Script accessed\n", FILE_APPEND);
-file_put_contents('debug.log', "POST data: " . print_r($_POST, true) . "\n", FILE_APPEND);
-
-// Database connection
+// Database credentials
 $servername = "database-1.cnq840u8mfa7.us-east-2.rds.amazonaws.com";
 $username = "admin";
 $password = "zeroday3259";
 $dbname = "dbsolar";
 
-// Connect to database
+// Create connection
 $conn = new mysqli($servername, $username, $password, $dbname);
 
 // Check connection
 if ($conn->connect_error) {
-    die("CONNECTION FAILED: " . $conn->connect_error);
+    die(json_encode([
+        'success' => false,
+        'message' => "Database connection failed",
+        'error' => $conn->connect_error
+    ]));
 }
 
-// Get form data
-$dealerCode = $_POST['dealer_code'] ?? 'DEFAULT_CODE';
-$phone = $_POST['phone'] ?? 'DEFAULT_PHONE';
-$name = $_POST['name'] ?? 'DEFAULT_NAME';
-$pass = $_POST['password'] ?? 'DEFAULT_PASS';
-$email = 'test@example.com'; // Hardcoded for testing
+// Get POST data
+$dealerCode = $_POST['dealer_code'] ?? null;
+$phone = $_POST['phone'] ?? null;
+$name = $_POST['name'] ?? null;
+$password = $_POST['password'] ?? null;
+$email = $_POST['email'] ?? 'no-email@example.com';
 
-// Simple SQL (remove all constraints)
+// Validate required fields
+if (empty($dealerCode) || empty($phone) || empty($name) || empty($password)) {
+    echo json_encode([
+        'success' => false,
+        'message' => "All fields are required"
+    ]);
+    exit;
+}
+
+// Insert data
 $sql = "INSERT INTO dealer_data (dealer_code, phone, name, password, email) 
-        VALUES ('$dealerCode', '$phone', '$name', '$pass', '$email')";
+        VALUES (?, ?, ?, ?, ?)";
 
-if ($conn->query($sql) {
-    echo "SUCCESS! Dealer created.";
-    file_put_contents('debug.log', "SUCCESS: Dealer created\n", FILE_APPEND);
-} else {
-    echo "ERROR: " . $conn->error;
-    file_put_contents('debug.log', "ERROR: " . $conn->error . "\n", FILE_APPEND);
+$stmt = $conn->prepare($sql);
+if (!$stmt) {
+    echo json_encode([
+        'success' => false,
+        'message' => "Prepare failed",
+        'error' => $conn->error
+    ]);
+    exit;
 }
 
+$stmt->bind_param("sssss", $dealerCode, $phone, $name, $password, $email);
+
+if ($stmt->execute()) {
+    echo json_encode([
+        'success' => true,
+        'message' => "Dealer created successfully",
+        'dealer_code' => $dealerCode
+    ]);
+} else {
+    echo json_encode([
+        'success' => false,
+        'message' => "Failed to create dealer",
+        'error' => $stmt->error
+    ]);
+}
+
+$stmt->close();
 $conn->close();
 ?>

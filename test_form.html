@@ -5,12 +5,34 @@
 </head>
 <body>
     <h1>Test Dealer Creation</h1>
-    <form action="create_dealer.php" method="post">
+    <form id="dealerForm">
         Dealer Code: <input type="text" name="dealer_code" value="TEST123"><br>
         Phone: <input type="text" name="phone" value="1234567890"><br>
         Name: <input type="text" name="name" value="Test Dealer"><br>
         Password: <input type="text" name="password" value="testpass"><br>
-        <input type="submit" value="Create Dealer">
+        <button type="submit">Create Dealer</button>
     </form>
+
+    <div id="result"></div>
+
+    <script>
+    document.getElementById('dealerForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        
+        const formData = new FormData(this);
+        const response = await fetch('create_dealer.php', {
+            method: 'POST',
+            body: formData
+        });
+        
+        const result = await response.json();
+        document.getElementById('result').innerHTML = 
+            `Status: ${result.success ? 'SUCCESS' : 'ERROR'}<br>
+             Message: ${result.message}<br>
+             ${result.error ? 'Error: ' + result.error : ''}`;
+        
+        console.log('Server response:', result);
+    });
+    </script>
 </body>
 </html>
