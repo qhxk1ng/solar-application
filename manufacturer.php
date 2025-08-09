@@ -538,50 +538,45 @@ if (!isset($_SESSION["username"])) {
     }
 
     document.getElementById("createDealerForm").addEventListener("submit", async function(event) {
-        event.preventDefault();
+    event.preventDefault();
 
-        const dealer_code = document.getElementById("new_dealer_code").value.trim();
-        const phone = document.getElementById("new_phone").value.trim();
-        const name = document.getElementById("new_name").value.trim();
-        const password = document.getElementById("new_password").value.trim();
-        const captcha = document.getElementById("new_captcha").value.trim();
+    const dealer_code = document.getElementById("new_dealer_code").value.trim();
+    const phone = document.getElementById("new_phone").value.trim();
+    const name = document.getElementById("new_name").value.trim();
+    const password = document.getElementById("new_password").value.trim();
+    const captcha = document.getElementById("new_captcha").value.trim();
 
-        if (captcha !== "1234") {
-            alert("Invalid captcha.");
-            return;
-        }
+    if (captcha !== "1234") {
+        alert("Invalid captcha.");
+        return;
+    }
 
-        try {
-            const formData = new URLSearchParams();
-formData.append("dealer_code", dealer_code);
-formData.append("phone", phone);
-formData.append("name", name);
-formData.append("password", password);
+    try {
+        const response = await fetch("create_dealer.php", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                dealer_code,
+                phone,
+                name,
+                password,
+                email: "" // Add empty email if needed
+            })
+        });
 
-const res = await fetch("create_dealer.php", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: formData.toString()
-});
+        const result = await response.json();
+        alert(result.message);
 
-
-            const result = await res.text();
-            alert(result);
-
-            // Optionally reload the table
+        if (result.success) {
             await loadDealerDataTable();
-
-            // Hide modal
-           const modalEl = document.getElementById('createDealerModal');
-            const modal = new bootstrap.Modal(modalEl);
+            const modal = bootstrap.Modal.getInstance(document.getElementById('createDealerModal'));
             modal.hide();
-
-
-        } catch (error) {
-            console.error("Error creating dealer:", error);
-            alert("Error creating dealer.");
         }
-    });
+    } catch (error) {
+        console.error("Error creating dealer:", error);
+        alert("Error creating dealer.");
+    }
+});
 </script>
 
     
