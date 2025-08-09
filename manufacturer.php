@@ -551,57 +551,59 @@ if (!isset($_SESSION["username"])) {
         modal.show();
     }
 
-    document.getElementById("createDealerForm").addEventListener("submit", async function(event) {
-        event.preventDefault();
+   document.getElementById("createDealerForm").addEventListener("submit", async function(event) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
 
-        // Get form values
-        const dealer_code = document.getElementById("new_dealer_code").value.trim();
-        const phone = document.getElementById("new_phone").value.trim();
-        const name = document.getElementById("new_name").value.trim();
-        const email = document.getElementById("new_email").value.trim();
-        const password = document.getElementById("new_password").value.trim();
-        const captcha = document.getElementById("new_captcha").value.trim();
+    // Get form values
+    const dealer_code = document.getElementById("new_dealer_code").value.trim();
+    const phone = document.getElementById("new_phone").value.trim();
+    const name = document.getElementById("new_name").value.trim();
+    const email = document.getElementById("new_email").value.trim();
+    const password = document.getElementById("new_password").value.trim();
+    const captcha = document.getElementById("new_captcha").value.trim();
 
-        // Validate captcha
-        if (captcha !== "1234") {
-            alert("Invalid captcha.");
-            return;
+    // Validate captcha
+    if (captcha !== "1234") {
+        alert("Invalid captcha.");
+        return;
+    }
+
+    // Validate required fields
+    if (!dealer_code || !phone || !name || !password) {
+        alert("Please fill all required fields");
+        return;
+    }
+
+    try {
+        const formData = new FormData();
+        formData.append('dealer_code', dealer_code);
+        formData.append('phone', phone);
+        formData.append('name', name);
+        formData.append('email', email);
+        formData.append('password', password);
+
+        const response = await fetch("create_dealer.php", {
+            method: "POST",
+            body: formData
+        });
+
+        const result = await response.json();
+        
+        if (result.success) {
+            alert("Dealer created successfully!");
+            await loadDealerDataTable();
+            const modal = bootstrap.Modal.getInstance(document.getElementById('createDealerModal'));
+            modal.hide();
+            this.reset();
+        } else {
+            alert("Error: " + (result.message || "Failed to create dealer"));
         }
-
-        try {
-            // Create FormData object
-            const formData = new FormData();
-            formData.append('dealer_code', dealer_code);
-            formData.append('phone', phone);
-            formData.append('name', name);
-            formData.append('email', email);
-            formData.append('password', password);
-
-            // Send to server
-            const response = await fetch("create_dealer.php", {
-                method: "POST",
-                body: formData
-            });
-
-            const result = await response.json();
-
-            if (result.success) {
-                alert(result.message);
-                // Refresh the dealer table
-                await loadDealerDataTable();
-                // Close the modal
-                const modal = bootstrap.Modal.getInstance(document.getElementById('createDealerModal'));
-                modal.hide();
-                // Clear the form
-                event.target.reset();
-            } else {
-                alert(`Error: ${result.message}\n${result.error || ''}`);
-            }
-        } catch (error) {
-            console.error("Error:", error);
-            alert("Network error - check console");
-        }
-    });
+    } catch (error) {
+        console.error("Error:", error);
+        alert("Network error - check console for details");
+    }
+});
     </script>
     
     <!-- Create Dealer Modal -->
