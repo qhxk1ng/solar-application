@@ -551,58 +551,72 @@ if (!isset($_SESSION["username"])) {
         modal.show();
     }
 
-   document.getElementById("createDealerForm").addEventListener("submit", async function(event) {
-    event.preventDefault();
-    event.stopImmediatePropagation();
-
-    // Get form values
-    const dealer_code = document.getElementById("new_dealer_code").value.trim();
-    const phone = document.getElementById("new_phone").value.trim();
-    const name = document.getElementById("new_name").value.trim();
-    const email = document.getElementById("new_email").value.trim();
-    const password = document.getElementById("new_password").value.trim();
-    const captcha = document.getElementById("new_captcha").value.trim();
-
-    // Validate captcha
-    if (captcha !== "1234") {
-        alert("Invalid captcha.");
+   // Make sure this runs AFTER DOM is fully loaded
+document.addEventListener('DOMContentLoaded', function() {
+    const form = document.getElementById("createDealerForm");
+    
+    if (!form) {
+        console.error("Error: Form element not found!");
         return;
     }
 
-    // Validate required fields
-    if (!dealer_code || !phone || !name || !password) {
-        alert("Please fill all required fields");
-        return;
-    }
+    form.addEventListener("submit", async function(event) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        console.log("Form submission started");
 
-    try {
-        const formData = new FormData();
-        formData.append('dealer_code', dealer_code);
-        formData.append('phone', phone);
-        formData.append('name', name);
-        formData.append('email', email);
-        formData.append('password', password);
+        // Get form values
+        const dealer_code = document.getElementById("new_dealer_code").value.trim();
+        const phone = document.getElementById("new_phone").value.trim();
+        const name = document.getElementById("new_name").value.trim();
+        const email = document.getElementById("new_email").value.trim();
+        const password = document.getElementById("new_password").value.trim();
+        const captcha = document.getElementById("new_captcha").value.trim();
 
-        const response = await fetch("create_dealer.php", {
-            method: "POST",
-            body: formData
-        });
-
-        const result = await response.json();
-        
-        if (result.success) {
-            alert("Dealer created successfully!");
-            await loadDealerDataTable();
-            const modal = bootstrap.Modal.getInstance(document.getElementById('createDealerModal'));
-            modal.hide();
-            this.reset();
-        } else {
-            alert("Error: " + (result.message || "Failed to create dealer"));
+        // Validate captcha
+        if (captcha !== "1234") {
+            alert("Invalid captcha.");
+            return;
         }
-    } catch (error) {
-        console.error("Error:", error);
-        alert("Network error - check console for details");
-    }
+
+        // Validate required fields
+        if (!dealer_code || !phone || !name || !password) {
+            alert("Please fill all required fields");
+            return;
+        }
+
+        try {
+            const formData = new FormData();
+            formData.append('dealer_code', dealer_code);
+            formData.append('phone', phone);
+            formData.append('name', name);
+            formData.append('email', email);
+            formData.append('password', password);
+
+            console.log("Sending data to server...");
+            const response = await fetch("create_dealer.php", {
+                method: "POST",
+                body: formData
+            });
+
+            console.log("Response status:", response.status);
+            const result = await response.json();
+            console.log("Server response:", result);
+
+            if (result.success) {
+                alert("Dealer created successfully!");
+                await loadDealerDataTable();
+                const modal = bootstrap.Modal.getInstance(document.getElementById('createDealerModal'));
+                modal.hide();
+                form.reset();
+            } else {
+                alert("Error: " + (result.message || "Failed to create dealer"));
+            }
+        } catch (error) {
+            console.error("Error:", error);
+            alert("Network error - check console for details");
+        }
+    });
 });
     </script>
     
