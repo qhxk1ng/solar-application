@@ -4,8 +4,6 @@ if (!isset($_SESSION["username"])) {
     header("Location: login.html");
     exit();
 }
-
-
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -160,7 +158,7 @@ if (!isset($_SESSION["username"])) {
             background-color: #5A6C7D;
         }
         
-        input[type="text"] {
+        input[type="text"], input[type="email"] {
             padding: 8px 12px;
             border: 1px solid var(--card-color);
             border-radius: 6px;
@@ -301,6 +299,7 @@ if (!isset($_SESSION["username"])) {
                                 <th>Dealer Code</th>
                                 <th>Phone</th>
                                 <th>Name</th>
+                                <th>Email</th>
                                 <th>Password</th>
                                 <th>Captcha</th>
                                 <th>Action</th>
@@ -444,6 +443,7 @@ if (!isset($_SESSION["username"])) {
                     const code = dealer.dealer_code || '';
                     const phone = dealer.phone || '';
                     const name = dealer.name || '';
+                    const email = dealer.email || '';
                     const password = dealer.password || '';
 
                     const row = `
@@ -452,6 +452,7 @@ if (!isset($_SESSION["username"])) {
                             <td>${code}</td>
                             <td><input type="text" id="phone_${code}" value="${phone}"></td>
                             <td><input type="text" id="name_${code}" value="${name}"></td>
+                            <td><input type="email" id="email_${code}" value="${email}"></td>
                             <td><input type="text" id="password_${code}" value="${password}"></td>
                             <td><input type="text" id="captcha_${code}" placeholder="Enter 1234"></td>
                             <td><button class="btn" onclick="updateDealer('${code}')">Update</button></td>
@@ -467,6 +468,7 @@ if (!isset($_SESSION["username"])) {
             try {
                 const phone = document.getElementById(`phone_${code}`).value;
                 const name = document.getElementById(`name_${code}`).value;
+                const email = document.getElementById(`email_${code}`).value;
                 const password = document.getElementById(`password_${code}`).value;
                 const captcha = document.getElementById(`captcha_${code}`).value;
 
@@ -475,14 +477,26 @@ if (!isset($_SESSION["username"])) {
                     return;
                 }
 
+                const formData = new FormData();
+                formData.append('dealer_code', code);
+                formData.append('phone', phone);
+                formData.append('name', name);
+                formData.append('email', email);
+                formData.append('password', password);
+
                 const response = await fetch('update_dealer_data.php', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ dealer_code: code, phone, name, password })
+                    body: formData
                 });
 
-                const result = await response.text();
-                alert(result);
+                const result = await response.json();
+                
+                if (result.success) {
+                    alert(result.message);
+                    await loadDealerDataTable();
+                } else {
+                    alert(`Error: ${result.message}`);
+                }
             } catch (error) {
                 console.error("Error updating dealer:", error);
                 alert("Error updating dealer");
@@ -494,7 +508,7 @@ if (!isset($_SESSION["username"])) {
                 const { jsPDF } = window.jspdf;
                 const doc = new jsPDF();
 
-                const headers = [["No", "Dealer Code", "Phone", "Name", "Password"]];
+                const headers = [["No", "Dealer Code", "Phone", "Name", "Email", "Password"]];
                 const data = [];
 
                 const rows = document.querySelectorAll("#dealerDataBody tr");
@@ -505,7 +519,8 @@ if (!isset($_SESSION["username"])) {
                         cols[1]?.innerText || '',
                         cols[2]?.querySelector("input")?.value || '',
                         cols[3]?.querySelector("input")?.value || '',
-                        cols[4]?.querySelector("input")?.value || ''
+                        cols[4]?.querySelector("input")?.value || '',
+                        cols[5]?.querySelector("input")?.value || ''
                     ];
                     data.push(rowData);
                 });
@@ -524,7 +539,6 @@ if (!isset($_SESSION["username"])) {
                 alert("Error exporting PDF");
             }
         }
-        
 
         window.onload = async () => {
             await loadDealerData();
@@ -538,95 +552,97 @@ if (!isset($_SESSION["username"])) {
     }
 
     document.getElementById("createDealerForm").addEventListener("submit", async function(event) {
-    event.preventDefault();
+        event.preventDefault();
 
-    // Get form values
-    const dealer_code = document.getElementById("new_dealer_code").value.trim();
-    const phone = document.getElementById("new_phone").value.trim();
-    const name = document.getElementById("new_name").value.trim();
-    const password = document.getElementById("new_password").value.trim();
-    const captcha = document.getElementById("new_captcha").value.trim();
+        // Get form values
+        const dealer_code = document.getElementById("new_dealer_code").value.trim();
+        const phone = document.getElementById("new_phone").value.trim();
+        const name = document.getElementById("new_name").value.trim();
+        const email = document.getElementById("new_email").value.trim();
+        const password = document.getElementById("new_password").value.trim();
+        const captcha = document.getElementById("new_captcha").value.trim();
 
-    // Validate captcha
-    if (captcha !== "1234") {
-        alert("Invalid captcha.");
-        return;
-    }
-
-    try {
-        // Create FormData object
-        const formData = new FormData();
-        formData.append('dealer_code', dealer_code);
-        formData.append('phone', phone);
-        formData.append('name', name);
-        formData.append('password', password);
-        // Email is optional in our PHP, so we'll leave it empty
-        formData.append('email', ''); 
-
-        // Send to server
-        const response = await fetch("create_dealer.php", {
-            method: "POST",
-            body: formData
-        });
-
-        const result = await response.json();
-
-        if (result.success) {
-            alert(result.message);
-            // Refresh the dealer table
-            await loadDealerDataTable();
-            // Close the modal
-            const modal = bootstrap.Modal.getInstance(document.getElementById('createDealerModal'));
-            modal.hide();
-            // Clear the form
-            event.target.reset();
-        } else {
-            alert(`Error: ${result.message}\n${result.error || ''}`);
+        // Validate captcha
+        if (captcha !== "1234") {
+            alert("Invalid captcha.");
+            return;
         }
-    } catch (error) {
-        console.error("Error:", error);
-        alert("Network error - check console");
-    }
-});
-</script>
 
+        try {
+            // Create FormData object
+            const formData = new FormData();
+            formData.append('dealer_code', dealer_code);
+            formData.append('phone', phone);
+            formData.append('name', name);
+            formData.append('email', email);
+            formData.append('password', password);
+
+            // Send to server
+            const response = await fetch("create_dealer.php", {
+                method: "POST",
+                body: formData
+            });
+
+            const result = await response.json();
+
+            if (result.success) {
+                alert(result.message);
+                // Refresh the dealer table
+                await loadDealerDataTable();
+                // Close the modal
+                const modal = bootstrap.Modal.getInstance(document.getElementById('createDealerModal'));
+                modal.hide();
+                // Clear the form
+                event.target.reset();
+            } else {
+                alert(`Error: ${result.message}\n${result.error || ''}`);
+            }
+        } catch (error) {
+            console.error("Error:", error);
+            alert("Network error - check console");
+        }
+    });
+    </script>
     
     <!-- Create Dealer Modal -->
-<div class="modal fade" id="createDealerModal" tabindex="-1" aria-labelledby="createDealerModalLabel" aria-hidden="true">
-  <div class="modal-dialog">
-    <div class="modal-content text-dark">
-      <div class="modal-header">
-        <h5 class="modal-title" id="createDealerModalLabel">Create New Dealer</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-      </div>
-      <div class="modal-body">
-        <form id="createDealerForm">
-          <div class="mb-3">
-            <label class="form-label">Dealer Code</label>
-            <input type="text" class="form-control" id="new_dealer_code" required>
-          </div>
-          <div class="mb-3">
-            <label class="form-label">Phone</label>
-            <input type="text" class="form-control" id="new_phone" required>
-          </div>
-          <div class="mb-3">
-            <label class="form-label">Name</label>
-            <input type="text" class="form-control" id="new_name" required>
-          </div>
-          <div class="mb-3">
-            <label class="form-label">Password</label>
-            <input type="text" class="form-control" id="new_password" required>
-          </div>
-          <div class="mb-3">
-            <label class="form-label">Captcha (Enter 1234)</label>
-            <input type="text" class="form-control" id="new_captcha" required>
-          </div>
-          <button type="submit" class="btn btn-primary">Create Dealer</button>
-        </form>
-      </div>
+    <div class="modal fade" id="createDealerModal" tabindex="-1" aria-labelledby="createDealerModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content text-dark">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="createDealerModalLabel">Create New Dealer</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="createDealerForm">
+                        <div class="mb-3">
+                            <label class="form-label">Dealer Code*</label>
+                            <input type="text" class="form-control" id="new_dealer_code" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Phone*</label>
+                            <input type="text" class="form-control" id="new_phone" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Name*</label>
+                            <input type="text" class="form-control" id="new_name" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Email</label>
+                            <input type="email" class="form-control" id="new_email">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Password*</label>
+                            <input type="text" class="form-control" id="new_password" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Captcha (Enter 1234)*</label>
+                            <input type="text" class="form-control" id="new_captcha" required>
+                        </div>
+                        <button type="submit" class="btn btn-primary">Create Dealer</button>
+                    </form>
+                </div>
+            </div>
+        </div>
     </div>
-  </div>
-</div>
-
 </body>
 </html>
