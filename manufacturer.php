@@ -465,43 +465,31 @@ if (!isset($_SESSION["username"])) {
         }
 
         async function updateDealer(code) {
-            try {
-                const phone = document.getElementById(`phone_${code}`).value;
-                const name = document.getElementById(`name_${code}`).value;
-                const email = document.getElementById(`email_${code}`).value;
-                const password = document.getElementById(`password_${code}`).value;
-                const captcha = document.getElementById(`captcha_${code}`).value;
+      try {
+        const phone = document.getElementById(`phone_${code}`).value;
+        const name = document.getElementById(`name_${code}`).value;
+        const password = document.getElementById(`password_${code}`).value;
+        const captcha = document.getElementById(`captcha_${code}`).value;
 
-                if (captcha !== '1234') {
-                    alert("Invalid captcha");
-                    return;
-                }
-
-                const formData = new FormData();
-                formData.append('dealer_code', code);
-                formData.append('phone', phone);
-                formData.append('name', name);
-                formData.append('email', email);
-                formData.append('password', password);
-
-                const response = await fetch('update_dealer_data.php', {
-                    method: 'POST',
-                    body: formData
-                });
-
-                const result = await response.json();
-                
-                if (result.success) {
-                    alert(result.message);
-                    await loadDealerDataTable();
-                } else {
-                    alert(`Error: ${result.message}`);
-                }
-            } catch (error) {
-                console.error("Error updating dealer:", error);
-                alert("Error updating dealer");
-            }
+        if (captcha !== '1234') {
+          alert("Invalid captcha");
+          return;
         }
+
+        const response = await fetch('update_dealer_data.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dealer_code: code, phone, name, password })
+        });
+
+        const result = await response.text();
+        alert(result);
+      } catch (error) {
+        console.error("Error updating dealer:", error);
+        alert("Error updating dealer");
+      }
+    }
+
 
         async function exportDealerProfilePDF() {
             try {
