@@ -539,46 +539,53 @@ if (!isset($_SESSION["username"])) {
 
     document.getElementById("createDealerForm").addEventListener("submit", async function(event) {
     event.preventDefault();
-    console.log("Form submission intercepted"); // Debug log
 
+    // Get form values
+    const dealer_code = document.getElementById("new_dealer_code").value.trim();
+    const phone = document.getElementById("new_phone").value.trim();
+    const name = document.getElementById("new_name").value.trim();
+    const password = document.getElementById("new_password").value.trim();
     const captcha = document.getElementById("new_captcha").value.trim();
+
+    // Validate captcha
     if (captcha !== "1234") {
         alert("Invalid captcha.");
         return;
     }
 
     try {
-        const formData = new FormData(event.target);
-        formData.delete('new_captcha');
-        
-        // Log what's being sent
-        for (let [key, value] of formData.entries()) {
-            console.log(key, value);
-        }
+        // Create FormData object
+        const formData = new FormData();
+        formData.append('dealer_code', dealer_code);
+        formData.append('phone', phone);
+        formData.append('name', name);
+        formData.append('password', password);
+        // Email is optional in our PHP, so we'll leave it empty
+        formData.append('email', ''); 
 
+        // Send to server
         const response = await fetch("create_dealer.php", {
             method: "POST",
             body: formData
         });
 
-        console.log("Response status:", response.status); // Debug log
-        const result = await response.text();
-        console.log("Raw response:", result); // Debug log
-        
-        try {
-            const jsonResult = JSON.parse(result);
-            alert(jsonResult.message);
-            if (jsonResult.success) {
-                await loadDealerDataTable();
-                bootstrap.Modal.getInstance(document.getElementById('createDealerModal')).hide();
-            }
-        } catch (e) {
-            console.error("JSON parse error:", e);
-            alert(result);
+        const result = await response.json();
+
+        if (result.success) {
+            alert(result.message);
+            // Refresh the dealer table
+            await loadDealerDataTable();
+            // Close the modal
+            const modal = bootstrap.Modal.getInstance(document.getElementById('createDealerModal'));
+            modal.hide();
+            // Clear the form
+            event.target.reset();
+        } else {
+            alert(`Error: ${result.message}\n${result.error || ''}`);
         }
     } catch (error) {
-        console.error("Fetch error:", error);
-        alert("Error: " + error.message);
+        console.error("Error:", error);
+        alert("Network error - check console");
     }
 });
 </script>
