@@ -9,10 +9,9 @@ $dealerCode = trim($_POST['dealer_code'] ?? '');
 $phone      = trim($_POST['phone'] ?? '');
 $company    = trim($_POST['company'] ?? '');
 $password   = trim($_POST['password'] ?? '');
-$email      = trim($_POST['email'] ?? '');
 
 // Validate required fields
-if (empty($dealerCode) || empty($phone) || empty($company) || empty($password) || empty($email)) {
+if (empty($dealerCode) || empty($phone) || empty($company) || empty($password)) {
     echo json_encode([
         "status"  => "error",
         "message" => "All fields are required."
@@ -25,8 +24,8 @@ $hashedPassword = password_hash($password, PASSWORD_DEFAULT);
 
 // Prepare SQL
 $stmt = $conn->prepare("
-    INSERT INTO dealer_data (dealer_code, phone, name, password, email)
-    VALUES (?, ?, ?, ?, ?)
+    INSERT INTO dealer_data (dealer_code, phone, name, password))
+    VALUES (?, ?, ?, ?)
 ");
 
 if (!$stmt) {
