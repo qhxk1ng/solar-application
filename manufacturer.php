@@ -540,60 +540,38 @@ if (!isset($_SESSION["username"])) {
     document.getElementById("createDealerForm").addEventListener("submit", async function(event) {
     event.preventDefault();
 
-    const dealer_code = document.getElementById("new_dealer_code").value.trim();
-    const phone = document.getElementById("new_phone").value.trim();
-    const name = document.getElementById("new_name").value.trim();
-    const password = document.getElementById("new_password").value.trim();
     const captcha = document.getElementById("new_captcha").value.trim();
-
     if (captcha !== "1234") {
         alert("Invalid captcha.");
         return;
     }
 
     try {
+        const formData = new FormData(event.target);
+        formData.delete('new_captcha'); // Remove captcha from data to send
+        
         const response = await fetch("create_dealer.php", {
             method: "POST",
-            headers: { 
-                "Content-Type": "application/json",
-                "Accept": "application/json"
-            },
-            body: JSON.stringify({
-                dealer_code,
-                phone,
-                name,
-                password,
-                email: "" // Add empty email if needed
-            })
+            body: formData
         });
 
-        // First check if response is OK
-        if (!response.ok) {
-            throw new Error(`HTTP error! status: ${response.status}`);
-        }
-
-        // Try to parse JSON
-        let result;
+        const result = await response.text();
+        console.log("Raw response:", result);
+        
         try {
-            result = await response.json();
-        } catch (e) {
-            throw new Error("Invalid JSON response from server");
-        }
-
-        // Show the full server response for debugging
-        console.log("Server response:", result);
-        alert(result.message || "Operation completed");
-
-        if (result.success) {
-            await loadDealerDataTable();
-            const modal = bootstrap.Modal.getInstance(document.getElementById('createDealerModal'));
-            modal.hide();
-            // Clear form
-            event.target.reset();
+            const jsonResult = JSON.parse(result);
+            alert(jsonResult.message);
+            if (jsonResult.success) {
+                await loadDealerDataTable();
+                bootstrap.Modal.getInstance(document.getElementById('createDealerModal')).hide();
+            }
+        } catch {
+            // If not JSON, show raw response
+            alert(result);
         }
     } catch (error) {
-        console.error("Error creating dealer:", error);
-        alert(`Error: ${error.message}\nCheck console for details.`);
+        console.error("Error:", error);
+        alert("Error: " + error.message);
     }
 });
 </script>
