@@ -554,7 +554,10 @@ if (!isset($_SESSION["username"])) {
     try {
         const response = await fetch("create_dealer.php", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: { 
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            },
             body: JSON.stringify({
                 dealer_code,
                 phone,
@@ -564,17 +567,33 @@ if (!isset($_SESSION["username"])) {
             })
         });
 
-        const result = await response.json();
-        alert(result.message);
+        // First check if response is OK
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+        }
+
+        // Try to parse JSON
+        let result;
+        try {
+            result = await response.json();
+        } catch (e) {
+            throw new Error("Invalid JSON response from server");
+        }
+
+        // Show the full server response for debugging
+        console.log("Server response:", result);
+        alert(result.message || "Operation completed");
 
         if (result.success) {
             await loadDealerDataTable();
             const modal = bootstrap.Modal.getInstance(document.getElementById('createDealerModal'));
             modal.hide();
+            // Clear form
+            event.target.reset();
         }
     } catch (error) {
         console.error("Error creating dealer:", error);
-        alert("Error creating dealer.");
+        alert(`Error: ${error.message}\nCheck console for details.`);
     }
 });
 </script>
