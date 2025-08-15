@@ -1,35 +1,45 @@
 <?php
-// write_toinverter.php
-header('Content-Type: text/plain');
+// Get parameters
+$serial = isset($_GET['serial']) ? trim($_GET['serial']) : '';
+$raw = isset($_GET['toinverter']) ? trim($_GET['toinverter']) : '';
 
-// ---- DB credentials (from your prompt) ----
+if ($serial === '' || $raw === '') {
+    echo 'failed';
+    exit;
+}
+
+// Process underscores:
+// Remove leading/trailing underscores for parsing
+if ($raw[0] === '_') {
+    $raw = substr($raw, 1);
+}
+if (substr($raw, -1) === '_') {
+    $raw = substr($raw, 0, -1);
+}
+
+// Replace double underscores with a unique marker
+$raw = str_replace('__', '</p><p>', $raw);
+
+// Replace remaining single underscores with </p><p>
+$raw = str_replace('_', '</p><p>', $raw);
+
+// Wrap the final string in <p>...</p>
+$toinverter = '<p>' . $raw . '</p>';
+
+// ---- DB connection ----
 $servername = "database-1.cnq840u8mfa7.us-east-2.rds.amazonaws.com";
 $username   = "admin";
 $password   = "zeroday3259";
 $dbname     = "dbsolar";
-
-// ---- Inputs ----
-// Expecting: serial (required), toinverter (required)
-$serial     = isset($_POST['serial']) ? trim($_POST['serial']) : '';
-$toinverter = isset($_POST['toinverter']) ? trim($_POST['toinverter']) : '';
-
-if ($serial === '' || $toinverter === '') {
-    echo 'failed';
-    exit;
-}
 
 try {
     $pdo = new PDO(
         "mysql:host={$servername};dbname={$dbname};charset=utf8mb4",
         $username,
         $password,
-        [
-            PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
-            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-        ]
+        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
     );
 
-    // Update only if current toinverter is NULL or empty string
     $stmt = $pdo->prepare(
         'UPDATE inverter_data_now
          SET toinverter = :toinverter
@@ -40,15 +50,7 @@ try {
         ':serial'     => $serial,
     ]);
 
-    // If a row was updated, we wrote successfully
-    if ($stmt->rowCount() > 0) {
-        echo 'success';
-    } else {
-        // Either row not found or toinverter already had a value
-        echo 'failed';
-    }
+    echo ($stmt->rowCount() > 0) ? 'success' : 'failed';
 } catch (Throwable $e) {
-    // For safety, don't leak errors; just return failed
-    http_response_code(500);
     echo 'failed';
 }
