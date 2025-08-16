@@ -184,7 +184,7 @@
   <div class="dashboard-container">
     <div class="header">
       <h1>Dealer Dashboard</h1>
-      <p>Inverter Overview (click a Serial or use “Open in Dealer” to edit settings)</p>
+      <p>Inverter Overview (click a Serial to edit settings)</p>
     </div>
     
     <div id="dealerInfo" class="dealer-info">Loading dealer information...</div>
@@ -205,7 +205,6 @@
             <th>Status</th>
             <th>Today (kWh)</th>
             <th>Total (kWh)</th>
-            <th>Action</th>
           </tr>
         </thead>
         <tbody></tbody>
@@ -214,7 +213,6 @@
     
     <div class="btn-container">
       <a class="btn" href="javascript:history.back()">← Back</a>
-      <a class="btn btn-secondary" id="openDealerBlank" href="dealer.php">Open Dealer (blank)</a>
     </div>
   </div>
 
@@ -302,7 +300,7 @@
             const customer = entry.Customer || "";
 
             // Link the Serial to the new dealer.php (JSON workflow page)
-            const dealerHref = `dealer.php?serial=${encodeURIComponent(serial)}&customer=${encodeURIComponent(customer)}`;
+            const dealerHref = `to_writeinverter.php?serial=${encodeURIComponent(serial)}&customer=${encodeURIComponent(customer)}`;
 
             const row = `
               <tr>
@@ -318,9 +316,6 @@
                 <td class="${statusClass}">${status}</td>
                 <td>${today.toFixed(2)}</td>
                 <td>${total.toFixed(2)}</td>
-                <td class="action-cell">
-                  <a class="btn" href="${dealerHref}">Open in Dealer</a>
-                </td>
               </tr>
             `;
             tbody.insertAdjacentHTML("beforeend", row);
@@ -342,7 +337,6 @@
             <td>-</td>
             <td>${stats.today.toFixed(2)}</td>
             <td>${stats.total.toFixed(2)}</td>
-            <td>-</td>
           </tr>
         `;
         tbody.insertAdjacentHTML("beforeend", totalRow);
@@ -351,7 +345,7 @@
         console.error("Error loading dealer data:", error);
         document.querySelector("#dealerTable tbody").innerHTML = `
           <tr>
-            <td colspan="13" style="text-align: center; padding: 24px; color: var(--offline-color);">
+            <td colspan="12" style="text-align: center; padding: 24px; color: var(--offline-color);">
               Error loading data. Please try again later.
             </td>
           </tr>
@@ -362,4 +356,4 @@
     window.onload = loadDealerData;
   </script>
 </body>
-</html>
+</html>  

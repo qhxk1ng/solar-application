@@ -32,11 +32,14 @@ if ($serial === '') {
 $payload = null;       // associative array we will persist as JSON
 $rawLegacy = null;     // raw underscore string if provided
 
+// Helper: detect JSON content type more robustly
+$ct = '';
+if (isset($_SERVER['CONTENT_TYPE'])) $ct = $_SERVER['CONTENT_TYPE'];
+elseif (isset($_SERVER['HTTP_CONTENT_TYPE'])) $ct = $_SERVER['HTTP_CONTENT_TYPE'];
+$ct = strtolower((string)$ct);
+
 // 1) If JSON body present
-if (
-  isset($_SERVER['CONTENT_TYPE']) &&
-  stripos($_SERVER['CONTENT_TYPE'], 'application/json') !== false
-) {
+if (strpos($ct, 'application/json') !== false) {
   $body = file_get_contents('php://input');
   if ($body !== false && $body !== '') {
     $decoded = json_decode($body, true);
@@ -45,6 +48,16 @@ if (
     } else {
       echo 'failed'; // bad JSON
       exit;
+    }
+  }
+} else {
+  // Some clients forget the header; accept if body "looks like" JSON
+  $body = file_get_contents('php://input');
+  $trim = ltrim((string)$body);
+  if ($trim !== '' && ($trim[0] ?? '') === '{') {
+    $decoded = json_decode($body, true);
+    if (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) {
+      $payload = $decoded;
     }
   }
 }
@@ -56,9 +69,9 @@ if ($payload === null) {
     // normalize leading/trailing underscores
     // example: _mainslowcut=180__mainshighcut=280_
     $s = $rawLegacy;
-    // ensure string
-    if ($s[0] === '_') $s = substr($s, 1);
-    if (substr($s, -1) === '_') $s = substr($s, 0, -1);
+    // ensure non-empty before indexing
+    if ($s !== '' && $s[0] === '_') $s = substr($s, 1);
+    if ($s !== '' && substr($s, -1) === '_') $s = substr($s, 0, -1);
 
     $pairs = array_filter(explode('_', $s), 'strlen'); // ["mainslowcut=180", "mainshighcut=280"]
     $kv = [];
@@ -108,13 +121,25 @@ try {
     PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
   ]);
 
-  // Only set a new command if there isn’t one pending already (same semantics as before)
-  $stmt = $pdo->prepare(
-    'UPDATE inverter_data_now
-       SET toinverter = :json
-     WHERE serial = :serial
-       AND (toinverter IS NULL OR toinverter = "")'
-  );
+  // Optional: support overriding pending command via ?force=1
+  $force = isset($_GET['force']) && $_GET['force'] == '1';
+
+  if ($force) {
+    $stmt = $pdo->prepare(
+      'UPDATE inverter_data_now
+         SET toinverter = :json
+       WHERE serial = :serial'
+    );
+  } else {
+    // Only set a new command if there isn’t one pending already (same semantics as before)
+    $stmt = $pdo->prepare(
+      'UPDATE inverter_data_now
+         SET toinverter = :json
+       WHERE serial = :serial
+         AND (toinverter IS NULL OR TRIM(toinverter) = "" OR TRIM(toinverter) = "{}")'
+    );
+  }
+
   $stmt->execute([
     ':json'   => $toinverterJson,
     ':serial' => $serial,
