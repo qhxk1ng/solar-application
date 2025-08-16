@@ -300,7 +300,7 @@
             const customer = entry.Customer || "";
 
             // Link the Serial to the new dealer.php (JSON workflow page)
-            const dealerHref = `to_writeinverter.php?serial=${encodeURIComponent(serial)}&customer=${encodeURIComponent(customer)}`;
+            const dealerHref = `write_toinverter.php?serial=${encodeURIComponent(serial)}&customer=${encodeURIComponent(customer)}`;
 
             const row = `
               <tr>
