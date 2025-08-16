@@ -21,7 +21,7 @@ if ($method === 'GET' && !$hasLegacy && !$isJsonReq) {
   // --------- HTML UI (the exact page you provided) ---------
   ?>
 <?php
-// to_writeinverter.php — UI to edit settings and send JSON to write_toinverter.php
+// write_toinverter.php — UI to edit settings and send JSON to write_toinverter.php
 ?>
 <!doctype html>
 <html lang="en">
