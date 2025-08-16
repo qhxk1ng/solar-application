@@ -1,11 +1,12 @@
 <?php
+// write_toinverter.php
 // Combined UI + API for inverter writes.
 // Visit with GET (optionally ?serial=...&customer=...) to open the HTML UI.
-// POST JSON to the same URL (write_toinverter.php?serial=...) to queue commands.
+// POST JSON to the same URL (?serial=...) to queue commands.
 // Legacy support: GET ?serial=...&toinverter=_k=v__k2=v2_
 
 // ---------- ROUTING: decide UI vs API ----------
-$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+$method  = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 $rawBody = file_get_contents('php://input');
 $ct = '';
 if (isset($_SERVER['CONTENT_TYPE'])) $ct = $_SERVER['CONTENT_TYPE'];
@@ -13,16 +14,12 @@ elseif (isset($_SERVER['HTTP_CONTENT_TYPE'])) $ct = $_SERVER['HTTP_CONTENT_TYPE'
 $ct = strtolower((string)$ct);
 
 $looksJson = ($rawBody !== false && $rawBody !== '' && ltrim((string)$rawBody) !== '' && (ltrim((string)$rawBody)[0] ?? '') === '{');
-$hasLegacy  = isset($_GET['toinverter']);
-$isJsonReq  = (strpos($ct, 'application/json') !== false) || $looksJson;
+$hasLegacy = isset($_GET['toinverter']);
+$isJsonReq = (strpos($ct, 'application/json') !== false) || $looksJson;
 
 // Serve UI when it's a normal GET without legacy write attempt, regardless of query params like serial/customer.
 if ($method === 'GET' && !$hasLegacy && !$isJsonReq) {
-  // --------- HTML UI (the exact page you provided) ---------
   ?>
-<?php
-// write_toinverter.php — UI to edit settings and send JSON to write_toinverter.php
-?>
 <!doctype html>
 <html lang="en">
 <head>
@@ -54,11 +51,13 @@ if ($method === 'GET' && !$hasLegacy && !$isJsonReq) {
     .btn { padding: 10px 16px; border: 0; border-radius: 8px; cursor: pointer; font-weight: 700; }
     .primary { background: var(--primary-color); color: white; }
     .ghost { background: #f3f4f6; }
-    .status { margin-top: 12px; font-weight: 600; }
+    .status { margin-top: 12px; font-weight: 600; min-height: 1.25rem; }
     .ok { color: #16a34a; }
     .err { color: #dc2626; }
     .hint { font-size: 12px; color: #718096; }
     @media (max-width: 768px) { form { grid-template-columns: 1fr; } }
+    .examples { margin-top: 14px; font-size: 12px; color: #4a5568; }
+    .examples code { background: #edf2f7; padding: 2px 6px; border-radius: 4px; display: inline-block; }
   </style>
 </head>
 <body>
@@ -83,11 +82,11 @@ if ($method === 'GET' && !$hasLegacy && !$isJsonReq) {
         <!-- typical numeric settings (add/remove as needed) -->
         <div class="row">
           <label>mainslowcut</label>
-          <input name="mainslowcut" type="number" step="1" placeholder="e.g. 190">
+          <input name="mainslowcut" type="number" step="1" placeholder="e.g. 180">
         </div>
         <div class="row">
           <label>mainshighcut</label>
-          <input name="mainshighcut" type="number" step="1" placeholder="e.g. 264">
+          <input name="mainshighcut" type="number" step="1" placeholder="e.g. 280">
         </div>
         <div class="row">
           <label>flowcut</label>
@@ -119,8 +118,13 @@ if ($method === 'GET' && !$hasLegacy && !$isJsonReq) {
         <!-- raw JSON editor (optional power-user area) -->
         <div class="full">
           <label>Advanced: Send raw JSON (overrides form)</label>
-          <textarea id="rawJson" rows="6" placeholder='{"mainslowcut":190,"mainshighcut":264}'></textarea>
+          <textarea id="rawJson" rows="6" placeholder='{"mainslowcut":180,"mainshighcut":280}'></textarea>
           <div class="hint">If provided, this JSON body will be sent as-is.</div>
+          <div class="examples">
+            Examples (legacy, still supported):<br />
+            <code>?serial=INVJSON1&amp;toinverter=_mainslowcut=180__mainshighcut=280_</code><br />
+            <code>?serial=INVJSON2&amp;toinverter=_City=Bangalore_</code>
+          </div>
         </div>
 
         <div class="full actions">
@@ -145,20 +149,13 @@ if ($method === 'GET' && !$hasLegacy && !$isJsonReq) {
     $('#hdr').textContent = (serialFromUrl ? `Serial: ${serialFromUrl}` : 'No serial in URL');
 
     function buildJsonFromForm() {
-      // If raw JSON is provided, prefer it
       const raw = $('#rawJson').value.trim();
       if (raw) {
-        try {
-          return JSON.parse(raw);
-        } catch (e) {
-          throw new Error('Invalid JSON in Advanced box: ' + e.message);
-        }
+        try { return JSON.parse(raw); }
+        catch (e) { throw new Error('Invalid JSON in Advanced box: ' + e.message); }
       }
-
-      // Else build from fields (excluding serial)
       const data = Object.fromEntries(new FormData($('#settingsForm')).entries());
       delete data.serial;
-      // remove empty values
       for (const k of Object.keys(data)) {
         if (data[k] === '') delete data[k];
       }
@@ -168,18 +165,11 @@ if ($method === 'GET' && !$hasLegacy && !$isJsonReq) {
     async function sendToInverter(e) {
       e.preventDefault();
       const serial = ($('#serial').value || '').trim();
-      if (!serial) {
-        $('#status').innerHTML = '<span class="err">Serial is required.</span>';
-        return;
-      }
+      if (!serial) { $('#status').innerHTML = '<span class="err">Serial is required.</span>'; return; }
 
       let payload;
-      try {
-        payload = buildJsonFromForm();
-      } catch (err) {
-        $('#status').innerHTML = '<span class="err">' + err.message + '</span>';
-        return;
-      }
+      try { payload = buildJsonFromForm(); }
+      catch (err) { $('#status').innerHTML = '<span class="err">' + err.message + '</span>'; return; }
 
       try {
         const res = await fetch('<?= basename(__FILE__) ?>?serial=' + encodeURIComponent(serial), {
@@ -190,8 +180,6 @@ if ($method === 'GET' && !$hasLegacy && !$isJsonReq) {
         const text = (await res.text()).trim();
         if (text === 'success') {
           $('#status').innerHTML = '<span class="ok">Success: command queued.</span>';
-          // optionally clear the advanced box
-          // $('#rawJson').value = '';
         } else {
           $('#status').innerHTML = '<span class="err">Failed (' + text + ')</span>';
         }
@@ -210,27 +198,20 @@ if ($method === 'GET' && !$hasLegacy && !$isJsonReq) {
 
 // ---------- API MODE (JSON or legacy) ----------
 header('Content-Type: text/plain; charset=utf-8');
-// (Optional) allow CORS for your dealer UI
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: POST, GET, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type');
 
-if ($method === 'OPTIONS') {
-  http_response_code(204);
-  exit;
-}
+if ($method === 'OPTIONS') { http_response_code(204); exit; }
 
 $serial = isset($_GET['serial']) ? trim($_GET['serial']) : '';
-if ($serial === '') {
-  echo 'failed';
-  exit;
-}
+if ($serial === '') { echo 'failed'; exit; }
 
 // ---------- INPUT NORMALIZATION ----------
-$payload = null;       // associative array we will persist as JSON
-$rawLegacy = null;     // raw underscore string if provided
+$payload   = null; // associative array we will persist as JSON
+$rawLegacy = null; // raw underscore string if provided
 
-// 1) If JSON body present
+// Accept JSON body
 if (strpos($ct, 'application/json') !== false) {
   $body = $rawBody;
   if ($body !== false && $body !== '') {
@@ -238,12 +219,11 @@ if (strpos($ct, 'application/json') !== false) {
     if (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) {
       $payload = $decoded;
     } else {
-      echo 'failed'; // bad JSON
-      exit;
+      echo 'failed'; exit;
     }
   }
 } else {
-  // Some clients forget the header; accept if body "looks like" JSON
+  // Accept if body "looks like" JSON even without header
   $trim = ltrim((string)$rawBody);
   if ($trim !== '' && ($trim[0] ?? '') === '{') {
     $decoded = json_decode($rawBody, true);
@@ -253,18 +233,14 @@ if (strpos($ct, 'application/json') !== false) {
   }
 }
 
-// 2) Else, try legacy GET ?toinverter=_k=v__k2=v2_
+// Legacy GET ?toinverter=_k=v__k2=v2_
 if ($payload === null) {
   $rawLegacy = isset($_GET['toinverter']) ? trim($_GET['toinverter']) : '';
   if ($rawLegacy !== '') {
-    // normalize leading/trailing underscores
-    // example: _mainslowcut=180__mainshighcut=280_
     $s = $rawLegacy;
-    // ensure non-empty before indexing
     if ($s !== '' && $s[0] === '_') $s = substr($s, 1);
     if ($s !== '' && substr($s, -1) === '_') $s = substr($s, 0, -1);
-
-    $pairs = array_filter(explode('_', $s), 'strlen'); // ["mainslowcut=180", "mainshighcut=280"]
+    $pairs = array_filter(explode('_', $s), 'strlen');
     $kv = [];
     foreach ($pairs as $p) {
       $eq = strpos($p, '=');
@@ -278,32 +254,26 @@ if ($payload === null) {
 }
 
 // If still nothing, fail
-if ($payload === null || !is_array($payload) || count($payload) === 0) {
-  echo 'failed';
-  exit;
-}
+if ($payload === null || !is_array($payload) || count($payload) === 0) { echo 'failed'; exit; }
 
 // ---------- OPTIONAL: whitelist / coerce types ----------
 $numericKeys = ['mainslowcut','mainshighcut','flowcut','fhighcut','islanddelay','restartdelay','phase','string','PIN','Phone','total'];
 foreach ($payload as $k => $v) {
-  // trim strings
   if (is_string($v)) $payload[$k] = trim($v);
-  // coerce common numerics when they are numeric strings
   if (in_array($k, $numericKeys, true) && is_numeric($payload[$k])) {
-    // keep as string if your device expects string; otherwise cast:
     $payload[$k] = 0 + $payload[$k];
   }
 }
 
-// Attach a server timestamp so devices can compare freshness (optional)
+// Attach a server timestamp (useful for device-side freshness checks)
 $payload['_server_ts'] = gmdate('Y-m-d\TH:i:s\Z');
 
-// Encode canonical JSON (no unicode escaping, compact)
+// Encode canonical JSON
 $toinverterJson = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
 // ---------- DB WRITE ----------
 try {
-  // Replace with your actual DB creds
+  // TODO: replace with your real DB credentials
   $dsn  = 'mysql:host=YOUR_HOST;dbname=YOUR_DB;charset=utf8mb4';
   $user = 'YOUR_USER';
   $pass = 'YOUR_PASSWORD';
@@ -322,7 +292,6 @@ try {
        WHERE serial = :serial'
     );
   } else {
-    // Only set a new command if there isn’t one pending already (same semantics as before)
     $stmt = $pdo->prepare(
       'UPDATE inverter_data_now
          SET toinverter = :json
@@ -338,6 +307,5 @@ try {
 
   echo ($stmt->rowCount() > 0) ? 'success' : 'failed';
 } catch (Throwable $e) {
-  // Optionally log $e->getMessage()
   echo 'failed';
 }
