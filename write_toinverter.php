@@ -58,6 +58,8 @@ if ($method === 'GET' && !$hasLegacy && !$isJsonReq) {
     @media (max-width: 768px) { form { grid-template-columns: 1fr; } }
     .examples { margin-top: 14px; font-size: 12px; color: #4a5568; }
     .examples code { background: #edf2f7; padding: 2px 6px; border-radius: 4px; display: inline-block; }
+    .locked { background: #edf2f7; color: #4a5568; }
+input[readonly] { background: #edf2f7; }
   </style>
 </head>
 <body>
@@ -70,14 +72,14 @@ if ($method === 'GET' && !$hasLegacy && !$isJsonReq) {
     <div class="card">
       <form id="settingsForm" autocomplete="off">
         <!-- identifiers -->
-        <div class="row">
-          <label>Serial</label>
-          <input name="serial" id="serial" required />
-        </div>
-        <div class="row">
-          <label>Customer</label>
-          <input name="Customer" id="customer" />
-        </div>
+<div class="row">
+  <label>Serial</label>
+  <input name="serial" id="serial" readonly class="locked" />
+</div>
+<div class="row">
+  <label>Customer</label>
+  <input name="Customer" id="customer" readonly class="locked" />
+</div>
 
         <!-- typical numeric settings (add/remove as needed) -->
         <div class="row">
@@ -104,28 +106,7 @@ if ($method === 'GET' && !$hasLegacy && !$isJsonReq) {
           <label>restartdelay (s)</label>
           <input name="restartdelay" type="number" step="1" placeholder="e.g. 63">
         </div>
-
-        <!-- optional meta -->
-        <div class="row">
-          <label>City</label>
-          <input name="City" placeholder="e.g. Bangalore">
-        </div>
-        <div class="row">
-          <label>Name</label>
-          <input name="Name" placeholder="e.g. Ram">
-        </div>
-
-        <!-- raw JSON editor (optional power-user area) -->
-        <div class="full">
-          <label>Advanced: Send raw JSON (overrides form)</label>
-          <textarea id="rawJson" rows="6" placeholder='{"mainslowcut":180,"mainshighcut":280}'></textarea>
-          <div class="hint">If provided, this JSON body will be sent as-is.</div>
-          <div class="examples">
-            Examples (legacy, still supported):<br />
-            <code>?serial=INVJSON1&amp;toinverter=_mainslowcut=180__mainshighcut=280_</code><br />
-            <code>?serial=INVJSON2&amp;toinverter=_City=Bangalore_</code>
-          </div>
-        </div>
+      </div>
 
         <div class="full actions">
           <button class="btn primary" type="submit">Send to inverter</button>
@@ -146,26 +127,26 @@ if ($method === 'GET' && !$hasLegacy && !$isJsonReq) {
     // Prefill header + inputs
     $('#serial').value = serialFromUrl;
     $('#customer').value = customerFromUrl;
-    $('#hdr').textContent = (serialFromUrl ? `Serial: ${serialFromUrl}` : 'No serial in URL');
+    $('#hdr').textContent = (serialFromUrl ? `serial: ${serialFromUrl}` : 'No serial in URL');
 
-    function buildJsonFromForm() {
-      const raw = $('#rawJson').value.trim();
-      if (raw) {
-        try { return JSON.parse(raw); }
-        catch (e) { throw new Error('Invalid JSON in Advanced box: ' + e.message); }
-      }
-      const data = Object.fromEntries(new FormData($('#settingsForm')).entries());
-      delete data.serial;
-      for (const k of Object.keys(data)) {
-        if (data[k] === '') delete data[k];
-      }
-      return data;
-    }
+function buildJsonFromForm() {
+  const data = Object.fromEntries(new FormData($('#settingsForm')).entries());
+  // do not send serial/customer in the payload; serial goes in the URL,
+  // customer is informational and read-only
+  delete data.serial;
+  delete data.Customer;
+  for (const k of Object.keys(data)) {
+    if (data[k] === '') delete data[k];
+  }
+  return data;
+}
+
+
 
     async function sendToInverter(e) {
       e.preventDefault();
       const serial = ($('#serial').value || '').trim();
-      if (!serial) { $('#status').innerHTML = '<span class="err">Serial is required.</span>'; return; }
+      if (!serial) { $('#status').innerHTML = '<span class="err">serial is required.</span>'; return; }
 
       let payload;
       try { payload = buildJsonFromForm(); }
@@ -257,7 +238,7 @@ if ($payload === null) {
 if ($payload === null || !is_array($payload) || count($payload) === 0) { echo 'failed'; exit; }
 
 // ---------- OPTIONAL: whitelist / coerce types ----------
-$numericKeys = ['mainslowcut','mainshighcut','flowcut','fhighcut','islanddelay','restartdelay','phase','string','PIN','Phone','total'];
+$numericKeys = ['mainslowcut','mainshighcut','flowcut','fhighcut','islanddelay','restartdelay','phase','string','PIN','phone','total'];
 foreach ($payload as $k => $v) {
   if (is_string($v)) $payload[$k] = trim($v);
   if (in_array($k, $numericKeys, true) && is_numeric($payload[$k])) {
