@@ -255,9 +255,9 @@ $toinverterJson = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_
 // ---------- DB WRITE ----------
 try {
   // TODO: replace with your real DB credentials
-  $dsn  = 'mysql:host=YOUR_HOST;dbname=YOUR_DB;charset=utf8mb4';
-  $user = 'YOUR_USER';
-  $pass = 'YOUR_PASSWORD';
+$dsn  = 'mysql:host=database-1.cnq840u8mfa7.us-east-2.rds.amazonaws.com;dbname=dbsolar;charset=utf8mb4';
+$user = 'admin';
+$pass = 'zeroday3259';
   $pdo  = new PDO($dsn, $user, $pass, [
     PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
     PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
