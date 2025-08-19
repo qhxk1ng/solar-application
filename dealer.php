@@ -298,6 +298,7 @@
 
             const serial = entry.serial;
             const customer = entry.customer || "";
+            const phone = entry.phone || "";
             
 
 
