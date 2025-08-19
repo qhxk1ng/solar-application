@@ -85,31 +85,31 @@ if ($method === 'GET' && !$hasLegacy && !$isJsonReq) {
         </div>
 
         <!-- typical numeric settings (add/remove as needed) -->
-        <div class="row">
-          <label>mainslowcut</label>
-          <input name="mainslowcut" type="number" step="1" placeholder="e.g. 180">
-        </div>
-        <div class="row">
-          <label>mainshighcut</label>
-          <input name="mainshighcut" type="number" step="1" placeholder="e.g. 280">
-        </div>
-        <div class="row">
-          <label>flowcut</label>
-          <input name="flowcut" type="number" step="0.1" placeholder="e.g. 49.3">
-        </div>
-        <div class="row">
-          <label>fhighcut</label>
-          <input name="fhighcut" type="number" step="0.1" placeholder="e.g. 51.3">
-        </div>
-        <div class="row">
-          <label>islanddelay (s)</label>
-          <input name="islanddelay" type="number" step="1" placeholder="e.g. 23">
-        </div>
-        <div class="row">
-          <label>restartdelay (s)</label>
-          <input name="restartdelay" type="number" step="1" placeholder="e.g. 63">
-        </div>
-      </div>
+<div class="row">
+  <label>Mains Low Cut</label>
+  <input name="mainslowcut" type="number" step="1" placeholder="e.g. 180">
+</div>
+<div class="row">
+  <label>Mains High Cut</label>
+  <input name="mainshighcut" type="number" step="1" placeholder="e.g. 280">
+</div>
+<div class="row">
+  <label>Under Frequency Cut</label>
+  <input name="flowcut" type="number" step="0.1" placeholder="e.g. 49.3">
+</div>
+<div class="row">
+  <label>Higher Frequency Cut</label>
+  <input name="fhighcut" type="number" step="0.1" placeholder="e.g. 51.3">
+</div>
+<div class="row">
+  <label>Island Delay (s)</label>
+  <input name="islanddelay" type="number" step="1" placeholder="e.g. 23">
+</div>
+<div class="row">
+  <label>System Bootup (s)</label>
+  <input name="restartdelay" type="number" step="1" placeholder="e.g. 63">
+</div>
+
 
       <div class="full actions">
         <button class="btn primary" type="submit">Send to inverter</button>
