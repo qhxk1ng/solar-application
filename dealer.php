@@ -296,9 +296,8 @@
             stats.today += today;
             stats.total += total;
 
-const serial   = entry.serial   || entry.Serial   || "";
-const customer = entry.customer || entry.Customer || "";
-
+            const serial = entry.serial;
+            const customer = entry.customer || "";
 
 
             // Link the Serial to the new dealer.php (JSON workflow page)
