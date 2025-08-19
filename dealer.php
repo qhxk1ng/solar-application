@@ -280,11 +280,11 @@
 
             const dataDate = new Date(entry.Date + 'T' + entry.Time);
             const diffMins = (now - dataDate) / 1000 / 60;
-            let status = "Online";
+            let status = "online";
             let statusClass = "status-online";
             
             if (isNaN(diffMins) || diffMins > 5) {
-              status = "Offline";
+              status = "offline";
               statusClass = "status-offline";
             } else if (fault !== 0) {
               status = "Fault";
