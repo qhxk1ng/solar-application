@@ -303,8 +303,7 @@
 
 
             // Link the Serial to the new dealer.php (JSON workflow page)
-            const dealerHref = `write_toinverter.php?serial=${encodeURIComponent(serial)}&customer=${encodeURIComponent(customer)}`;
-
+            const dealerHref = `write_toinverter.php?serial=${encodeURIComponent(serial)}&customer=${encodeURIComponent(customer)}&appuser=${encodeURIComponent(dealerCode)}`;
             const row = `
               <tr>
                 <td>${rowNo++}</td>
