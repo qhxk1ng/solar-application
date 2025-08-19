@@ -296,8 +296,9 @@
             stats.today += today;
             stats.total += total;
 
-            const serial = entry.Serial;
-            const customer = entry.Customer || "";
+            const serial = entry.serial;
+            const customer = entry.customer || "";
+
 
             // Link the Serial to the new dealer.php (JSON workflow page)
             const dealerHref = `write_toinverter.php?serial=${encodeURIComponent(serial)}&customer=${encodeURIComponent(customer)}`;
