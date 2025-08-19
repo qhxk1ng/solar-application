@@ -52,9 +52,9 @@
       <h1>Dealer Dashboard</h1>
       <p>Inverter Overview (click a Serial to edit settings)</p>
     </div>
-
+    
     <div id="dealerInfo" class="dealer-info">Loading dealer information...</div>
-
+    
     <div class="table-container">
       <table id="dealerTable">
         <thead>
@@ -76,7 +76,7 @@
         <tbody></tbody>
       </table>
     </div>
-
+    
     <div class="btn-container">
       <a class="btn" href="javascript:history.back()">← Back</a>
     </div>
@@ -84,6 +84,41 @@
 
   <script>
     let phoneMap = {};
+
+    // --- Helper: robust date/time parsing like phone.php ---
+    function parseDeviceDate(entry) {
+      // Accept both lower/upper case keys
+      const dateRaw = entry.date || entry.Date || "";
+      let timeRaw  = entry.time || entry.Time || "";
+
+      if (!dateRaw) return new Date('Invalid');
+
+      // dd/mm/yyyy OR yyyy-mm-dd
+      let yyyy, mm, dd;
+      if (dateRaw.includes('/')) {
+        const [d, m, y] = dateRaw.split('/');
+        dd = d; mm = m; yyyy = y;
+      } else {
+        // assume yyyy-mm-dd
+        [yyyy, mm, dd] = dateRaw.split('-');
+      }
+
+      if (yyyy && yyyy.length === 2) yyyy = '20' + yyyy; // guard 2-digit year
+
+      // pad seconds if missing
+      if (timeRaw) {
+        const parts = timeRaw.split(':');
+        const h = parts[0] || '00';
+        const m = parts[1] || '00';
+        const s = parts[2] || '00';
+        timeRaw = `${h}:${m}:${s}`;
+      } else {
+        timeRaw = '00:00:00';
+      }
+
+      // Build ISO-like string (treat as local time; add Z only if your feed is UTC)
+      return new Date(`${yyyy}-${mm}-${dd}T${timeRaw}`);
+    }
 
     async function loadDealerData() {
       const urlParams = new URLSearchParams(window.location.search);
@@ -104,7 +139,7 @@
           document.getElementById("dealerInfo").innerHTML =
             `<strong>Dealer Code:</strong> ${dealerCode} | <strong>Name:</strong> Not Found`;
         }
-      } catch {
+      } catch (error) {
         document.getElementById("dealerInfo").innerHTML =
           `<strong>Dealer Code:</strong> ${dealerCode} | <strong>Name:</strong> Error fetching name`;
       }
@@ -140,35 +175,35 @@
             const total = parseFloat(entry.Total) || 0;
             const fault = parseInt(entry.Fault || "0", 10);
 
-            // Robust timestamp parsing
-            const dateStr = entry.Date || entry.date || "";
-            let timeStr = entry.Time || entry.time || "";
-            if (/^\d{2}:\d{2}$/.test(timeStr)) timeStr += ":00"; // add seconds if missing
-            const iso = `${dateStr}T${timeStr}`; // treat as local time; add 'Z' only if API is UTC
-            const dataDate = new Date(iso);
+            // --- Online logic (<= 5 minutes) with robust parsing and fault override ---
+            const dataDate = parseDeviceDate(entry);
             const now = new Date();
             const diffMins = (now - dataDate) / 60000;
 
             let status = "Online";
             let statusClass = "status-online";
+
+            // If timestamp invalid or older than 5 minutes => Offline
             if (isNaN(dataDate.getTime()) || diffMins > 5) {
               status = "Offline";
               statusClass = "status-offline";
-            } else if (!isNaN(fault) && fault !== 0) {
+            }
+            // Fault overrides when non-zero
+            if (!isNaN(fault) && fault !== 0) {
               status = "Fault";
               statusClass = "status-fault";
             }
+            // --- end online logic ---
 
             stats.count++;
             stats.capacity += capacity;
             stats.today += today;
             stats.total += total;
 
-            const serial = entry.serial || entry.Serial || "";
+            const serial   = entry.serial   || entry.Serial   || "";
             const customer = entry.customer || entry.Customer || "";
             const apassword = entry.Apppass || entry.apppass || "";
-            const dealerHref =
-              `write_toinverter.php?serial=${encodeURIComponent(serial)}&customer=${encodeURIComponent(customer)}&appuser=${encodeURIComponent(dealerCode)}`;
+            const dealerHref = `write_toinverter.php?serial=${encodeURIComponent(serial)}&customer=${encodeURIComponent(customer)}&appuser=${encodeURIComponent(dealerCode)}`;
 
             const row = `
               <tr>
