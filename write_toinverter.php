@@ -56,13 +56,13 @@ if ($method === 'GET' && !$hasLegacy && !$isJsonReq) {
     .err { color: #dc2626; }
     .hint { font-size: 12px; color: #718096; }
     @media (max-width: 768px) { form { grid-template-columns: 1fr; } }
-    .examples { margin-top: 14px; font-size: 12px; color: #4a5568; }
-    .examples code { background: #edf2f7; padding: 2px 6px; border-radius: 4px; display: inline-block; }
     .locked { background: #edf2f7; color: #4a5568; }
     input[readonly] { background: #edf2f7; }
 
-    /* Verification panel */
+    /* Verification + rate-limit panel */
     #verify { margin-top:16px; padding:12px; border:1px solid #e2e8f0; border-radius:8px; }
+    #cooldown { margin-top:8px; font-weight:600; color:#6b7280; }
+    .disabled { opacity:.6; pointer-events:none; }
   </style>
 </head>
 <body>
@@ -84,45 +84,45 @@ if ($method === 'GET' && !$hasLegacy && !$isJsonReq) {
           <input name="Customer" id="customer" readonly class="locked" />
         </div>
 
-        <!-- typical numeric settings (add/remove as needed) -->
-<div class="row">
-  <label>Mains Low Cut</label>
-  <input name="mainslowcut" type="number" step="1" placeholder="e.g. 180">
-</div>
-<div class="row">
-  <label>Mains High Cut</label>
-  <input name="mainshighcut" type="number" step="1" placeholder="e.g. 280">
-</div>
-<div class="row">
-  <label>Under Frequency Cut</label>
-  <input name="flowcut" type="number" step="0.1" placeholder="e.g. 49.3">
-</div>
-<div class="row">
-  <label>Higher Frequency Cut</label>
-  <input name="fhighcut" type="number" step="0.1" placeholder="e.g. 51.3">
-</div>
-<div class="row">
-  <label>Island Delay (s)</label>
-  <input name="islanddelay" type="number" step="1" placeholder="e.g. 23">
-</div>
-<div class="row">
-  <label>System Bootup (s)</label>
-  <input name="restartdelay" type="number" step="1" placeholder="e.g. 63">
-</div>
+        <!-- user-editable settings (labels updated as you asked earlier) -->
+        <div class="row">
+          <label>Mains Low Cut</label>
+          <input name="mainslowcut" type="number" step="1" placeholder="e.g. 180">
+        </div>
+        <div class="row">
+          <label>Mains High Cut</label>
+          <input name="mainshighcut" type="number" step="1" placeholder="e.g. 280">
+        </div>
+        <div class="row">
+          <label>Under Frequency Cut</label>
+          <input name="flowcut" type="number" step="0.1" placeholder="e.g. 49.3">
+        </div>
+        <div class="row">
+          <label>Higher Frequency Cut</label>
+          <input name="fhighcut" type="number" step="0.1" placeholder="e.g. 51.3">
+        </div>
+        <div class="row">
+          <label>Island Delay (s)</label>
+          <input name="islanddelay" type="number" step="1" placeholder="e.g. 23">
+        </div>
+        <div class="row">
+          <label>System Bootup (s)</label>
+          <input name="restartdelay" type="number" step="1" placeholder="e.g. 63">
+        </div>
 
-
-      <div class="full actions">
-        <button class="btn primary" type="submit">Send to inverter</button>
-        <button class="btn ghost" type="button" onclick="history.back()">← Back</button>
-      </div>
+        <div class="full actions">
+          <button id="sendBtn" class="btn primary" type="submit">Send to inverter</button>
+          <button class="btn ghost" type="button" onclick="history.back()">← Back</button>
+        </div>
       </form>
 
       <div class="status" id="status"></div>
 
-      <!-- Verification panel (uses existing telemetry feed; no new PHP) -->
+      <!-- Verification + rate limit display -->
       <div id="verify" style="display:none;">
         <strong>Verification</strong>
         <div id="verifyStatus">Waiting for device...</div>
+        <div id="cooldown" style="display:none;">You can send again in <span id="cooldownTimer">05:00</span></div>
       </div>
     </div>
   </div>
@@ -139,35 +139,80 @@ if ($method === 'GET' && !$hasLegacy && !$isJsonReq) {
     $('#customer').value = customerFromUrl;
     $('#hdr').textContent = (serialFromUrl ? `serial: ${serialFromUrl}` : 'No serial in URL');
 
+    // ---- Build payload from form (unchanged)
     function buildJsonFromForm() {
       const data = Object.fromEntries(new FormData($('#settingsForm')).entries());
-      // do not send serial/customer in the payload; serial goes in the URL,
-      // customer is informational and read-only
-      delete data.serial;
-      delete data.Customer;
+      delete data.serial;   // serial in URL
+      delete data.Customer; // display-only
       for (const k of Object.keys(data)) {
         if (data[k] === '') delete data[k];
       }
       return data;
     }
 
-    // --- Verification logic (no new PHP) ---
-    // Polls the existing endpoint get_customer_data.php?appuser=... and looks for our serial.
-    // If the device checks in AFTER we sent the command, we show a ✅ note.
-    function showVerifyPanel(show) {
-      const panel = document.getElementById('verify');
-      panel.style.display = show ? 'block' : 'none';
+    // ---- Local rate-limit helper (client) — survives reloads via localStorage
+    const WINDOW_MS = 5 * 60 * 1000;
+    const MAX_WRITES = 2;
+    function getKey() { return `wrlogs_${serialFromUrl}`; }
+    function getLogs() {
+      try { return (JSON.parse(localStorage.getItem(getKey())) || []).filter(t => Date.now() - t < WINDOW_MS); }
+      catch { return []; }
+    }
+    function pushLog(ts) {
+      const logs = getLogs(); logs.push(ts);
+      localStorage.setItem(getKey(), JSON.stringify(logs));
+      return logs;
+    }
+    function nextAllowedMs() {
+      const logs = getLogs();
+      if (logs.length < MAX_WRITES) return 0;
+      const oldest = logs[0];
+      const rem = WINDOW_MS - (Date.now() - oldest);
+      return rem > 0 ? rem : 0;
     }
 
+    // ---- Countdown UI
+    let countdownTimerId = null;
+    function formatMMSS(ms) {
+      const s = Math.max(0, Math.floor(ms / 1000));
+      const m = Math.floor(s / 60).toString().padStart(2,'0');
+      const ss = (s % 60).toString().padStart(2,'0');
+      return `${m}:${ss}`;
+    }
+    function startCooldown(ms) {
+      if (!ms) return stopCooldown();
+      $('#verify').style.display = 'block';
+      $('#cooldown').style.display = 'block';
+      $('#sendBtn').classList.add('disabled');
+      const end = Date.now() + ms;
+      function tick() {
+        const left = end - Date.now();
+        $('#cooldownTimer').textContent = formatMMSS(left);
+        if (left <= 0) { stopCooldown(); return; }
+        countdownTimerId = setTimeout(tick, 500);
+      }
+      tick();
+    }
+    function stopCooldown() {
+      $('#cooldown').style.display = 'none';
+      $('#sendBtn').classList.remove('disabled');
+      if (countdownTimerId) { clearTimeout(countdownTimerId); countdownTimerId = null; }
+    }
+
+    // On load, if we already hit the client-side window, show remaining countdown
+    (function initCooldownOnLoad(){
+      const rem = nextAllowedMs();
+      if (rem > 0) startCooldown(rem);
+    })();
+
+    // ---- Simple telemetry verification (no new PHP)
+    function showVerifyPanel(show) { $('#verify').style.display = show ? 'block' : 'none'; }
     function startVerification() {
-      if (!appuserFromUrl || !serialFromUrl) return; // need both to verify
+      if (!appuserFromUrl || !serialFromUrl) return;
       showVerifyPanel(true);
-
       const startedAt = Date.now();
-      let tries = 0;
-      const maxTries = 12; // ~1 min if interval is 5s
-
-      async function poll() {
+      let tries = 0, maxTries = 12;
+      (async function poll(){
         tries++;
         try {
           const res = await fetch(`http://indexinformatics.in/get_customer_data.php?appuser=${encodeURIComponent(appuserFromUrl)}`);
@@ -176,27 +221,24 @@ if ($method === 'GET' && !$hasLegacy && !$isJsonReq) {
             const row = json.data.find(e => (e.Serial || e.serial) === serialFromUrl);
             if (row) {
               const ts = new Date(`${row.Date}T${row.Time}`);
-              const vs = document.getElementById('verifyStatus');
               const faultText = (row.Fault === "0" || row.Fault === 0) ? "OK" : ("Fault " + row.Fault);
-              vs.textContent = `Last check-in: ${row.Date} ${row.Time} | Status: ${faultText} | Today: ${row.Today} kWh | Total: ${row.Total} kWh`;
+              $('#verifyStatus').textContent = `Last check-in: ${row.Date} ${row.Time} | Status: ${faultText} | Today: ${row.Today} kWh | Total: ${row.Total} kWh`;
               if (!isNaN(ts) && ts.getTime() > startedAt) {
-                vs.textContent += " — ✅ Device has checked in after your change.";
+                $('#verifyStatus').textContent += " — ✅ Device has checked in after your change.";
                 return; // stop polling
               }
             }
           }
-        } catch (e) {
-          // ignore and continue
-        }
+        } catch(e){}
         if (tries < maxTries) setTimeout(poll, 5000);
-        else document.getElementById('verifyStatus').textContent += " — ⏱️ No new check-in yet.";
-      }
-      poll();
+        else $('#verifyStatus').textContent += " — ⏱️ No new check-in yet.";
+      })();
     }
-    // --- end verification logic ---
 
+    // ---- Submit handler
     async function sendToInverter(e) {
       e.preventDefault();
+      if ($('#sendBtn').classList.contains('disabled')) return;
       const serial = ($('#serial').value || '').trim();
       if (!serial) { $('#status').innerHTML = '<span class="err">serial is required.</span>'; return; }
 
@@ -211,10 +253,21 @@ if ($method === 'GET' && !$hasLegacy && !$isJsonReq) {
           body: JSON.stringify(payload)
         });
         const text = (await res.text()).trim();
+
         if (text === 'success') {
           $('#status').innerHTML = '<span class="ok">Success: command queued.</span>';
-          // kick off verification (only works if ?appuser=... is in the page URL)
+          // track locally and enforce client cooldown if window is now full
+          const logs = pushLog(Date.now());
+          const rem = nextAllowedMs();
+          if (rem > 0) startCooldown(rem);
           startVerification();
+        } else if (text.startsWith('rate_limited')) {
+          // server replied "rate_limited[:seconds]"
+          const parts = text.split(':');
+          const seconds = parts[1] ? parseInt(parts[1], 10) : 300;
+          startCooldown(seconds * 1000);
+          $('#status').innerHTML = '<span class="err">Rate limit: please wait before sending more changes.</span>';
+          $('#verify').style.display = 'block';
         } else {
           $('#status').innerHTML = '<span class="err">Failed (' + text + ')</span>';
         }
@@ -306,7 +359,7 @@ $payload['_server_ts'] = gmdate('Y-m-d\TH:i:s\Z');
 // Encode canonical JSON
 $toinverterJson = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
-// ---------- DB WRITE ----------
+// ---------- DB WRITE + RATE LIMIT (2 writes per 5 minutes per serial) ----------
 try {
   // DB credentials
   $dsn  = 'mysql:host=database-1.cnq840u8mfa7.us-east-2.rds.amazonaws.com;dbname=dbsolar;charset=utf8mb4';
@@ -317,6 +370,50 @@ try {
     PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
     PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
   ]);
+
+  // Ensure a tiny write-log table exists
+  $pdo->exec("
+    CREATE TABLE IF NOT EXISTS inverter_write_log (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      serial VARCHAR(128) NOT NULL,
+      ts TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      KEY idx_serial_ts (serial, ts)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  ");
+
+  // Clean old rows occasionally (older than 2 days)
+  $pdo->exec("DELETE FROM inverter_write_log WHERE ts < (NOW() - INTERVAL 2 DAY)");
+
+  // Count writes in the last 5 minutes for this serial
+  $stmtC = $pdo->prepare("
+    SELECT COUNT(*) AS c
+      FROM inverter_write_log
+     WHERE serial = :serial
+       AND ts >= (NOW() - INTERVAL 5 MINUTE)
+  ");
+  $stmtC->execute([':serial' => $serial]);
+  $count = (int)($stmtC->fetch()['c'] ?? 0);
+
+  if ($count >= 2) {
+    // Find the oldest ts in the current 5-min window to compute remaining
+    $stmtT = $pdo->prepare("
+      SELECT ts
+        FROM inverter_write_log
+       WHERE serial = :serial
+         AND ts >= (NOW() - INTERVAL 5 MINUTE)
+       ORDER BY ts ASC
+       LIMIT 1
+    ");
+    $stmtT->execute([':serial' => $serial]);
+    $row = $stmtT->fetch();
+    $remain = 300; // default
+    if ($row && isset($row['ts'])) {
+      $old = strtotime($row['ts']);
+      $remain = max(0, 300 - (time() - $old));
+    }
+    echo 'rate_limited:' . $remain;
+    exit;
+  }
 
   // Optional: support overriding pending command via ?force=1
   $force = isset($_GET['force']) && $_GET['force'] == '1';
@@ -341,7 +438,14 @@ try {
     ':serial' => $serial,
   ]);
 
-  echo ($stmt->rowCount() > 0) ? 'success' : 'failed';
+  if ($stmt->rowCount() > 0) {
+    // Log this successful write for rate limiting
+    $ins = $pdo->prepare("INSERT INTO inverter_write_log (serial) VALUES (:serial)");
+    $ins->execute([':serial' => $serial]);
+    echo 'success';
+  } else {
+    echo 'failed';
+  }
 } catch (Throwable $e) {
   echo 'failed';
 }
