@@ -262,7 +262,7 @@
 
         // Group entries by phone number
         result.data.forEach(entry => {
-          const phone = entry.Phone;
+          const phone = entry.phone;
           if (!phoneMap[phone]) {
             phoneMap[phone] = { count: 0, entries: [] };
           }
@@ -298,6 +298,7 @@
 
             const serial = entry.serial;
             const customer = entry.customer || "";
+            
 
 
             // Link the Serial to the new dealer.php (JSON workflow page)
