@@ -1,7 +1,7 @@
 <?php
 // write_toinverter.php
 // Combined UI + API for inverter writes.
-// Visit with GET (optionally ?serial=...&customer=...) to open the HTML UI.
+// Visit with GET (optionally ?serial=...&customer=...&appuser=...) to open the HTML UI.
 // POST JSON to the same URL (?serial=...) to queue commands.
 // Legacy support: GET ?serial=...&toinverter=_k=v__k2=v2_
 
@@ -59,7 +59,10 @@ if ($method === 'GET' && !$hasLegacy && !$isJsonReq) {
     .examples { margin-top: 14px; font-size: 12px; color: #4a5568; }
     .examples code { background: #edf2f7; padding: 2px 6px; border-radius: 4px; display: inline-block; }
     .locked { background: #edf2f7; color: #4a5568; }
-input[readonly] { background: #edf2f7; }
+    input[readonly] { background: #edf2f7; }
+
+    /* Verification panel */
+    #verify { margin-top:16px; padding:12px; border:1px solid #e2e8f0; border-radius:8px; }
   </style>
 </head>
 <body>
@@ -72,14 +75,14 @@ input[readonly] { background: #edf2f7; }
     <div class="card">
       <form id="settingsForm" autocomplete="off">
         <!-- identifiers -->
-<div class="row">
-  <label>Serial</label>
-  <input name="serial" id="serial" readonly class="locked" />
-</div>
-<div class="row">
-  <label>Customer</label>
-  <input name="Customer" id="customer" readonly class="locked" />
-</div>
+        <div class="row">
+          <label>Serial</label>
+          <input name="serial" id="serial" readonly class="locked" />
+        </div>
+        <div class="row">
+          <label>Customer</label>
+          <input name="Customer" id="customer" readonly class="locked" />
+        </div>
 
         <!-- typical numeric settings (add/remove as needed) -->
         <div class="row">
@@ -108,40 +111,89 @@ input[readonly] { background: #edf2f7; }
         </div>
       </div>
 
-        <div class="full actions">
-          <button class="btn primary" type="submit">Send to inverter</button>
-          <button class="btn ghost" type="button" onclick="history.back()">← Back</button>
-        </div>
+      <div class="full actions">
+        <button class="btn primary" type="submit">Send to inverter</button>
+        <button class="btn ghost" type="button" onclick="history.back()">← Back</button>
+      </div>
       </form>
 
       <div class="status" id="status"></div>
+
+      <!-- Verification panel (uses existing telemetry feed; no new PHP) -->
+      <div id="verify" style="display:none;">
+        <strong>Verification</strong>
+        <div id="verifyStatus">Waiting for device...</div>
+      </div>
     </div>
   </div>
 
   <script>
     const $ = (s) => document.querySelector(s);
     const qs = new URLSearchParams(location.search);
-    const serialFromUrl = qs.get('serial') || '';
+    const serialFromUrl   = qs.get('serial')   || '';
     const customerFromUrl = qs.get('customer') || '';
+    const appuserFromUrl  = qs.get('appuser')  || '';
 
     // Prefill header + inputs
     $('#serial').value = serialFromUrl;
     $('#customer').value = customerFromUrl;
     $('#hdr').textContent = (serialFromUrl ? `serial: ${serialFromUrl}` : 'No serial in URL');
 
-function buildJsonFromForm() {
-  const data = Object.fromEntries(new FormData($('#settingsForm')).entries());
-  // do not send serial/customer in the payload; serial goes in the URL,
-  // customer is informational and read-only
-  delete data.serial;
-  delete data.Customer;
-  for (const k of Object.keys(data)) {
-    if (data[k] === '') delete data[k];
-  }
-  return data;
-}
+    function buildJsonFromForm() {
+      const data = Object.fromEntries(new FormData($('#settingsForm')).entries());
+      // do not send serial/customer in the payload; serial goes in the URL,
+      // customer is informational and read-only
+      delete data.serial;
+      delete data.Customer;
+      for (const k of Object.keys(data)) {
+        if (data[k] === '') delete data[k];
+      }
+      return data;
+    }
 
+    // --- Verification logic (no new PHP) ---
+    // Polls the existing endpoint get_customer_data.php?appuser=... and looks for our serial.
+    // If the device checks in AFTER we sent the command, we show a ✅ note.
+    function showVerifyPanel(show) {
+      const panel = document.getElementById('verify');
+      panel.style.display = show ? 'block' : 'none';
+    }
 
+    function startVerification() {
+      if (!appuserFromUrl || !serialFromUrl) return; // need both to verify
+      showVerifyPanel(true);
+
+      const startedAt = Date.now();
+      let tries = 0;
+      const maxTries = 12; // ~1 min if interval is 5s
+
+      async function poll() {
+        tries++;
+        try {
+          const res = await fetch(`http://indexinformatics.in/get_customer_data.php?appuser=${encodeURIComponent(appuserFromUrl)}`);
+          const json = await res.json();
+          if (json.status === 'success' && Array.isArray(json.data)) {
+            const row = json.data.find(e => (e.Serial || e.serial) === serialFromUrl);
+            if (row) {
+              const ts = new Date(`${row.Date}T${row.Time}`);
+              const vs = document.getElementById('verifyStatus');
+              const faultText = (row.Fault === "0" || row.Fault === 0) ? "OK" : ("Fault " + row.Fault);
+              vs.textContent = `Last check-in: ${row.Date} ${row.Time} | Status: ${faultText} | Today: ${row.Today} kWh | Total: ${row.Total} kWh`;
+              if (!isNaN(ts) && ts.getTime() > startedAt) {
+                vs.textContent += " — ✅ Device has checked in after your change.";
+                return; // stop polling
+              }
+            }
+          }
+        } catch (e) {
+          // ignore and continue
+        }
+        if (tries < maxTries) setTimeout(poll, 5000);
+        else document.getElementById('verifyStatus').textContent += " — ⏱️ No new check-in yet.";
+      }
+      poll();
+    }
+    // --- end verification logic ---
 
     async function sendToInverter(e) {
       e.preventDefault();
@@ -161,6 +213,8 @@ function buildJsonFromForm() {
         const text = (await res.text()).trim();
         if (text === 'success') {
           $('#status').innerHTML = '<span class="ok">Success: command queued.</span>';
+          // kick off verification (only works if ?appuser=... is in the page URL)
+          startVerification();
         } else {
           $('#status').innerHTML = '<span class="err">Failed (' + text + ')</span>';
         }
@@ -254,10 +308,11 @@ $toinverterJson = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_
 
 // ---------- DB WRITE ----------
 try {
-  // TODO: replace with your real DB credentials
-$dsn  = 'mysql:host=database-1.cnq840u8mfa7.us-east-2.rds.amazonaws.com;dbname=dbsolar;charset=utf8mb4';
-$user = 'admin';
-$pass = 'zeroday3259';
+  // DB credentials
+  $dsn  = 'mysql:host=database-1.cnq840u8mfa7.us-east-2.rds.amazonaws.com;dbname=dbsolar;charset=utf8mb4';
+  $user = 'admin';
+  $pass = 'zeroday3259';
+
   $pdo  = new PDO($dsn, $user, $pass, [
     PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
     PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
