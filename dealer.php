@@ -298,7 +298,7 @@
 
 const serial   = entry.serial   || entry.Serial   || "";
 const customer = entry.customer || entry.Customer || "";
-const phone    = entry.phone    || entry.Phone    || "";
+
 
 
             // Link the Serial to the new dealer.php (JSON workflow page)
