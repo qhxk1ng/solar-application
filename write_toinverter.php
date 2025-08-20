@@ -84,7 +84,7 @@ if ($method === 'GET' && !$hasLegacy && !$isJsonReq) {
           <input name="Customer" id="customer" readonly class="locked" />
         </div>
 
-        <!-- user-editable settings (labels updated as you asked earlier) -->
+        <!-- user-editable settings -->
         <div class="row">
           <label>Mains Low Cut</label>
           <input name="mainslowcut" type="number" step="1" placeholder="e.g. 180">
@@ -207,31 +207,54 @@ if ($method === 'GET' && !$hasLegacy && !$isJsonReq) {
 
     // ---- Simple telemetry verification (no new PHP)
     function showVerifyPanel(show) { $('#verify').style.display = show ? 'block' : 'none'; }
+
     function startVerification() {
       if (!appuserFromUrl || !serialFromUrl) return;
       showVerifyPanel(true);
       const startedAt = Date.now();
       let tries = 0, maxTries = 12;
+
       (async function poll(){
         tries++;
         try {
           const res = await fetch(`http://indexinformatics.in/get_customer_data.php?appuser=${encodeURIComponent(appuserFromUrl)}`);
           const json = await res.json();
           if (json.status === 'success' && Array.isArray(json.data)) {
-            const row = json.data.find(e => (e.Serial || e.serial) === serialFromUrl);
+            // match serial with lower-case first, then fall back
+            const row = json.data.find(e => {
+              const s = e.serial || e.Serial || e.serialno || e.SerialNo || '';
+              return s === serialFromUrl;
+            });
             if (row) {
-              const ts = new Date(`${row.Date}T${row.Time}`);
-              const faultText = (row.Fault === "0" || row.Fault === 0) ? "OK" : ("Fault " + row.Fault);
-              $('#verifyStatus').textContent = `Last check-in: ${row.Date} ${row.Time} | Status: ${faultText} | Today: ${row.Today} kWh | Total: ${row.Total} kWh`;
+              // tolerate lower/upper case + missing seconds
+              const dateStrRaw = row.date || row.Date || '';
+              let timeStrRaw   = row.time || row.Time || '';
+              if (/^\d{2}:\d{2}$/.test(timeStrRaw)) timeStrRaw += ':00';
+
+              const todayVal = (row.today ?? row.Today ?? '');
+              const totalVal = (row.total ?? row.Total ?? '');
+              const faultVal = (row.fault ?? row.Fault ?? 0);
+
+              // Build timestamp only if both parts exist
+              const hasTs = dateStrRaw && timeStrRaw;
+              const ts = hasTs ? new Date(`${dateStrRaw}T${timeStrRaw}`) : new Date('Invalid');
+
+              const vs = document.getElementById('verifyStatus');
+              const faultText = (+faultVal === 0) ? 'OK' : `Fault ${faultVal}`;
+
+              vs.textContent =
+                `Last check-in: ${dateStrRaw || '—'} ${timeStrRaw || '—'} | ` +
+                `Status: ${faultText} | Today: ${todayVal || '—'} kWh | Total: ${totalVal || '—'} kWh`;
+
               if (!isNaN(ts) && ts.getTime() > startedAt) {
-                $('#verifyStatus').textContent += " — ✅ Device has checked in after your change.";
+                vs.textContent += " — ✅ Device has checked in after your change.";
                 return; // stop polling
               }
             }
           }
         } catch(e){}
         if (tries < maxTries) setTimeout(poll, 5000);
-        else $('#verifyStatus').textContent += " — ⏱️ No new check-in yet.";
+        else document.getElementById('verifyStatus').textContent += " — ⏱️ No new check-in yet.";
       })();
     }
 
@@ -257,12 +280,11 @@ if ($method === 'GET' && !$hasLegacy && !$isJsonReq) {
         if (text === 'success') {
           $('#status').innerHTML = '<span class="ok">Success: command queued.</span>';
           // track locally and enforce client cooldown if window is now full
-          const logs = pushLog(Date.now());
+          pushLog(Date.now());
           const rem = nextAllowedMs();
           if (rem > 0) startCooldown(rem);
           startVerification();
         } else if (text.startsWith('rate_limited')) {
-          // server replied "rate_limited[:seconds]"
           const parts = text.split(':');
           const seconds = parts[1] ? parseInt(parts[1], 10) : 300;
           startCooldown(seconds * 1000);
