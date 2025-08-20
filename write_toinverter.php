@@ -33,9 +33,6 @@ if ($method === 'GET' && !$hasLegacy && !$isJsonReq) {
       --text-color: #2D3748;
       --light-gray: #F7FAFC;
       --gray: #E2E8F0;
-      --online-color: #38A169;
-      --offline-color: #E53E3E;
-      --fault-color: #DD6B20;
     }
     * { box-sizing: border-box; font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif; }
     body { margin: 0; background: var(--light-gray); color: var(--text-color); padding: 20px; }
@@ -54,14 +51,10 @@ if ($method === 'GET' && !$hasLegacy && !$isJsonReq) {
     .status { margin-top: 12px; font-weight: 600; min-height: 1.25rem; }
     .ok { color: #16a34a; }
     .err { color: #dc2626; }
-    .hint { font-size: 12px; color: #718096; }
     @media (max-width: 768px) { form { grid-template-columns: 1fr; } }
     .locked { background: #edf2f7; color: #4a5568; }
     input[readonly] { background: #edf2f7; }
 
-    /* Verification + rate-limit panel */
-    #verify { margin-top:16px; padding:12px; border:1px solid #e2e8f0; border-radius:8px; }
-    #cooldown { margin-top:8px; font-weight:600; color:#6b7280; }
     .disabled { opacity:.6; pointer-events:none; }
   </style>
 </head>
@@ -118,11 +111,9 @@ if ($method === 'GET' && !$hasLegacy && !$isJsonReq) {
 
       <div class="status" id="status"></div>
 
-      <!-- Verification + rate limit display -->
-      <div id="verify" style="display:none;">
-        <strong>Verification</strong>
-        <div id="verifyStatus">Waiting for device...</div>
-        <div id="cooldown" style="display:none;">You can send again in <span id="cooldownTimer">05:00</span></div>
+      <!-- NEW: visible cooldown timer box -->
+      <div id="cooldownBox" style="margin-top:8px; font-weight:600; display:none;">
+        Next submission in <span id="cooldownText">05:10</span>
       </div>
     </div>
   </div>
@@ -132,14 +123,16 @@ if ($method === 'GET' && !$hasLegacy && !$isJsonReq) {
     const qs = new URLSearchParams(location.search);
     const serialFromUrl   = qs.get('serial')   || '';
     const customerFromUrl = qs.get('customer') || '';
-    const appuserFromUrl  = qs.get('appuser')  || '';
 
     // Prefill header + inputs
     $('#serial').value = serialFromUrl;
     $('#customer').value = customerFromUrl;
     $('#hdr').textContent = (serialFromUrl ? `serial: ${serialFromUrl}` : 'No serial in URL');
 
-    // ---- Build payload from form (unchanged)
+    // Settings keys we count for the 2-change rule
+    const SETTINGS_KEYS = ['mainslowcut','mainshighcut','flowcut','fhighcut','islanddelay','restartdelay'];
+
+    // ---- Build payload from form
     function buildJsonFromForm() {
       const data = Object.fromEntries(new FormData($('#settingsForm')).entries());
       delete data.serial;   // serial in URL
@@ -149,6 +142,26 @@ if ($method === 'GET' && !$hasLegacy && !$isJsonReq) {
       }
       return data;
     }
+
+    // ---- Client-side: enforce max 2 fields filled
+    function countSelectedSettings() {
+      const data = buildJsonFromForm();
+      return SETTINGS_KEYS.reduce((n,k) => n + (k in data ? 1 : 0), 0);
+    }
+    function updateLimitUI() {
+      const filled = countSelectedSettings();
+      if (filled > 2) {
+        $('#status').innerHTML = '<span class="err">Only 2 inputs can be done at a time.</span>';
+        $('#sendBtn').classList.add('disabled');
+      } else {
+        if ($('#sendBtn').classList.contains('disabled')) $('#sendBtn').classList.remove('disabled');
+        if ($('#status').textContent.includes('Only 2 inputs')) $('#status').textContent = '';
+      }
+    }
+    SETTINGS_KEYS.forEach(k => {
+      const el = document.querySelector(`[name="${k}"]`);
+      if (el) el.addEventListener('input', updateLimitUI);
+    });
 
     // ---- Local rate-limit helper (client) — survives reloads via localStorage
     const WINDOW_MS = 5 * 60 * 1000;
@@ -171,99 +184,71 @@ if ($method === 'GET' && !$hasLegacy && !$isJsonReq) {
       return rem > 0 ? rem : 0;
     }
 
-    // ---- Countdown UI
-    let countdownTimerId = null;
+    // ---- NEW: fixed 5:10 cooldown handling (visible timer + persistence)
+    const FIXED_COOLDOWN_MS = (5 * 60 + 10) * 1000; // 5 min 10 sec = 310000 ms
+    const CD_KEY = `cooldown_until_${serialFromUrl}`;
+
     function formatMMSS(ms) {
       const s = Math.max(0, Math.floor(ms / 1000));
       const m = Math.floor(s / 60).toString().padStart(2,'0');
       const ss = (s % 60).toString().padStart(2,'0');
       return `${m}:${ss}`;
     }
+
+    let countdownTimerId = null;
     function startCooldown(ms) {
       if (!ms) return stopCooldown();
-      $('#verify').style.display = 'block';
-      $('#cooldown').style.display = 'block';
-      $('#sendBtn').classList.add('disabled');
       const end = Date.now() + ms;
+      // persist end time so reloads keep the timer
+      try { localStorage.setItem(CD_KEY, String(end)); } catch {}
+      $('#sendBtn').classList.add('disabled');
+      $('#cooldownBox').style.display = 'block';
+      $('#cooldownText').textContent = formatMMSS(ms);
+
       function tick() {
         const left = end - Date.now();
-        $('#cooldownTimer').textContent = formatMMSS(left);
         if (left <= 0) { stopCooldown(); return; }
+        $('#cooldownText').textContent = formatMMSS(left);
         countdownTimerId = setTimeout(tick, 500);
       }
       tick();
     }
+
     function stopCooldown() {
-      $('#cooldown').style.display = 'none';
       $('#sendBtn').classList.remove('disabled');
+      $('#cooldownBox').style.display = 'none';
+      try { localStorage.removeItem(CD_KEY); } catch {}
       if (countdownTimerId) { clearTimeout(countdownTimerId); countdownTimerId = null; }
     }
 
-    // On load, if we already hit the client-side window, show remaining countdown
-    (function initCooldownOnLoad(){
-      const rem = nextAllowedMs();
-      if (rem > 0) startCooldown(rem);
+    // On load: apply 5:10 fixed cooldown if still active; else fall back to existing local window
+    (function initOnLoad(){
+      updateLimitUI();
+      let endStr = null;
+      try { endStr = localStorage.getItem(CD_KEY); } catch {}
+      const end = endStr ? parseInt(endStr, 10) : 0;
+      const left = end ? (end - Date.now()) : 0;
+      if (left > 0) {
+        startCooldown(left);
+      } else {
+        const rem = nextAllowedMs();
+        if (rem > 0) startCooldown(rem);
+      }
     })();
-
-    // ---- Simple telemetry verification (no new PHP)
-    function showVerifyPanel(show) { $('#verify').style.display = show ? 'block' : 'none'; }
-
-    function startVerification() {
-      if (!appuserFromUrl || !serialFromUrl) return;
-      showVerifyPanel(true);
-      const startedAt = Date.now();
-      let tries = 0, maxTries = 12;
-
-      (async function poll(){
-        tries++;
-        try {
-          const res = await fetch(`http://indexinformatics.in/get_customer_data.php?appuser=${encodeURIComponent(appuserFromUrl)}`);
-          const json = await res.json();
-          if (json.status === 'success' && Array.isArray(json.data)) {
-            // match serial with lower-case first, then fall back
-            const row = json.data.find(e => {
-              const s = e.serial || e.Serial || e.serialno || e.SerialNo || '';
-              return s === serialFromUrl;
-            });
-            if (row) {
-              // tolerate lower/upper case + missing seconds
-              const dateStrRaw = row.date || row.Date || '';
-              let timeStrRaw   = row.time || row.Time || '';
-              if (/^\d{2}:\d{2}$/.test(timeStrRaw)) timeStrRaw += ':00';
-
-              const todayVal = (row.today ?? row.Today ?? '');
-              const totalVal = (row.total ?? row.Total ?? '');
-              const faultVal = (row.fault ?? row.Fault ?? 0);
-
-              // Build timestamp only if both parts exist
-              const hasTs = dateStrRaw && timeStrRaw;
-              const ts = hasTs ? new Date(`${dateStrRaw}T${timeStrRaw}`) : new Date('Invalid');
-
-              const vs = document.getElementById('verifyStatus');
-              const faultText = (+faultVal === 0) ? 'OK' : `Fault ${faultVal}`;
-
-              vs.textContent =
-                `Last check-in: ${dateStrRaw || '—'} ${timeStrRaw || '—'} | ` +
-                `Status: ${faultText} | Today: ${todayVal || '—'} kWh | Total: ${totalVal || '—'} kWh`;
-
-              if (!isNaN(ts) && ts.getTime() > startedAt) {
-                vs.textContent += " — ✅ Device has checked in after your change.";
-                return; // stop polling
-              }
-            }
-          }
-        } catch(e){}
-        if (tries < maxTries) setTimeout(poll, 5000);
-        else document.getElementById('verifyStatus').textContent += " — ⏱️ No new check-in yet.";
-      })();
-    }
 
     // ---- Submit handler
     async function sendToInverter(e) {
       e.preventDefault();
       if ($('#sendBtn').classList.contains('disabled')) return;
+
       const serial = ($('#serial').value || '').trim();
       if (!serial) { $('#status').innerHTML = '<span class="err">serial is required.</span>'; return; }
+
+      // Block submit if more than 2 settings selected
+      if (countSelectedSettings() > 2) {
+        $('#status').innerHTML = '<span class="err">Only 2 inputs can be done at a time.</span>';
+        return;
+      }
 
       let payload;
       try { payload = buildJsonFromForm(); }
@@ -279,17 +264,17 @@ if ($method === 'GET' && !$hasLegacy && !$isJsonReq) {
 
         if (text === 'success') {
           $('#status').innerHTML = '<span class="ok">Success: command queued.</span>';
-          // track locally and enforce client cooldown if window is now full
+          // Start fixed 5:10 cooldown (overrides local-window logic)
+          startCooldown(FIXED_COOLDOWN_MS);
+          // still log locally for your existing window logic
           pushLog(Date.now());
-          const rem = nextAllowedMs();
-          if (rem > 0) startCooldown(rem);
-          startVerification();
+        } else if (text === 'too_many_changes') {
+          $('#status').innerHTML = '<span class="err">Only 2 inputs can be done at a time.</span>';
         } else if (text.startsWith('rate_limited')) {
           const parts = text.split(':');
           const seconds = parts[1] ? parseInt(parts[1], 10) : 300;
           startCooldown(seconds * 1000);
           $('#status').innerHTML = '<span class="err">Rate limit: please wait before sending more changes.</span>';
-          $('#verify').style.display = 'block';
         } else {
           $('#status').innerHTML = '<span class="err">Failed (' + text + ')</span>';
         }
@@ -373,6 +358,17 @@ foreach ($payload as $k => $v) {
   if (in_array($k, $numericKeys, true) && is_numeric($payload[$k])) {
     $payload[$k] = 0 + $payload[$k];
   }
+}
+
+// ---------- NEW: enforce at most 2 setting changes per request ----------
+$settingKeysLimit = ['mainslowcut','mainshighcut','flowcut','fhighcut','islanddelay','restartdelay'];
+$changedCount = 0;
+foreach ($settingKeysLimit as $k) {
+  if (array_key_exists($k, $payload)) $changedCount++;
+}
+if ($changedCount > 2) {
+  echo 'too_many_changes';
+  exit;
 }
 
 // Attach a server timestamp (useful for device-side freshness checks)
