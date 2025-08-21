@@ -7,7 +7,7 @@
   <style>
     :root{
       --primary:#6C63FF; --primaryLight:rgba(108,99,255,.1);
-      --text:#2D3748; --bg:#F7FAFC; --gray:#E2E8F0; --danger:#E53E3E;
+      --text:#2D3748; --bg:#F7FAFC; --gray:#E2E8F0; --danger:#E53E3E; --success:#38A169;
     }
     *{box-sizing:border-box;font-family:'Segoe UI',-apple-system,BlinkMacSystemFont,sans-serif}
     body{margin:0;background:var(--bg);color:var(--text);padding:20px}
@@ -21,7 +21,8 @@
     tr:last-child td{border-bottom:none}
     .btn{display:inline-block;padding:8px 12px;border-radius:8px;border:0;background:var(--primary);color:#fff;text-decoration:none;font-weight:600;cursor:pointer;margin-right:6px}
     .btn-gray{background:#edf2f7;color:#2D3748}
-    .topinfo{text-align:center;font-weight:500;margin:12px 0}
+    .status-online{color:var(--success);font-weight:600}
+    .status-offline{color:var(--danger);font-weight:600}
     @media(max-width:768px){th,td{padding:8px;font-size:14px}}
   </style>
 </head>
@@ -43,6 +44,7 @@
           <th>Fault</th>
           <th>Today (kWh)</th>
           <th>Total (kWh)</th>
+          <th>Status</th>
           <th>Actions</th>
         </tr>
       </thead>
@@ -77,9 +79,11 @@
       const today    = parseFloat(e.Today || 0) || 0;
       const total    = parseFloat(e.Total || 0) || 0;
 
+      // 👇 Use the correct field your API provides (here I assume "status")
+      const isOnline = (e.status==1 || e.status==="online");
+
       sumToday += today; sumTotal += total;
 
-      // Buttons near Total: Graph and Change
       const graphHref = `dashboard.php?serial=${encodeURIComponent(serial)}`;
       const changeHref = `write_toinverter.php?serial=${encodeURIComponent(serial)}&customer=${encodeURIComponent(customer)}&appuser=${encodeURIComponent(appuser)}`;
 
@@ -92,6 +96,9 @@
         <td>${fault}</td>
         <td>${today.toFixed(2)}</td>
         <td>${total.toFixed(2)}</td>
+        <td class="${isOnline ? 'status-online' : 'status-offline'}">
+          ${isOnline ? 'Online' : 'Offline'}
+        </td>
         <td>
           <a class="btn btn-gray" href="${graphHref}">Graph</a>
           <a class="btn" href="${changeHref}">Change</a>
@@ -109,11 +116,12 @@
       <td>${sumToday.toFixed(2)}</td>
       <td>${sumTotal.toFixed(2)}</td>
       <td>-</td>
+      <td>-</td>
     `;
     tbody.appendChild(tr);
 
   }catch(err){
-    tbody.innerHTML = `<tr><td colspan="8" style="color:var(--danger);text-align:center;padding:24px">Error loading data.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="9" style="color:var(--danger);text-align:center;padding:24px">Error loading data.</td></tr>`;
   }
 })();
 </script>
