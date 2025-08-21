@@ -54,75 +54,110 @@
 </div>
 
 <script>
-(async function(){
-  const qs = new URLSearchParams(location.search);
-  const phone   = qs.get('phone')   || '';
-  const appuser = qs.get('appuser') || '';
-  const hdr = document.getElementById('hdr');
-  if(!phone){ hdr.textContent = 'Missing phone.'; return; }
+(function(){
+  // Robust parser: handles Date/Time or date/time, dd/mm/yyyy or yyyy-mm-dd, and missing seconds
+  function parseDeviceDate(entry){
+    const dRaw = entry.date || entry.Date || '';
+    let tRaw   = entry.time || entry.Time || '';
 
-  hdr.textContent = `Phone: ${phone}`;
+    if(!dRaw) return new Date('Invalid');
 
-  const tbody = document.querySelector('#tbl tbody');
+    // normalize date to yyyy-mm-dd
+    let yyyy, mm, dd;
+    if(dRaw.includes('/')){ // dd/mm/yyyy
+      const [d,m,y] = dRaw.split('/');
+      dd = d; mm = m; yyyy = y;
+    }else{ // assume yyyy-mm-dd
+      [yyyy, mm, dd] = dRaw.split('-');
+    }
+    if(yyyy && yyyy.length === 2) yyyy = '20' + yyyy;
 
-  try{
-    const r = await fetch(`http://indexinformatics.in/get_customer_data.php?phone=${encodeURIComponent(phone)}`);
-    const j = await r.json();
-    if(j.status!=='success' || !Array.isArray(j.data)) throw new Error('No data');
+    // pad seconds if missing
+    if(tRaw){
+      const p = tRaw.split(':');
+      const h = p[0] || '00';
+      const m = p[1] || '00';
+      const s = p[2] || '00';
+      tRaw = `${h}:${m}:${s}`;
+    }else{
+      tRaw = '00:00:00';
+    }
 
-    let n=1, sumToday=0, sumTotal=0;
-    j.data.forEach(e=>{
-      const serial   = e.serial || e.Serial || '';
-      const customer = e.customer || e.Customer || '';
-      const capacity = parseFloat(e.model) || 0;
-      const fault    = parseInt(e.Fault || 0,10) || 0;
-      const today    = parseFloat(e.Today || 0) || 0;
-      const total    = parseFloat(e.Total || 0) || 0;
+    // Treat as local time; if your API is UTC, append 'Z' instead.
+    return new Date(`${yyyy}-${mm}-${dd}T${tRaw}`);
+  }
 
-      // 👇 Use the correct field your API provides (here I assume "status")
-      const isOnline = (e.status==1 || e.status==="online");
+  (async function(){
+    const qs = new URLSearchParams(location.search);
+    const phone   = qs.get('phone')   || '';
+    const appuser = qs.get('appuser') || '';
+    const hdr = document.getElementById('hdr');
+    if(!phone){ hdr.textContent = 'Missing phone.'; return; }
+    hdr.textContent = `Phone: ${phone}`;
 
-      sumToday += today; sumTotal += total;
+    const tbody = document.querySelector('#tbl tbody');
 
-      const graphHref = `dashboard.php?serial=${encodeURIComponent(serial)}`;
-      const changeHref = `write_toinverter.php?serial=${encodeURIComponent(serial)}&customer=${encodeURIComponent(customer)}&appuser=${encodeURIComponent(appuser)}`;
+    try{
+      const r = await fetch(`http://indexinformatics.in/get_customer_data.php?phone=${encodeURIComponent(phone)}`);
+      const j = await r.json();
+      if(j.status!=='success' || !Array.isArray(j.data)) throw new Error('No data');
 
+      let n=1, sumToday=0, sumTotal=0;
+      j.data.forEach(e=>{
+        const serial   = e.serial || e.Serial || '';
+        const customer = e.customer || e.Customer || '';
+        const capacity = parseFloat(e.model) || 0;
+        const fault    = parseInt(e.Fault || 0,10) || 0;
+        const today    = parseFloat(e.Today || 0) || 0;
+        const total    = parseFloat(e.Total || 0) || 0;
+
+        sumToday += today; sumTotal += total;
+
+        // ✅ Compute online/offline from timestamp (≤ 5 minutes = Online)
+        const ts = parseDeviceDate(e);
+        const diffMins = (Date.now() - ts.getTime()) / 60000;
+        const isOnline = !isNaN(ts.getTime()) && diffMins <= 5;
+
+        const graphHref  = `dashboard.php?serial=${encodeURIComponent(serial)}`;
+        const changeHref = `write_toinverter.php?serial=${encodeURIComponent(serial)}&customer=${encodeURIComponent(customer)}&appuser=${encodeURIComponent(appuser)}`;
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${n++}</td>
+          <td>${serial}</td>
+          <td>${customer}</td>
+          <td>${capacity.toFixed(2)}</td>
+          <td>${fault}</td>
+          <td>${today.toFixed(2)}</td>
+          <td>${total.toFixed(2)}</td>
+          <td class="${isOnline ? 'status-online' : 'status-offline'}">
+            ${isOnline ? 'Online' : 'Offline'}
+          </td>
+          <td>
+            <a class="btn btn-gray" href="${graphHref}">Graph</a>
+            <a class="btn" href="${changeHref}">Change</a>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      // Totals row (no links)
       const tr = document.createElement('tr');
+      tr.style.background = 'var(--primaryLight)';
+      tr.style.fontWeight = '600';
       tr.innerHTML = `
-        <td>${n++}</td>
-        <td>${serial}</td>
-        <td>${customer}</td>
-        <td>${capacity.toFixed(2)}</td>
-        <td>${fault}</td>
-        <td>${today.toFixed(2)}</td>
-        <td>${total.toFixed(2)}</td>
-        <td class="${isOnline ? 'status-online' : 'status-offline'}">
-          ${isOnline ? 'Online' : 'Offline'}
-        </td>
-        <td>
-          <a class="btn btn-gray" href="${graphHref}">Graph</a>
-          <a class="btn" href="${changeHref}">Change</a>
-        </td>
+        <td>Total</td><td>-</td><td>-</td><td>-</td><td>-</td>
+        <td>${sumToday.toFixed(2)}</td>
+        <td>${sumTotal.toFixed(2)}</td>
+        <td>-</td>
+        <td>-</td>
       `;
       tbody.appendChild(tr);
-    });
 
-    // Totals row (no links)
-    const tr = document.createElement('tr');
-    tr.style.background = 'var(--primaryLight)';
-    tr.style.fontWeight = '600';
-    tr.innerHTML = `
-      <td>Total</td><td>-</td><td>-</td><td>-</td><td>-</td>
-      <td>${sumToday.toFixed(2)}</td>
-      <td>${sumTotal.toFixed(2)}</td>
-      <td>-</td>
-      <td>-</td>
-    `;
-    tbody.appendChild(tr);
-
-  }catch(err){
-    tbody.innerHTML = `<tr><td colspan="9" style="color:var(--danger);text-align:center;padding:24px">Error loading data.</td></tr>`;
-  }
+    }catch(err){
+      tbody.innerHTML = `<tr><td colspan="9" style="color:var(--danger);text-align:center;padding:24px">Error loading data.</td></tr>`;
+    }
+  })();
 })();
 </script>
 </body>
