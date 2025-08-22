@@ -1,9 +1,12 @@
 <?php
 // write_toinverter.php
-// Combined UI + API for inverter writes.
-// Visit with GET (optionally ?serial=...&customer=...&appuser=...) to open the HTML UI.
-// POST JSON to the same URL (?serial=...) to queue commands.
+// UI + API + MCU pull/ack in one file.
+// UI: GET (optionally ?serial=...&customer=...&appuser=...)
+// Queue command: POST JSON to ?serial=...
 // Legacy support: GET ?serial=...&toinverter=_k=v__k2=v2_
+// MCU endpoints (same file):
+//   - GET  ?serial=...&op=pull  → returns pending command or null
+//   - POST ?serial=...&op=ack   → clears pending command after applying
 
 // ---------- ROUTING: decide UI vs API ----------
 $method  = $_SERVER['REQUEST_METHOD'] ?? 'GET';
@@ -17,8 +20,80 @@ $looksJson = ($rawBody !== false && $rawBody !== '' && ltrim((string)$rawBody) !
 $hasLegacy = isset($_GET['toinverter']);
 $isJsonReq = (strpos($ct, 'application/json') !== false) || $looksJson;
 
-// Serve UI when it's a normal GET without legacy write attempt, regardless of query params like serial/customer.
+// ---------- COMMON: allow CORS for fetch/XHR ----------
+header('Access-Control-Allow-Origin: *');
+header('Access-Control-Allow-Methods: POST, GET, OPTIONS');
+header('Access-Control-Allow-Headers: Content-Type');
+
+if ($method === 'OPTIONS') { http_response_code(204); exit; }
+
+// ---------- COMMON: serial required for API modes ----------
+$serial = isset($_GET['serial']) ? trim($_GET['serial']) : '';
+
+// ---------- MCU OPERATIONS (same file, no new PHP) ----------
+$op = isset($_GET['op']) ? $_GET['op'] : '';
+if ($op === 'pull' || $op === 'ack') {
+  header('Content-Type: application/json; charset=utf-8');
+  if ($serial === '') { echo json_encode(['status'=>'error','error'=>'missing serial']); exit; }
+
+  try {
+    // DB creds
+    $dsn  = 'mysql:host=database-1.cnq840u8mfa7.us-east-2.rds.amazonaws.com;dbname=dbsolar;charset=utf8mb4';
+    $user = 'admin';
+    $pass = 'zeroday3259';
+
+    $pdo  = new PDO($dsn, $user, $pass, [
+      PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+      PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+    ]);
+
+    if ($op === 'pull') {
+      // MCU asks for pending command
+      $q = $pdo->prepare('SELECT toinverter FROM inverter_data_now WHERE serial=:s');
+      $q->execute([':s'=>$serial]);
+      $row = $q->fetch();
+
+      $cmd = null;
+      if ($row && array_key_exists('toinverter', $row)) {
+        $trim = trim((string)$row['toinverter']);
+        if ($trim !== '' && $trim !== '{}' && strcasecmp($trim,'null') !== 0) {
+          $dec = json_decode($trim, true);
+          if (json_last_error() === JSON_ERROR_NONE && is_array($dec)) {
+            $cmd = $dec;
+          }
+        }
+      }
+
+      // optional stamp: when device checked in
+      $pdo->prepare('UPDATE inverter_data_now SET last_checkin_ts = NOW() WHERE serial=:s')
+          ->execute([':s'=>$serial]);
+
+      echo json_encode(['status'=>'ok','command'=>$cmd], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+      exit;
+    }
+
+    if ($op === 'ack') {
+      if ($method !== 'POST') { http_response_code(405); echo json_encode(['status'=>'error','error'=>'method not allowed']); exit; }
+
+      // MCU confirms it applied command → clear
+      $pdo->prepare('UPDATE inverter_data_now SET toinverter="{}", last_applied_ts = NOW() WHERE serial=:s')
+          ->execute([':s'=>$serial]);
+
+      echo json_encode(['status'=>'ok'], JSON_UNESCAPED_UNICODE);
+      exit;
+    }
+
+  } catch (Throwable $e) {
+    echo json_encode(['status'=>'error','error'=>'db']); // keep terse
+    exit;
+  }
+}
+
+// ---------- UI MODE ----------
 if ($method === 'GET' && !$hasLegacy && !$isJsonReq) {
+  $customer = isset($_GET['customer']) ? htmlspecialchars($_GET['customer']) : '';
+  $appuser  = isset($_GET['appuser'])  ? htmlspecialchars($_GET['appuser'])  : '';
+  $serialH  = htmlspecialchars($serial);
   ?>
 <!doctype html>
 <html lang="en">
@@ -33,6 +108,9 @@ if ($method === 'GET' && !$hasLegacy && !$isJsonReq) {
       --text-color: #2D3748;
       --light-gray: #F7FAFC;
       --gray: #E2E8F0;
+      --online-color: #38A169;
+      --offline-color: #E53E3E;
+      --fault-color: #DD6B20;
     }
     * { box-sizing: border-box; font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif; }
     body { margin: 0; background: var(--light-gray); color: var(--text-color); padding: 20px; }
@@ -51,10 +129,10 @@ if ($method === 'GET' && !$hasLegacy && !$isJsonReq) {
     .status { margin-top: 12px; font-weight: 600; min-height: 1.25rem; }
     .ok { color: #16a34a; }
     .err { color: #dc2626; }
-    @media (max-width: 768px) { form { grid-template-columns: 1fr; } }
     .locked { background: #edf2f7; color: #4a5568; }
     input[readonly] { background: #edf2f7; }
-
+    #verify { margin-top:16px; padding:12px; border:1px solid #e2e8f0; border-radius:8px; }
+    #cooldown { margin-top:8px; font-weight:600; color:#6b7280; }
     .disabled { opacity:.6; pointer-events:none; }
   </style>
 </head>
@@ -67,17 +145,16 @@ if ($method === 'GET' && !$hasLegacy && !$isJsonReq) {
 
     <div class="card">
       <form id="settingsForm" autocomplete="off">
-        <!-- identifiers -->
         <div class="row">
           <label>Serial</label>
-          <input name="serial" id="serial" readonly class="locked" />
+          <input name="serial" id="serial" value="<?php echo $serialH; ?>" readonly class="locked" />
         </div>
         <div class="row">
           <label>Customer</label>
-          <input name="Customer" id="customer" readonly class="locked" />
+          <input name="Customer" id="customer" value="<?php echo $customer; ?>" readonly class="locked" />
         </div>
 
-        <!-- user-editable settings -->
+        <!-- Editable fields (labels per your spec) -->
         <div class="row">
           <label>Mains Low Cut</label>
           <input name="mainslowcut" type="number" step="1" placeholder="e.g. 180">
@@ -111,144 +188,107 @@ if ($method === 'GET' && !$hasLegacy && !$isJsonReq) {
 
       <div class="status" id="status"></div>
 
-      <!-- NEW: visible cooldown timer box -->
-      <div id="cooldownBox" style="margin-top:8px; font-weight:600; display:none;">
-        Next submission in <span id="cooldownText">05:10</span>
+      <div id="verify" style="display:none;">
+        <strong>Verification</strong>
+        <div id="verifyStatus">Waiting for device...</div>
+        <div id="cooldown" style="display:none;">You can send again in <span id="cooldownTimer">05:00</span></div>
       </div>
     </div>
   </div>
 
   <script>
-    const $ = (s) => document.querySelector(s);
+    const $ = s => document.querySelector(s);
     const qs = new URLSearchParams(location.search);
     const serialFromUrl   = qs.get('serial')   || '';
     const customerFromUrl = qs.get('customer') || '';
+    const appuserFromUrl  = qs.get('appuser')  || '';
 
-    // Prefill header + inputs
-    $('#serial').value = serialFromUrl;
-    $('#customer').value = customerFromUrl;
-    $('#hdr').textContent = (serialFromUrl ? `serial: ${serialFromUrl}` : 'No serial in URL');
+    $('#hdr').textContent = serialFromUrl ? `serial: ${serialFromUrl}` : 'No serial in URL';
 
-    // Settings keys we count for the 2-change rule
-    const SETTINGS_KEYS = ['mainslowcut','mainshighcut','flowcut','fhighcut','islanddelay','restartdelay'];
-
-    // ---- Build payload from form
     function buildJsonFromForm() {
       const data = Object.fromEntries(new FormData($('#settingsForm')).entries());
-      delete data.serial;   // serial in URL
+      delete data.serial;   // serial goes in URL
       delete data.Customer; // display-only
-      for (const k of Object.keys(data)) {
-        if (data[k] === '') delete data[k];
-      }
+      for (const k of Object.keys(data)) if (data[k] === '') delete data[k];
       return data;
     }
 
-    // ---- Client-side: enforce max 2 fields filled
-    function countSelectedSettings() {
-      const data = buildJsonFromForm();
-      return SETTINGS_KEYS.reduce((n,k) => n + (k in data ? 1 : 0), 0);
-    }
-    function updateLimitUI() {
-      const filled = countSelectedSettings();
-      if (filled > 2) {
-        $('#status').innerHTML = '<span class="err">Only 2 inputs can be done at a time.</span>';
-        $('#sendBtn').classList.add('disabled');
-      } else {
-        if ($('#sendBtn').classList.contains('disabled')) $('#sendBtn').classList.remove('disabled');
-        if ($('#status').textContent.includes('Only 2 inputs')) $('#status').textContent = '';
-      }
-    }
-    SETTINGS_KEYS.forEach(k => {
-      const el = document.querySelector(`[name="${k}"]`);
-      if (el) el.addEventListener('input', updateLimitUI);
-    });
-
-    // ---- Local rate-limit helper (client) — survives reloads via localStorage
+    // Client-only cooldown (5 minutes) to match MCU cadence
     const WINDOW_MS = 5 * 60 * 1000;
-    const MAX_WRITES = 2;
-    function getKey() { return `wrlogs_${serialFromUrl}`; }
-    function getLogs() {
-      try { return (JSON.parse(localStorage.getItem(getKey())) || []).filter(t => Date.now() - t < WINDOW_MS); }
-      catch { return []; }
-    }
-    function pushLog(ts) {
-      const logs = getLogs(); logs.push(ts);
-      localStorage.setItem(getKey(), JSON.stringify(logs));
-      return logs;
-    }
-    function nextAllowedMs() {
-      const logs = getLogs();
-      if (logs.length < MAX_WRITES) return 0;
-      const oldest = logs[0];
-      const rem = WINDOW_MS - (Date.now() - oldest);
-      return rem > 0 ? rem : 0;
-    }
-
-    // ---- NEW: fixed 5:10 cooldown handling (visible timer + persistence)
-    const FIXED_COOLDOWN_MS = (5 * 60 + 10) * 1000; // 5 min 10 sec = 310000 ms
-    const CD_KEY = `cooldown_until_${serialFromUrl}`;
-
-    function formatMMSS(ms) {
-      const s = Math.max(0, Math.floor(ms / 1000));
-      const m = Math.floor(s / 60).toString().padStart(2,'0');
-      const ss = (s % 60).toString().padStart(2,'0');
-      return `${m}:${ss}`;
-    }
-
-    let countdownTimerId = null;
     function startCooldown(ms) {
       if (!ms) return stopCooldown();
-      const end = Date.now() + ms;
-      // persist end time so reloads keep the timer
-      try { localStorage.setItem(CD_KEY, String(end)); } catch {}
+      $('#verify').style.display = 'block';
+      $('#cooldown').style.display = 'block';
       $('#sendBtn').classList.add('disabled');
-      $('#cooldownBox').style.display = 'block';
-      $('#cooldownText').textContent = formatMMSS(ms);
-
-      function tick() {
+      const end = Date.now() + ms;
+      (function tick(){
         const left = end - Date.now();
+        const s = Math.max(0, Math.floor(left/1000));
+        const mm = String(Math.floor(s/60)).padStart(2,'0');
+        const ss = String(s%60).padStart(2,'0');
+        $('#cooldownTimer').textContent = `${mm}:${ss}`;
         if (left <= 0) { stopCooldown(); return; }
-        $('#cooldownText').textContent = formatMMSS(left);
-        countdownTimerId = setTimeout(tick, 500);
-      }
-      tick();
+        setTimeout(tick, 500);
+      })();
     }
-
     function stopCooldown() {
+      $('#cooldown').style.display = 'none';
       $('#sendBtn').classList.remove('disabled');
-      $('#cooldownBox').style.display = 'none';
-      try { localStorage.removeItem(CD_KEY); } catch {}
-      if (countdownTimerId) { clearTimeout(countdownTimerId); countdownTimerId = null; }
     }
 
-    // On load: apply 5:10 fixed cooldown if still active; else fall back to existing local window
-    (function initOnLoad(){
-      updateLimitUI();
-      let endStr = null;
-      try { endStr = localStorage.getItem(CD_KEY); } catch {}
-      const end = endStr ? parseInt(endStr, 10) : 0;
-      const left = end ? (end - Date.now()) : 0;
-      if (left > 0) {
-        startCooldown(left);
-      } else {
-        const rem = nextAllowedMs();
-        if (rem > 0) startCooldown(rem);
-      }
-    })();
+    function showVerifyPanel(show) { $('#verify').style.display = show ? 'block' : 'none'; }
 
-    // ---- Submit handler
-    async function sendToInverter(e) {
+    // Poll external feed for a fresh check-in after we queued a command
+    function startVerification() {
+      if (!appuserFromUrl || !serialFromUrl) return;
+      showVerifyPanel(true);
+      const startedAt = Date.now();
+      let tries = 0, maxTries = 72; // ~6 minutes @ 5s to cover a 5-min MCU cycle
+
+      (async function poll(){
+        tries++;
+        try {
+          const res = await fetch(`http://indexinformatics.in/get_customer_data.php?appuser=${encodeURIComponent(appuserFromUrl)}`);
+          const json = await res.json();
+          if (json.status === 'success' && Array.isArray(json.data)) {
+            // tolerant serial key
+            const row = json.data.find(e => (e.serial || e.Serial || e.serialno || e.SerialNo || '') === serialFromUrl);
+            if (row) {
+              // tolerant keys + pad seconds
+              const dRaw = row.date || row.Date || '';
+              let tRaw   = row.time || row.Time || '';
+              if (/^\d{2}:\d{2}$/.test(tRaw)) tRaw += ':00';
+              const hasTs = dRaw && tRaw;
+              const ts = hasTs ? new Date(`${dRaw}T${tRaw}`) : new Date('Invalid');
+
+              const fault = +(row.fault ?? row.Fault ?? 0);
+              const today = (row.today ?? row.Today ?? '—');
+              const total = (row.total ?? row.Total ?? '—');
+
+              const vs = document.getElementById('verifyStatus');
+              vs.textContent = `Last check-in: ${dRaw || '—'} ${tRaw || '—'} | `
+                + `Status: ${fault === 0 ? 'OK' : ('Fault ' + fault)} | `
+                + `Today: ${today} kWh | Total: ${total} kWh`;
+
+              if (!isNaN(ts) && ts.getTime() > startedAt) {
+                vs.textContent += ' — ✅ Device checked in after your change.';
+                return;
+              }
+            }
+          }
+        } catch {}
+        if (tries < maxTries) setTimeout(poll, 5000);
+        else document.getElementById('verifyStatus').textContent += ' — ⏱️ No new check-in yet.';
+      })();
+    }
+
+    // Submit handler
+    $('#settingsForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       if ($('#sendBtn').classList.contains('disabled')) return;
 
       const serial = ($('#serial').value || '').trim();
       if (!serial) { $('#status').innerHTML = '<span class="err">serial is required.</span>'; return; }
-
-      // Block submit if more than 2 settings selected
-      if (countSelectedSettings() > 2) {
-        $('#status').innerHTML = '<span class="err">Only 2 inputs can be done at a time.</span>';
-        return;
-      }
 
       let payload;
       try { payload = buildJsonFromForm(); }
@@ -263,27 +303,22 @@ if ($method === 'GET' && !$hasLegacy && !$isJsonReq) {
         const text = (await res.text()).trim();
 
         if (text === 'success') {
-          $('#status').innerHTML = '<span class="ok">Success: command queued.</span>';
-          // Start fixed 5:10 cooldown (overrides local-window logic)
-          startCooldown(FIXED_COOLDOWN_MS);
-          // still log locally for your existing window logic
-          pushLog(Date.now());
-        } else if (text === 'too_many_changes') {
-          $('#status').innerHTML = '<span class="err">Only 2 inputs can be done at a time.</span>';
+          $('#status').innerHTML = '<span class="ok">Queued. The inverter applies changes on its next ~5-minute check-in.</span>';
+          startCooldown(WINDOW_MS); // always show a 5-min client timer
+          startVerification();
         } else if (text.startsWith('rate_limited')) {
-          const parts = text.split(':');
-          const seconds = parts[1] ? parseInt(parts[1], 10) : 300;
-          startCooldown(seconds * 1000);
-          $('#status').innerHTML = '<span class="err">Rate limit: please wait before sending more changes.</span>';
+          // should not happen now (server RL disabled), but handle gracefully
+          const parts = text.split(':'); const sec = parts[1] ? parseInt(parts[1],10) : 300;
+          startCooldown(sec * 1000);
+          $('#status').innerHTML = '<span class="err">Please wait before sending more changes.</span>';
+          $('#verify').style.display = 'block';
         } else {
           $('#status').innerHTML = '<span class="err">Failed (' + text + ')</span>';
         }
       } catch (err) {
         $('#status').innerHTML = '<span class="err">Error: ' + err.message + '</span>';
       }
-    }
-
-    $('#settingsForm').addEventListener('submit', sendToInverter);
+    });
   </script>
 </body>
 </html>
@@ -293,13 +328,7 @@ if ($method === 'GET' && !$hasLegacy && !$isJsonReq) {
 
 // ---------- API MODE (JSON or legacy) ----------
 header('Content-Type: text/plain; charset=utf-8');
-header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Methods: POST, GET, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type');
 
-if ($method === 'OPTIONS') { http_response_code(204); exit; }
-
-$serial = isset($_GET['serial']) ? trim($_GET['serial']) : '';
 if ($serial === '') { echo 'failed'; exit; }
 
 // ---------- INPUT NORMALIZATION ----------
@@ -360,26 +389,14 @@ foreach ($payload as $k => $v) {
   }
 }
 
-// ---------- NEW: enforce at most 2 setting changes per request ----------
-$settingKeysLimit = ['mainslowcut','mainshighcut','flowcut','fhighcut','islanddelay','restartdelay'];
-$changedCount = 0;
-foreach ($settingKeysLimit as $k) {
-  if (array_key_exists($k, $payload)) $changedCount++;
-}
-if ($changedCount > 2) {
-  echo 'too_many_changes';
-  exit;
-}
-
 // Attach a server timestamp (useful for device-side freshness checks)
 $payload['_server_ts'] = gmdate('Y-m-d\TH:i:s\Z');
 
 // Encode canonical JSON
 $toinverterJson = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
-// ---------- DB WRITE + RATE LIMIT (2 writes per 5 minutes per serial) ----------
+// ---------- DB WRITE (no server rate-limit; MCU enforces timing) ----------
 try {
-  // DB credentials
   $dsn  = 'mysql:host=database-1.cnq840u8mfa7.us-east-2.rds.amazonaws.com;dbname=dbsolar;charset=utf8mb4';
   $user = 'admin';
   $pass = 'zeroday3259';
@@ -389,51 +406,7 @@ try {
     PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
   ]);
 
-  // Ensure a tiny write-log table exists
-  $pdo->exec("
-    CREATE TABLE IF NOT EXISTS inverter_write_log (
-      id INT AUTO_INCREMENT PRIMARY KEY,
-      serial VARCHAR(128) NOT NULL,
-      ts TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      KEY idx_serial_ts (serial, ts)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-  ");
-
-  // Clean old rows occasionally (older than 2 days)
-  $pdo->exec("DELETE FROM inverter_write_log WHERE ts < (NOW() - INTERVAL 2 DAY)");
-
-  // Count writes in the last 5 minutes for this serial
-  $stmtC = $pdo->prepare("
-    SELECT COUNT(*) AS c
-      FROM inverter_write_log
-     WHERE serial = :serial
-       AND ts >= (NOW() - INTERVAL 5 MINUTE)
-  ");
-  $stmtC->execute([':serial' => $serial]);
-  $count = (int)($stmtC->fetch()['c'] ?? 0);
-
-  if ($count >= 2) {
-    // Find the oldest ts in the current 5-min window to compute remaining
-    $stmtT = $pdo->prepare("
-      SELECT ts
-        FROM inverter_write_log
-       WHERE serial = :serial
-         AND ts >= (NOW() - INTERVAL 5 MINUTE)
-       ORDER BY ts ASC
-       LIMIT 1
-    ");
-    $stmtT->execute([':serial' => $serial]);
-    $row = $stmtT->fetch();
-    $remain = 300; // default
-    if ($row && isset($row['ts'])) {
-      $old = strtotime($row['ts']);
-      $remain = max(0, 300 - (time() - $old));
-    }
-    echo 'rate_limited:' . $remain;
-    exit;
-  }
-
-  // Optional: support overriding pending command via ?force=1
+  // Optional: allow overriding a pending command via ?force=1
   $force = isset($_GET['force']) && $_GET['force'] == '1';
 
   if ($force) {
@@ -443,6 +416,7 @@ try {
        WHERE serial = :serial'
     );
   } else {
+    // Default: only write when no pending command exists (MCU will clear to {})
     $stmt = $pdo->prepare(
       'UPDATE inverter_data_now
          SET toinverter = :json
@@ -456,14 +430,7 @@ try {
     ':serial' => $serial,
   ]);
 
-  if ($stmt->rowCount() > 0) {
-    // Log this successful write for rate limiting
-    $ins = $pdo->prepare("INSERT INTO inverter_write_log (serial) VALUES (:serial)");
-    $ins->execute([':serial' => $serial]);
-    echo 'success';
-  } else {
-    echo 'failed';
-  }
+  echo ($stmt->rowCount() > 0) ? 'success' : 'failed';
 } catch (Throwable $e) {
   echo 'failed';
 }
