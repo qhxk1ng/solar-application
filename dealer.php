@@ -78,7 +78,7 @@
   // data
   const tbody = document.querySelector('#tbl tbody');
   try{
-    const r = await fetch(`http://indexinformatics.in/get_customer_data.php?appuser=${encodeURIComponent(dealerCode)}`);
+    const r = await fetch(`https://indexinformatics.in/get_customer_data.php?appuser=${encodeURIComponent(dealerCode)}`);
     const j = await r.json();
     if(j.status!=='success' || !Array.isArray(j.data)) throw new Error('No data');
 

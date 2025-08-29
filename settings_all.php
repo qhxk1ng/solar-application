@@ -139,7 +139,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
       const phone = document.getElementById("searchPhone").value.trim();
       const serial = document.getElementById("searchSerial").value.trim();
 
-const url = new URL("http://indexinformatics.in/get_customer_data.php");
+const url = new URL("https://indexinformatics.in/get_customer_data.php");
 if (phone) url.searchParams.append("phone", phone);
 if (serial) url.searchParams.append("serial", serial);
 

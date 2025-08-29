@@ -248,7 +248,7 @@ if ($method === 'GET' && !$hasLegacy && !$isJsonReq) {
       (async function poll(){
         tries++;
         try {
-          const res = await fetch(`http://indexinformatics.in/get_customer_data.php?appuser=${encodeURIComponent(appuserFromUrl)}`);
+          const res = await fetch(`https://indexinformatics.in/get_customer_data.php?appuser=${encodeURIComponent(appuserFromUrl)}`);
           const json = await res.json();
           if (json.status === 'success' && Array.isArray(json.data)) {
             // tolerant serial key
