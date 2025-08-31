@@ -1,7 +1,7 @@
 <?php
 session_start();
 if (!isset($_SESSION["username"])) {
-    header("Location: login_new.html");
+    header("Location: login_new.php");
     exit();
 }
 ?>
