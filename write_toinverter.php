@@ -1,30 +1,26 @@
 <?php
 // Get parameters
 $serial = isset($_GET['serial']) ? trim($_GET['serial']) : '';
-$raw = isset($_GET['toinverter']) ? trim($_GET['toinverter']) : '';
+$raw    = isset($_GET['toinverter']) ? trim($_GET['toinverter']) : '';
 
 if ($serial === '' || $raw === '') {
     echo 'failed';
     exit;
 }
 
-// Process underscores:
-// Remove leading/trailing underscores for parsing
-if ($raw[0] === '_') {
-    $raw = substr($raw, 1);
-}
-if (substr($raw, -1) === '_') {
-    $raw = substr($raw, 0, -1);
-}
+// Normalize by removing any number of leading/trailing underscores
+$raw = trim($raw, '_');
 
-// Replace double underscores with a unique marker
-$raw = str_replace('', '</p><p>', $raw);
+// Split on one or more underscores, drop empty pieces
+$parts = preg_split('/_+/', $raw, -1, PREG_SPLIT_NO_EMPTY);
 
-// Replace remaining single underscores with </p><p>
-$raw = str_replace('_', '</p><p>', $raw);
+// Escape each part and wrap in <p>...</p>
+$paras = array_map(function ($s) {
+    return '<p>' . htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</p>';
+}, $parts);
 
-// Wrap the final string in <p>...</p>
-$toinverter = '<p>' . $raw . '</p>';
+// Concatenate final HTML
+$toinverter = implode('', $paras);
 
 // ---- DB connection ----
 $servername = "database-1.cnq840u8mfa7.us-east-2.rds.amazonaws.com";
@@ -52,5 +48,6 @@ try {
 
     echo ($stmt->rowCount() > 0) ? 'success' : 'failed';
 } catch (Throwable $e) {
-    echo 'failed';
+    // Consider logging $e->getMessage() to a file instead of echoing to users
+    echo 'failed';
 }
