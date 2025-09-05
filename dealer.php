@@ -3,149 +3,262 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Dealer Dashboard</title>
+  <title>Dealer Dashboard — Customers & Inverters</title>
   <style>
     :root{
       --primary:#6C63FF; --primaryLight:rgba(108,99,255,.1);
-      --text:#2D3748; --bg:#F7FAFC; --gray:#E2E8F0; --danger:#E53E3E;
+      --text:#2D3748; --bg:#F7FAFC; --gray:#E2E8F0; --danger:#E53E3E; --success:#38A169;
     }
     *{box-sizing:border-box;font-family:'Segoe UI',-apple-system,BlinkMacSystemFont,sans-serif}
     body{margin:0;background:var(--bg);color:var(--text);padding:20px}
     .wrap{max-width:1200px;margin:0 auto}
-    .header{background:var(--primary);color:#fff;padding:24px;border-radius:12px;text-align:center;margin-bottom:24px}
-    .header h1{margin:0 0 8px 0;font-size:24px}
+    .header{background:var(--primary);color:#fff;padding:24px;border-radius:12px;text-align:center;margin-bottom:16px}
+    .header h1{margin:0 0 6px 0;font-size:22px}
+    .dealerinfo{text-align:center;font-weight:500;margin:8px 0 16px}
+    .cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}
     .card{background:#fff;border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,.05);padding:16px}
+    .metric{font-size:13px;color:#4A5568}
+    .metric strong{font-size:20px;display:block;color:#1A202C}
+    .tabs{display:flex;gap:8px;margin:8px 0 12px}
+    .tab{padding:8px 12px;border-radius:8px;background:#edf2f7;color:#2D3748;cursor:pointer;font-weight:600;border:1px solid #e2e8f0}
+    .tab.active{background:var(--primary);color:#fff;border-color:var(--primary)}
     table{width:100%;border-collapse:collapse}
-    th{background:var(--primary);color:#fff;text-align:left;padding:12px}
-    td{padding:12px;border-bottom:1px solid var(--gray)}
+    th{background:var(--primary);color:#fff;text-align:left;padding:10px;font-size:14px}
+    td{padding:10px;border-bottom:1px solid var(--gray);font-size:14px}
     tr:last-child td{border-bottom:none}
     .total{background:var(--primaryLight);font-weight:600}
-    .btn{display:inline-block;padding:8px 12px;border-radius:8px;border:0;background:var(--primary);color:#fff;text-decoration:none;font-weight:600;cursor:pointer}
-    .btn:focus,.btn:hover{filter:brightness(.95)}
+    .btn{display:inline-block;padding:6px 10px;border-radius:8px;background:var(--primary);color:#fff;text-decoration:none;font-weight:600;cursor:pointer;border:0}
     .btn-gray{background:#edf2f7;color:#2D3748}
-    .dealerinfo{text-align:center;font-weight:500;margin:16px 0}
-    .customer-group {background-color: #f0f0f0;}
-    @media(max-width:768px){th,td{padding:8px;font-size:14px}}
+    .status{font-weight:600}
+    .status.ok{color:var(--success)}
+    .status.bad{color:var(--danger)}
+    @media(max-width:900px){
+      .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+      th,td{padding:8px;font-size:13px}
+    }
+    @media(max-width:640px){ .cards{grid-template-columns:1fr} }
   </style>
 </head>
 <body>
-<div class="wrap">
-  <div class="header">
-    <h1>Dealer Dashboard</h1>
-    <p>Inverter Overview</p>
-  </div>
+  <div class="wrap">
+    <div class="header">
+      <h1>Dealer Dashboard</h1>
+      <div id="dealerInfo" class="dealerinfo">Loading dealer…</div>
+    </div>
 
-  <div id="dealerInfo" class="dealerinfo">Loading dealer information…</div>
+    <div class="cards">
+      <div class="card metric"><span>Total Customers</span><strong id="mCustomers">—</strong></div>
+      <div class="card metric"><span>Total Inverters</span><strong id="mInverters">—</strong></div>
+      <div class="card metric"><span>Online / Offline (last 5 min)</span><strong id="mOnline">—</strong></div>
+    </div>
 
-  <div class="card">
-    <table id="tbl">
-      <thead>
-        <tr>
-          <th>No</th>
-          <th>Phone</th>
-          <th>Password</th>
-          <th># Inverters</th>
-          <th>Serial</th>
-          <th>Customer</th>
-          <th>Capacity (KW)</th>
-          <th>Fault</th>
-          <th>Today (kWh)</th>
-          <th>Total (kWh)</th>
-          <th>More</th>
-        </tr>
-      </thead>
-      <tbody></tbody>
-    </table>
+    <div class="tabs">
+      <button class="tab active" id="tabCustomers">Customers</button>
+      <button class="tab" id="tabInverters">All Inverters</button>
+    </div>
+
+    <!-- One row per CUSTOMER, with the count of inverters -->
+    <div id="viewCustomers" class="card">
+      <table id="tblCustomers">
+        <thead>
+          <tr>
+            <th>No</th>
+            <th>Phone</th>
+            <th>Password</th>
+            <th># Inverters</th>
+            <th>Today (kWh)</th>
+            <th>Total (kWh)</th>
+            <th>Faulted</th>
+            <th>More</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+    <!-- Detailed list of every inverter -->
+    <div id="viewInverters" class="card" style="display:none">
+      <table id="tblInverters">
+        <thead>
+          <tr>
+            <th>No</th>
+            <th>Phone</th>
+            <th>Password</th>
+            <th>Serial</th>
+            <th>Customer</th>
+            <th>Capacity (KW)</th>
+            <th>Fault</th>
+            <th>Today (kWh)</th>
+            <th>Total (kWh)</th>
+            <th>Status</th>
+            <th>More</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
   </div>
-</div>
 
 <script>
-(async function(){
+(function(){
   const qs = new URLSearchParams(location.search);
   const dealerCode = qs.get('appuser') || '';
 
   const infoEl = document.getElementById('dealerInfo');
   if(!dealerCode){ infoEl.textContent = 'Missing dealer code.'; return; }
 
-  // dealer name
-  try{
-    const r = await fetch(`get_dealer_name.php?dealer_code=${encodeURIComponent(dealerCode)}`);
-    const j = await r.json();
-    infoEl.innerHTML = `<strong>Dealer Code:</strong> ${dealerCode} | <strong>Name:</strong> ${j.status==='success' ? j.name : 'Not Found'}`;
-  }catch{
-    infoEl.innerHTML = `<strong>Dealer Code:</strong> ${dealerCode} | <strong>Name:</strong> Error fetching name`;
+  // helpers
+  const parseNum = v => { const n = Number(v); return Number.isFinite(n)? n : 0; };
+  const fmt = n => Number(n||0).toFixed(2);
+
+  // tabs
+  const tabCustomers = document.getElementById('tabCustomers');
+  const tabInverters = document.getElementById('tabInverters');
+  const viewCustomers = document.getElementById('viewCustomers');
+  const viewInverters = document.getElementById('viewInverters');
+  function setTab(name){
+    const c = name==='customers';
+    tabCustomers.classList.toggle('active', c);
+    tabInverters.classList.toggle('active', !c);
+    viewCustomers.style.display = c ? '' : 'none';
+    viewInverters.style.display = c ? 'none' : '';
   }
+  tabCustomers.addEventListener('click', ()=>setTab('customers'));
+  tabInverters.addEventListener('click', ()=>setTab('inverters'));
 
-  // data
-  const tbody = document.querySelector('#tbl tbody');
-  try{
-    const r = await fetch(`https://indexinformatics.in/get_customer_data.php?appuser=${encodeURIComponent(dealerCode)}`);
-    const j = await r.json();
-    if(j.status!=='success' || !Array.isArray(j.data)) throw new Error('No data');
+  // dealer name
+  (async()=>{
+    try{
+      const r = await fetch(`get_dealer_name.php?dealer_code=${encodeURIComponent(dealerCode)}`);
+      const j = await r.json();
+      infoEl.innerHTML = `<strong>Dealer Code:</strong> ${dealerCode} | <strong>Name:</strong> ${j.status==='success' ? (j.name||'—') : 'Not Found'}`;
+    }catch{
+      infoEl.innerHTML = `<strong>Dealer Code:</strong> ${dealerCode} | <strong>Name:</strong> Error fetching name`;
+    }
+  })();
 
-    // group by phone
-    const groups = {};
-    j.data.forEach(e=>{
-      const phone = e.phone || e.Phone || '';
-      if(!groups[phone]) groups[phone] = {count:0, entries:[]};
-      groups[phone].count++;
-      groups[phone].entries.push(e);
-    });
+  // load data for this dealer (same backend used by phone.php but filtered by appuser)
+  (async()=>{
+    const mCustomers = document.getElementById('mCustomers');
+    const mInverters = document.getElementById('mInverters');
+    const mOnline = document.getElementById('mOnline');
 
-    let no=1;
-    const totals = {count:0, capacity:0, today:0, total:0};
-    
-    // Sort phone numbers for consistent ordering
-    const sortedPhones = Object.keys(groups).sort();
-    
-    sortedPhones.forEach(phone=>{
-      const group = groups[phone];
-      
-      // Add each inverter for this customer
-      group.entries.forEach((e)=>{
-        const serial   = e.serial || e.Serial || '';
-        const customer = e.customer || e.Customer || '';
-        const apass    = e.Apppass || e.apppass || '';
-        const capacity = parseFloat(e.model) || 0;
-        const fault    = parseInt(e.Fault || 0,10) || 0;
-        const today    = parseFloat(e.Today || 0) || 0;
-        const total    = parseFloat(e.Total || 0) || 0;
+    const tbC = document.querySelector('#tblCustomers tbody');
+    const tbI = document.querySelector('#tblInverters tbody');
 
-        totals.count++; totals.capacity += capacity; totals.today += today; totals.total += total;
+    tbC.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:20px">Loading…</td></tr>`;
+    tbI.innerHTML = `<tr><td colspan="11" style="text-align:center;padding:20px">Loading…</td></tr>`;
 
-        const moreHref = `phone.php?phone=${encodeURIComponent(phone)}&appuser=${encodeURIComponent(dealerCode)}`;
+    try{
+      const r = await fetch(`https://indexinformatics.in/get_customer_data.php?appuser=${encodeURIComponent(dealerCode)}`);
+      const j = await r.json();
+      if(j.status!=='success' || !Array.isArray(j.data)) throw new Error('No data');
 
+      // group entries by phone (customer)
+      const groups = {};
+      const now = Date.now();
+      let totalInverters = 0, online = 0, offline = 0;
+
+      j.data.forEach(e=>{
+        const phone = e.phone || e.Phone || '';
+        if(!groups[phone]) groups[phone] = { count:0, entries:[], today:0, total:0, faults:0, apass:'' };
+
+        const capacity = parseNum(e.model || e.capacity || 0);
+        const today = parseNum(e.Today || e.today || 0);
+        const total = parseNum(e.Total || e.total || 0);
+        const fault = (e.Fault ?? e.fault ?? '').toString();
+        const apass = e.Apppass || e.apppass || '';
+
+        groups[phone].count++;
+        groups[phone].entries.push(e);
+        groups[phone].today += today;
+        groups[phone].total += total;
+        groups[phone].faults += (fault && fault!=='0') ? 1 : 0;
+        if(!groups[phone].apass) groups[phone].apass = apass;
+
+        // Online/Offline = last comms within 5 min
+        const ds = (e.Date||e.date||'') + ' ' + (e.Time||e.time||'');
+        const ts = Date.parse(ds.replace(' ', 'T'));
+        if(Number.isFinite(ts) && (now - ts) <= 5*60*1000) online++; else offline++;
+        totalInverters++;
+      });
+
+      // metrics
+      const customerPhones = Object.keys(groups).filter(p=>p && groups[p].count>0).sort();
+      mCustomers.textContent = customerPhones.length;
+      mInverters.textContent = totalInverters;
+      mOnline.textContent = `${online} / ${offline}`;
+
+      // render Customers table
+      tbC.innerHTML = '';
+      let cNo = 1;
+      customerPhones.forEach(phone=>{
+        const g = groups[phone];
+        const more = `phone.php?phone=${encodeURIComponent(phone)}&appuser=${encodeURIComponent(dealerCode)}`;
         const tr = document.createElement('tr');
         tr.innerHTML = `
-          <td>${no++}</td>
+          <td>${cNo++}</td>
+          <td>${phone}</td>
+          <td>${g.apass || ''}</td>
+          <td>${g.count}</td>
+          <td>${fmt(g.today)}</td>
+          <td>${fmt(g.total)}</td>
+          <td>${g.faults}</td>
+          <td><a class="btn" href="${more}">Open</a></td>
+        `;
+        tbC.appendChild(tr);
+      });
+
+      // totals row for Customers
+      const cTotals = { count:0, today:0, total:0 };
+      customerPhones.forEach(p=>{ cTotals.count += groups[p].count; cTotals.today += groups[p].today; cTotals.total += groups[p].total; });
+      const trC = document.createElement('tr');
+      trC.className = 'total';
+      trC.innerHTML = `<td>Total</td><td>-</td><td>-</td><td>${cTotals.count}</td><td>${fmt(cTotals.today)}</td><td>${fmt(cTotals.total)}</td><td>-</td><td>-</td>`;
+      tbC.appendChild(trC);
+
+      // render All Inverters table (detailed)
+      tbI.innerHTML = '';
+      let iNo = 1;
+      j.data.forEach(e=>{
+        const phone = e.phone || e.Phone || '';
+        const apass = e.Apppass || e.apppass || '';
+        const serial = e.serial || e.Serial || '';
+        const customer = e.customer || e.Customer || '';
+        const capacity = parseNum(e.model || e.capacity || 0);
+        const today = parseNum(e.Today || e.today || 0);
+        const total = parseNum(e.Total || e.total || 0);
+        const fault = (e.Fault ?? e.fault ?? '').toString();
+        const ds = (e.Date||e.date||'') + ' ' + (e.Time||e.time||'');
+        const ts = Date.parse(ds.replace(' ', 'T'));
+        const status = Number.isFinite(ts) && (Date.now() - ts) <= 5*60*1000 ? 'Online' : 'Offline';
+        const more = `phone.php?phone=${encodeURIComponent(phone)}&appuser=${encodeURIComponent(dealerCode)}`;
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${iNo++}</td>
           <td>${phone}</td>
           <td>${apass}</td>
-          <td>${group.count}</td>
           <td>${serial}</td>
           <td>${customer}</td>
           <td>${capacity.toFixed(2)}</td>
           <td>${fault}</td>
           <td>${today.toFixed(2)}</td>
           <td>${total.toFixed(2)}</td>
-          <td><a class="btn btn-gray" href="${moreHref}">More</a></td>
+          <td class="status ${status==='Online'?'ok':'bad'}">${status}</td>
+          <td>
+            <a class="btn btn-gray" href="dashboard.php?serial=${encodeURIComponent(serial)}">Graph</a>
+            <a class="btn" href="${more}">Open</a>
+          </td>
         `;
-        tbody.appendChild(tr);
+        tbI.appendChild(tr);
       });
-    });
 
-    // total row (no links)
-    const tr = document.createElement('tr');
-    tr.className = 'total';
-    tr.innerHTML = `
-      <td>Total</td><td>-</td><td>-</td><td>${totals.count}</td>
-      <td>-</td><td>-</td><td>${totals.capacity.toFixed(2)}</td><td>-</td>
-      <td>${totals.today.toFixed(2)}</td><td>${totals.total.toFixed(2)}</td><td>-</td>
-    `;
-    tbody.appendChild(tr);
-  }catch(err){
-    console.error('Error loading data:', err);
-    tbody.innerHTML = `<tr><td colspan="11" style="color:${getComputedStyle(document.documentElement).getPropertyValue('--danger')};text-align:center;padding:24px">Error loading data.</td></tr>`;
-  }
+    }catch(err){
+      tbC.innerHTML = `<tr><td colspan="8" style="color:#E53E3E;text-align:center;padding:24px">Error loading data.</td></tr>`;
+      tbI.innerHTML = `<tr><td colspan="11" style="color:#E53E3E;text-align:center;padding:24px">Error loading data.</td></tr>`;
+      console.error(err);
+    }
+  })();
 })();
 </script>
 </body>
