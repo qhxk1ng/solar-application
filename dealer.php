@@ -65,7 +65,7 @@
   const infoEl = document.getElementById('dealerInfo');
   if(!dealerCode){ infoEl.textContent = 'Missing dealer code.'; return; }
 
-  // Get dealer name
+  // 1) Dealer name
   try{
     const r = await fetch(`get_dealer_name.php?dealer_code=${encodeURIComponent(dealerCode)}`);
     const j = await r.json();
@@ -74,6 +74,7 @@
     infoEl.innerHTML = `<strong>Dealer Code:</strong> ${dealerCode} | <strong>Name:</strong> Error fetching name`;
   }
 
+  // 2) Customer & inverter data
   const tbody = document.querySelector('#tbl tbody');
 
   try{
@@ -83,56 +84,86 @@
 
     const rows = j.data;
 
-    // Helpers
+    // --- helpers ---
     const normalizePhone = (s) => String(s ?? '').replace(/\D/g,'').replace(/^0+/, '');
+
+    // Prefer app/login code as customer key, then customer_id, then normalized phone.
     const getCustomerKey = (e) =>
-      e.customer_id?.toString().trim() ||
-      e.apppass?.toString().trim() ||
-      e.Apppass?.toString().trim() ||
-      normalizePhone(e.phone ?? e.Phone ?? '');
+      (e.apppass ?? e.Apppass ?? e.customer_id ?? '').toString().trim()
+      || normalizePhone(e.phone ?? e.Phone ?? '');
 
-    const getInverterId = (e) =>
-      (e.inverter_id ?? e.inverter_sn ?? e.sn ?? e.serial ?? e.serial_no ?? e.Serial ?? '')
-        .toString().trim();
+    // Try to extract a unique per-inverter id/serial/device id/address/index.
+    function getInverterId(e) {
+      const preferred = [
+        'inverter_id','inverterId','inverter_sn','inverterSN',
+        'serial','serial_no','Serial','SN','sn',
+        'device_id','deviceId','did','imei',
+        'gateway_sn','gw_serial','meter_sn'
+      ];
+      for (const k of preferred) {
+        if (k in e) {
+          const v = String(e[k] ?? '').trim();
+          if (v && v !== '0' && v.length >= 5) return v;
+        }
+      }
+      // heuristic scan over all keys
+      for (const k of Object.keys(e)) {
+        if (/(serial|(^|_)sn($|_)|device.*id|inverter.*(id|sn)|did|imei)/i.test(k)) {
+          const v = String(e[k] ?? '').trim();
+          if (v && v !== '0' && v.length >= 5) return v;
+        }
+      }
+      // last chance: address/index to avoid merging two inverters with blank serials
+      for (const k of Object.keys(e)) {
+        if (/(addr|address|index)$/i.test(k)) {
+          const v = String(e[k] ?? '').trim();
+          if (v) return `addr:${v}`;
+        }
+      }
+      return ''; // nothing usable found
+    }
 
-    const toNumber = (v) => {
-      if (typeof v === 'number') return v;
-      // extract first number (handles "3.5kW", " 4 ", etc.)
+    // number parser that tolerates "3.5kW", " 4 ", etc.
+    const num = (v, fallback=0) => {
+      if (typeof v === 'number' && Number.isFinite(v)) return v;
       const m = String(v ?? '').match(/-?\d+(\.\d+)?/);
-      return m ? parseFloat(m[0]) : 0;
+      return m ? parseFloat(m[0]) : fallback;
     };
 
-    // Build groups: one per customer key, track unique inverter ids
-    const groups = new Map(); // key -> { entries:[], inverters:Set, phone:string, apass:string }
+    // --- build groups ---
+    const groups = new Map(); // key -> { entries:[], inverters:Set, phone, apass }
     for (const e of rows) {
       const key = getCustomerKey(e);
       if (!groups.has(key)) {
-        groups.set(key, { entries: [], inverters: new Set(), phone: (e.phone ?? e.Phone ?? ''), apass: (e.apppass ?? e.Apppass ?? '') });
+        groups.set(key, {
+          entries: [],
+          inverters: new Set(),
+          phone: (e.phone ?? e.Phone ?? ''),
+          apass: (e.apppass ?? e.Apppass ?? '')
+        });
       }
       const g = groups.get(key);
       const invId = getInverterId(e);
       if (invId) g.inverters.add(invId);
       g.entries.push(e);
-      // keep first known phone/apass for display
       if (!g.phone && (e.phone || e.Phone)) g.phone = (e.phone ?? e.Phone ?? '');
       if (!g.apass && (e.apppass || e.Apppass)) g.apass = (e.apppass ?? e.Apppass ?? '');
     }
 
-    // Totals
+    // --- render ---
+    let no = 1;
     const totals = { inverters: 0, capacity: 0, today: 0, total: 0 };
 
-    let no = 1;
-    // Render
     for (const [, g] of groups) {
-      const inverterCount = g.inverters.size || g.entries.length;
+      const inverterCount = g.inverters.size || g.entries.length; // fallback if no unique IDs
       totals.inverters += inverterCount;
 
       g.entries.forEach((e, i) => {
         const customer = e.customer ?? e.Customer ?? '';
-        const capacity = toNumber(e.model);
+        const capacity = num(e.model);
         const fault    = parseInt(e.Fault ?? 0, 10) || 0;
-        const today    = toNumber(e.Today);
-        const total    = toNumber(e.Total);
+        const today    = num(e.Today);
+        const total    = num(e.Total);
 
         totals.capacity += capacity;
         totals.today    += today;
@@ -155,9 +186,22 @@
         `;
         tbody.appendChild(tr);
       });
+
+      // Debug aid: tells you why count stayed 1
+      if (g.entries.length > 1 && g.inverters.size <= 1) {
+        console.warn('Could not distinguish multiple inverters for customer:', {
+          phone: g.phone, apppass: g.apass,
+          idsFound: [...g.inverters],
+          sample: g.entries.slice(0, 3).map(e => ({
+            inverter_id: e.inverter_id || e.inverterId || e.inverter_sn,
+            serial: e.serial || e.serial_no || e.Serial || e.sn || e.SN,
+            device_id: e.device_id || e.deviceId || e.did
+          }))
+        });
+      }
     }
 
-    // Total row (no links)
+    // Total row
     const tr = document.createElement('tr');
     tr.className = 'total';
     tr.innerHTML = `
@@ -167,7 +211,18 @@
     `;
     tbody.appendChild(tr);
 
+    // Optional: quick peek at what IDs are present overall
+    console.table(
+      [...groups].map(([k,g]) => ({
+        customerKey: k,
+        phone: g.phone,
+        apppass: g.apass,
+        uniqueInverters: g.inverters.size
+      }))
+    );
+
   }catch(err){
+    console.error(err);
     tbody.innerHTML = `<tr><td colspan="10" style="color:var(--danger);text-align:center;padding:24px">Error loading data.</td></tr>`;
   }
 })();
