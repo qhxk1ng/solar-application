@@ -85,69 +85,41 @@
     const rows = j.data;
 
     // --- helpers ---
-    const normalizePhone = (s) => String(s ?? '').replace(/\D/g,'').replace(/^0+/, '');
+    const normalizePhone = (s) => String(s ?? '').replace(/\D/g,'').replace(/^0+/, ''); // +91/091/space-safe
+    const num = (v) => {
+      if (typeof v === 'number' && Number.isFinite(v)) return v;
+      const m = String(v ?? '').match(/-?\d+(\.\d+)?/);
+      return m ? parseFloat(m[0]) : 0;
+    };
 
-    // Prefer app/login code as customer key, then customer_id, then normalized phone.
+    // Customer grouping key: prefer login/password (apppass), then customer_id, then normalized phone
     const getCustomerKey = (e) =>
       (e.apppass ?? e.Apppass ?? e.customer_id ?? '').toString().trim()
       || normalizePhone(e.phone ?? e.Phone ?? '');
 
-    // Try to extract a unique per-inverter id/serial/device id/address/index.
-    function getInverterId(e) {
-      const preferred = [
-        'inverter_id','inverterId','inverter_sn','inverterSN',
-        'serial','serial_no','Serial','SN','sn',
-        'device_id','deviceId','did','imei',
-        'gateway_sn','gw_serial','meter_sn'
-      ];
-      for (const k of preferred) {
-        if (k in e) {
-          const v = String(e[k] ?? '').trim();
-          if (v && v !== '0' && v.length >= 5) return v;
-        }
-      }
-      // heuristic scan over all keys
-      for (const k of Object.keys(e)) {
-        if (/(serial|(^|_)sn($|_)|device.*id|inverter.*(id|sn)|did|imei)/i.test(k)) {
-          const v = String(e[k] ?? '').trim();
-          if (v && v !== '0' && v.length >= 5) return v;
-        }
-      }
-      // last chance: address/index to avoid merging two inverters with blank serials
-      for (const k of Object.keys(e)) {
-        if (/(addr|address|index)$/i.test(k)) {
-          const v = String(e[k] ?? '').trim();
-          if (v) return `addr:${v}`;
-        }
-      }
-      return ''; // nothing usable found
-    }
+    // Phone/password for display
+    const getPhone = (e) => (e.phone ?? e.Phone ?? '');
+    const getPass  = (e) => (e.apppass ?? e.Apppass ?? '');
 
-    // number parser that tolerates "3.5kW", " 4 ", etc.
-    const num = (v, fallback=0) => {
-      if (typeof v === 'number' && Number.isFinite(v)) return v;
-      const m = String(v ?? '').match(/-?\d+(\.\d+)?/);
-      return m ? parseFloat(m[0]) : fallback;
-    };
+    // Serial like phone.php (only these two keys)
+    const getSerialForPhoneStyle = (e) =>
+      (e.serial ?? e.Serial ?? '').toString().trim();
 
     // --- build groups ---
-    const groups = new Map(); // key -> { entries:[], inverters:Set, phone, apass }
+    const groups = new Map(); // key -> { entries:[], serials:Set, phone, apass }
     for (const e of rows) {
       const key = getCustomerKey(e);
       if (!groups.has(key)) {
-        groups.set(key, {
-          entries: [],
-          inverters: new Set(),
-          phone: (e.phone ?? e.Phone ?? ''),
-          apass: (e.apppass ?? e.Apppass ?? '')
-        });
+        groups.set(key, { entries: [], serials: new Set(), phone: getPhone(e), apass: getPass(e) });
       }
       const g = groups.get(key);
-      const invId = getInverterId(e);
-      if (invId) g.inverters.add(invId);
+      const serial = getSerialForPhoneStyle(e);
+      if (serial) g.serials.add(serial);       // distinct serials only (ignore blanks)
       g.entries.push(e);
-      if (!g.phone && (e.phone || e.Phone)) g.phone = (e.phone ?? e.Phone ?? '');
-      if (!g.apass && (e.apppass || e.Apppass)) g.apass = (e.apppass ?? e.Apppass ?? '');
+
+      // keep first known phone/apass for display
+      if (!g.phone && getPhone(e)) g.phone = getPhone(e);
+      if (!g.apass && getPass(e)) g.apass = getPass(e);
     }
 
     // --- render ---
@@ -155,7 +127,9 @@
     const totals = { inverters: 0, capacity: 0, today: 0, total: 0 };
 
     for (const [, g] of groups) {
-      const inverterCount = g.inverters.size || g.entries.length; // fallback if no unique IDs
+      // ▶️ Count like phone.php:
+      //    use number of DISTINCT serials; if none present, fall back to row count
+      const inverterCount = (g.serials.size > 0 ? g.serials.size : g.entries.length);
       totals.inverters += inverterCount;
 
       g.entries.forEach((e, i) => {
@@ -187,16 +161,13 @@
         tbody.appendChild(tr);
       });
 
-      // Debug aid: tells you why count stayed 1
-      if (g.entries.length > 1 && g.inverters.size <= 1) {
-        console.warn('Could not distinguish multiple inverters for customer:', {
-          phone: g.phone, apppass: g.apass,
-          idsFound: [...g.inverters],
-          sample: g.entries.slice(0, 3).map(e => ({
-            inverter_id: e.inverter_id || e.inverterId || e.inverter_sn,
-            serial: e.serial || e.serial_no || e.Serial || e.sn || e.SN,
-            device_id: e.device_id || e.deviceId || e.did
-          }))
+      // Debug aid if you ever see "1" but expect "2+"
+      if (g.entries.length > 1 && g.serials.size <= 1) {
+        console.warn('Multiple entries but serials not distinct for customer', {
+          phone: g.phone,
+          apppass: g.apass,
+          uniqueSerials: [...g.serials],
+          rows: g.entries.length
         });
       }
     }
@@ -210,16 +181,6 @@
       <td>${totals.today.toFixed(2)}</td><td>${totals.total.toFixed(2)}</td><td>-</td>
     `;
     tbody.appendChild(tr);
-
-    // Optional: quick peek at what IDs are present overall
-    console.table(
-      [...groups].map(([k,g]) => ({
-        customerKey: k,
-        phone: g.phone,
-        apppass: g.apass,
-        uniqueInverters: g.inverters.size
-      }))
-    );
 
   }catch(err){
     console.error(err);
