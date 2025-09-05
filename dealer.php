@@ -24,6 +24,7 @@
     .btn:focus,.btn:hover{filter:brightness(.95)}
     .btn-gray{background:#edf2f7;color:#2D3748}
     .dealerinfo{text-align:center;font-weight:500;margin:16px 0}
+    .customer-group {background-color: #f0f0f0;}
     @media(max-width:768px){th,td{padding:8px;font-size:14px}}
   </style>
 </head>
@@ -44,6 +45,7 @@
           <th>Phone</th>
           <th>Password</th>
           <th># Inverters</th>
+          <th>Serial</th>
           <th>Customer</th>
           <th>Capacity (KW)</th>
           <th>Fault</th>
@@ -65,180 +67,73 @@
   const infoEl = document.getElementById('dealerInfo');
   if(!dealerCode){ infoEl.textContent = 'Missing dealer code.'; return; }
 
-  // 1) Dealer name
+  // dealer name
   try{
     const r = await fetch(`get_dealer_name.php?dealer_code=${encodeURIComponent(dealerCode)}`);
     const j = await r.json();
-    infoEl.innerHTML = `<strong>Dealer Code:</strong> ${dealerCode} | <strong>Name:</strong> ${j.status==='success' ? (j.name ?? 'Not Found') : 'Not Found'}`;
+    infoEl.innerHTML = `<strong>Dealer Code:</strong> ${dealerCode} | <strong>Name:</strong> ${j.status==='success' ? j.name : 'Not Found'}`;
   }catch{
     infoEl.innerHTML = `<strong>Dealer Code:</strong> ${dealerCode} | <strong>Name:</strong> Error fetching name`;
   }
 
+  // data
   const tbody = document.querySelector('#tbl tbody');
-
-  // ---------- helpers ----------
-  const normalizePhone = (s) => String(s ?? '').replace(/\D/g,'').replace(/^0+/, '');
-
-  // Prefer login/apppass, then customer_id, then normalized phone for grouping
-  const getCustomerKey = (e) =>
-    (e.apppass ?? e.Apppass ?? e.customer_id ?? '').toString().trim()
-    || normalizePhone(e.phone ?? e.Phone ?? '');
-
-  const getPhone = (e) => (e.phone ?? e.Phone ?? '');
-  const getPass  = (e) => (e.apppass ?? e.Apppass ?? '');
-
-  const num = (v) => {
-    if (typeof v === 'number' && Number.isFinite(v)) return v;
-    const m = String(v ?? '').match(/-?\d+(\.\d+)?/);
-    return m ? parseFloat(m[0]) : 0;
-  };
-
-  // Local unique id (fallback if phone.php can’t be parsed)
-  const getLocalInverterId = (e) => {
-    const preferred = ['inverter_id','inverterId','inverter_sn','serial','serial_no','Serial','SN','sn','device_id','deviceId','did','imei'];
-    for (const k of preferred) {
-      if (k in e) {
-        const v = String(e[k] ?? '').trim();
-        if (v && v !== '0' && v.length >= 5) return v;
-      }
-    }
-    return ''; // nothing good
-  };
-
-  // ---------- count from phone.php ----------
-  // Tries JSON first (phone.php?format=json or ?json=1). If not JSON, parses HTML to count table rows.
-  async function fetchCountFromPhonePHP(rawPhone, dealer) {
-    if (!rawPhone) return null;
-
-    const base = `phone.php?phone=${encodeURIComponent(rawPhone)}&appuser=${encodeURIComponent(dealer)}`;
-
-    // Try JSON variants
-    const tryJson = async (url) => {
-      try{
-        const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
-        const ct = res.headers.get('content-type') || '';
-        if (!ct.includes('json')) return null;
-        const j = await res.json();
-        // Expect an array of rows or an object with .data array
-        if (Array.isArray(j)) return j.length;
-        if (j && Array.isArray(j.data)) return j.data.length;
-        if (typeof j.count === 'number') return j.count;
-        return null;
-      }catch{ return null; }
-    };
-
-    // Try HTML and count rows
-    const tryHtml = async (url) => {
-      try{
-        const res = await fetch(url, { headers: { 'Accept': 'text/html' } });
-        const html = await res.text();
-        const doc = new DOMParser().parseFromString(html, 'text/html');
-
-        // Heuristics: prefer #tbl tbody tr, else any table tbody tr
-        let rows = Array.from(doc.querySelectorAll('#tbl tbody tr'));
-        if (rows.length === 0) rows = Array.from(doc.querySelectorAll('table tbody tr'));
-        // Filter out obvious summary/total rows
-        rows = rows.filter(tr => {
-          const tds = tr.querySelectorAll('td');
-          if (!tds.length) return false;
-          const text = tr.textContent?.toLowerCase() || '';
-          return !/total/i.test(text);
-        });
-        return rows.length || null;
-      }catch{ return null; }
-    };
-
-    // Order: ?format=json -> ?json=1 -> (plain) JSON Accept -> HTML parse
-    const candidates = [
-      `${base}&format=json`,
-      `${base}&json=1`,
-      base
-    ];
-
-    // JSON attempts
-    for (const u of candidates) {
-      const c = await tryJson(u);
-      if (typeof c === 'number') return c;
-    }
-    // HTML attempt (last)
-    for (const u of candidates) {
-      const c = await tryHtml(u);
-      if (typeof c === 'number') return c;
-    }
-    return null;
-  }
-
-  // Simple concurrency limiter so we don’t hammer phone.php
-  async function mapLimit(items, limit, mapper) {
-    const ret = [];
-    let i = 0;
-    const runners = new Array(Math.min(limit, items.length)).fill(0).map(async () => {
-      while (i < items.length) {
-        const idx = i++;
-        ret[idx] = await mapper(items[idx], idx);
-      }
-    });
-    await Promise.all(runners);
-    return ret;
-  }
-
   try{
     const r = await fetch(`https://indexinformatics.in/get_customer_data.php?appuser=${encodeURIComponent(dealerCode)}`);
     const j = await r.json();
     if(j.status!=='success' || !Array.isArray(j.data)) throw new Error('No data');
 
-    const rows = j.data;
-
-    // Build groups
-    const groups = new Map(); // key -> { entries:[], phone, apass }
-    for (const e of rows) {
-      const key = getCustomerKey(e);
-      if (!groups.has(key)) groups.set(key, { entries: [], phone: getPhone(e), apass: getPass(e) });
-      const g = groups.get(key);
-      g.entries.push(e);
-      if (!g.phone && getPhone(e)) g.phone = getPhone(e);
-      if (!g.apass && getPass(e)) g.apass = getPass(e);
-    }
-
-    // For each group, ask phone.php for the count (with limit=4 concurrent)
-    const groupList = Array.from(groups.values());
-    const phoneCounts = await mapLimit(groupList, 4, async (g) => {
-      const c = await fetchCountFromPhonePHP(g.phone, dealerCode);
-      return c; // number or null
+    // group by phone
+    const groups = {};
+    j.data.forEach(e=>{
+      const phone = e.phone || e.Phone || '';
+      if(!groups[phone]) groups[phone] = {count:0, entries:[]};
+      groups[phone].count++;
+      groups[phone].entries.push(e);
     });
 
-    // Render
-    let no = 1;
-    const totals = { inverters: 0, capacity: 0, today: 0, total: 0 };
+    let no=1;
+    const totals = {count:0, capacity:0, today:0, total:0};
+    
+    // Sort phone numbers for consistent ordering
+    const sortedPhones = Object.keys(groups).sort();
+    
+    sortedPhones.forEach(phone=>{
+      const group = groups[phone];
+      
+      // Add a header row for this customer group
+      const headerRow = document.createElement('tr');
+      headerRow.className = 'customer-group';
+      headerRow.innerHTML = `
+        <td colspan="11" style="font-weight:bold;background-color:#e6eeff;">
+          Customer: ${group.entries[0].customer || group.entries[0].Customer || 'N/A'} | 
+          Phone: ${phone} | 
+          Inverters: ${group.count}
+        </td>
+      `;
+      tbody.appendChild(headerRow);
+      
+      // Add each inverter for this customer
+      group.entries.forEach((e, i)=>{
+        const serial   = e.serial || e.Serial || '';
+        const customer = e.customer || e.Customer || '';
+        const apass    = e.Apppass || e.apppass || '';
+        const capacity = parseFloat(e.model) || 0;
+        const fault    = parseInt(e.Fault || 0,10) || 0;
+        const today    = parseFloat(e.Today || 0) || 0;
+        const total    = parseFloat(e.Total || 0) || 0;
 
-    groupList.forEach((g, idx) => {
-      // Prefer phone.php count; else local unique-id count; else row count
-      let count = phoneCounts[idx];
-      if (count == null) {
-        const ids = new Set(g.entries.map(getLocalInverterId).filter(Boolean));
-        count = ids.size || g.entries.length;
-      }
-      totals.inverters += count;
+        totals.count++; totals.capacity += capacity; totals.today += today; totals.total += total;
 
-      g.entries.forEach((e, i) => {
-        const customer = e.customer ?? e.Customer ?? '';
-        const capacity = num(e.model);
-        const fault    = parseInt(e.Fault ?? 0, 10) || 0;
-        const today    = num(e.Today);
-        const total    = num(e.Total);
-
-        totals.capacity += capacity;
-        totals.today    += today;
-        totals.total    += total;
-
-        const moreHref = `phone.php?phone=${encodeURIComponent(g.phone)}&appuser=${encodeURIComponent(dealerCode)}`;
+        const moreHref = `phone.php?phone=${encodeURIComponent(phone)}&appuser=${encodeURIComponent(dealerCode)}`;
 
         const tr = document.createElement('tr');
         tr.innerHTML = `
           <td>${no++}</td>
-          <td>${i===0 ? g.phone : ''}</td>
-          <td>${i===0 ? g.apass : ''}</td>
-          <td>${i===0 ? count : ''}</td>
+          <td>${i===0 ? phone : ''}</td>
+          <td>${i===0 ? apass : ''}</td>
+          <td>${i===0 ? group.count : ''}</td>
+          <td>${serial}</td>
           <td>${customer}</td>
           <td>${capacity.toFixed(2)}</td>
           <td>${fault}</td>
@@ -248,31 +143,20 @@
         `;
         tbody.appendChild(tr);
       });
-
-      // Debug visibility in console
-      if (g.entries.length > 1 && (phoneCounts[idx] ?? 0) <= 1) {
-        console.warn('phone.php returned <=1; falling back/local ids:', {
-          phone: g.phone,
-          phonePhpCount: phoneCounts[idx],
-          localIds: Array.from(new Set(g.entries.map(getLocalInverterId).filter(Boolean))),
-          rows: g.entries.length
-        });
-      }
     });
 
-    // Total row
+    // total row (no links)
     const tr = document.createElement('tr');
     tr.className = 'total';
     tr.innerHTML = `
-      <td>Total</td><td>-</td><td>-</td><td>${totals.inverters}</td>
-      <td>-</td><td>${totals.capacity.toFixed(2)}</td><td>-</td>
+      <td>Total</td><td>-</td><td>-</td><td>${totals.count}</td>
+      <td>-</td><td>-</td><td>${totals.capacity.toFixed(2)}</td><td>-</td>
       <td>${totals.today.toFixed(2)}</td><td>${totals.total.toFixed(2)}</td><td>-</td>
     `;
     tbody.appendChild(tr);
-
   }catch(err){
-    console.error(err);
-    tbody.innerHTML = `<tr><td colspan="10" style="color:var(--danger);text-align:center;padding:24px">Error loading data.</td></tr>`;
+    console.error('Error loading data:', err);
+    tbody.innerHTML = `<tr><td colspan="11" style="color:${getComputedStyle(document.documentElement).getPropertyValue('--danger')};text-align:center;padding:24px">Error loading data.</td></tr>`;
   }
 })();
 </script>
