@@ -1,170 +1,251 @@
 <?php
-$serial = $_GET['serial'] ?? '';
-$customer = $_GET['customer'] ?? '';
-$updateMessage = '';
+// settings.php — UI-only that sends legacy ?toinverter=_k=v__k2=v2_ to write_toinverter.php
+// Point this to your live endpoint (absolute URL recommended)
+$WRITE_ENDPOINT = 'http://indexinformatics.in/write_toinverter.php';
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['captcha']) && $_POST['captcha'] === '1234') {
-    $mainslowcut = $_POST['mainslowcut'] ?? '';
-    $mainshighcut = $_POST['mainshighcut'] ?? '';
-    $flowcut = $_POST['flowcut'] ?? '';
-    $fhighcut = $_POST['fhighcut'] ?? '';
-    $restartdelay = $_POST['restartdelay'] ?? '';
-
-    // Create HTML-formatted echo string
-    $echoString = "<p>mainslowcut={$mainslowcut}</p>"
-                . "<p>mainshighcut={$mainshighcut}</p>"
-                . "<p>flowcut={$flowcut}</p>"
-                . "<p>fhighcut={$fhighcut}</p>"
-                . "<p>restartdelay={$restartdelay}</p>";
-
-    $conn = new mysqli("database-1.cnq840u8mfa7.us-east-2.rds.amazonaws.com", "admin", "zeroday3259", "dbsolar");
-    if ($conn->connect_error) {
-        die("Connection failed: " . $conn->connect_error);
-    }
-
-    $stmt = $conn->prepare("UPDATE customer_data 
-                            SET mainslowcut=?, mainshighcut=?, flowcut=?, fhighcut=?, restartdelay=?, echo=? 
-                            WHERE Serial=?");
-    $stmt->bind_param("ddddsss", $mainslowcut, $mainshighcut, $flowcut, $fhighcut, $restartdelay, $echoString, $serial);
-    
-    if ($stmt->execute()) {
-        $updateMessage = "Settings updated successfully.";
-    } else {
-        $updateMessage = "Update failed.";
-    }
-
-    $stmt->close();
-    $conn->close();
-}
-
+// Optionally receive serial via query (?serial=INVJSON1)
+$prefillSerial = isset($_GET['serial']) ? htmlspecialchars($_GET['serial'], ENT_QUOTES, 'UTF-8') : '';
 ?>
-
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Inverter Settings</title>
-  <style>
-    body {
-      font-family: Arial, sans-serif;
-      margin: 0;
-      padding: 0;
-      background: #f8f9fa;
-    }
-    .header {
-      height: 20vh;
-      background-image: url('solar.webp');
-      background-size: cover;
-      background-position: center;
-    }
-    .title {
-      text-align: center;
-      font-size: 1.4rem;
-      font-weight: bold;
-      margin: 1rem;
-    }
-    table {
-      width: 80%;
-      margin: 0 auto;
-      border-collapse: collapse;
-    }
-    th, td {
-      padding: 0.5rem;
-      text-align: left;
-    }
-    th {
-      background-color: #007bff;
-      color: white;
-    }
-    td input {
-      width: 100%;
-      padding: 0.4rem;
-      font-size: 1rem;
-    }
-    .form-row {
-      margin: 1rem auto;
-      width: 80%;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .form-row input {
-      padding: 0.6rem;
-      font-size: 1rem;
-      width: 200px;
-    }
-    .form-row button {
-      padding: 0.6rem 1.2rem;
-      font-size: 1rem;
-      background-color: #007bff;
-      color: white;
-      border: none;
-      border-radius: 8px;
-      cursor: pointer;
-    }
-    .back-button {
-      text-align: center;
-      margin: 2rem;
-    }
-    .back-button button {
-      padding: 0.6rem 1.2rem;
-      font-size: 1rem;
-      border-radius: 8px;
-      background-color: #007bff;
-      color: white;
-      border: none;
-      cursor: pointer;
-    }
-    .message {
-      text-align: center;
-      color: green;
-      font-weight: bold;
-    }
-  </style>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Inverter Settings</title>
+<style>
+  :root {
+    --bg: #061e34;
+    --card: #0c2a46;
+    --text: #e8f0ff;
+    --muted: #b8c7e1;
+    --line: rgba(255,255,255,.25);
+    --accent: #6C63FF;
+    --ok: #10b981;
+    --err: #ef4444;
+  }
+  * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--text); }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 20px; }
+  .header { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
+  h1 { margin: 0; font-size: 22px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
+  @media (max-width: 820px){ .grid{ grid-template-columns: 1fr; } }
+  label { font-weight: 600; font-size: 13px; color: var(--muted); display:block; margin-bottom:6px; }
+  input {
+    width: 100%; padding: 11px 12px; border-radius: 8px; border: 1px solid var(--line);
+    background: #0a233d; color: var(--text);
+  }
+  input::placeholder { color: rgba(255,255,255,.8); }
+  .row { margin-bottom: 10px; }
+  .full { grid-column: 1 / -1; }
+  .actions { display:flex; gap:10px; flex-wrap:wrap; margin-top: 6px; }
+  button {
+    padding: 12px 16px; border: 1px solid var(--accent); background: var(--accent);
+    color: white; font-weight: 700; border-radius: 8px; cursor: pointer;
+  }
+  button.disabled { opacity: .55; cursor: not-allowed; }
+  .muted { color: var(--muted); font-size: 12px; }
+  .status { margin-top:10px; min-height: 22px; font-weight: 700; }
+  .ok { color: var(--ok); }
+  .err { color: var(--err); }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .pill { background:#071b2d; border:1px solid var(--line); border-radius: 999px; padding: 6px 10px; }
+</style>
 </head>
 <body>
-  <div class="header"></div>
-  <div class="title">Inverter Settings: <?php echo htmlspecialchars($serial); ?> - <?php echo htmlspecialchars($customer); ?></div>
-  <?php if ($updateMessage): ?>
-    <div class="message"><?php echo htmlspecialchars($updateMessage); ?></div>
-  <?php endif; ?>
-
-  <form method="POST">
-    <table>
-      <tr><th>Parameter</th><th>Value</th></tr>
-      <tr><td>Mains Low Cut</td><td><input type="number" step="0.1" name="mainslowcut" id="mainslowcut"></td></tr>
-      <tr><td>Mains High Cut</td><td><input type="number" step="0.1" name="mainshighcut" id="mainshighcut"></td></tr>
-      <tr><td>Frequency Low Cut</td><td><input type="number" step="0.1" name="flowcut" id="flowcut"></td></tr>
-      <tr><td>Frequency High Cut</td><td><input type="number" step="0.1" name="fhighcut" id="fhighcut"></td></tr>
-      <tr><td>Restart Delay</td><td><input type="number" name="restartdelay" id="restartdelay"></td></tr>
-    </table>
-
-    <div class="form-row">
-      <input type="text" name="captcha" id="captcha" placeholder="Enter 1234" required>
-      <button type="submit">Update</button>
+  <div class="wrap">
+    <div class="header">
+      <h1>Inverter Settings</h1>
+      <div id="serialPill" class="pill mono">Serial: —</div>
     </div>
-  </form>
 
-  <div class="back-button">
-    <button onclick="history.back()">&larr; Back</button>
+    <div class="card">
+      <div class="grid">
+        <!-- hidden endpoint + serial (serial is auto read; user can still edit if needed) -->
+        <input id="endpoint" type="hidden" value="<?php echo htmlspecialchars($WRITE_ENDPOINT, ENT_QUOTES, 'UTF-8'); ?>" />
+        <div class="row full">
+          <label for="serial">Serial (auto)</label>
+          <input id="serial" placeholder="e.g. INVJSON1" value="<?php echo $prefillSerial; ?>" />
+          <div class="muted">If provided via <span class="mono">?serial=INVJSON1</span> it will auto-fill.</div>
+        </div>
+
+        <!-- DATE/ENERGY TOTALS -->
+        <div class="row"><label>Today</label><input id="today" placeholder="1" /></div>
+        <div class="row"><label>Month</label><input id="cmonth" placeholder="2" /></div>
+        <div class="row"><label>Year</label><input id="cyear" placeholder="3" /></div>
+        <div class="row"><label>Total</label><input id="total" placeholder="7" /></div>
+
+        <div class="row"><label>Start Time (STime)</label><input id="STime" placeholder="10:10:10" /></div>
+        <div class="row"><label>Start Date (SDate)</label><input id="SDate" placeholder="11:11:23" /></div>
+
+        <!-- DEVICE META -->
+        <div class="row"><label>Serial Override</label><input id="serialk" placeholder="101" /></div>
+        <div class="row"><label>Phase</label><input id="phase" placeholder="3" /></div>
+        <div class="row"><label>Model</label><input id="model" placeholder="xyx" /></div>
+        <div class="row"><label>String</label><input id="string" placeholder="2" /></div>
+
+        <!-- OWNER / SITE -->
+        <div class="row"><label>Name</label><input id="Name" placeholder="Ram" /></div>
+        <div class="row"><label>Address Line 1</label><input id="Addrl1" placeholder="Lanka" /></div>
+        <div class="row"><label>Address Line 2</label><input id="Addrl2" placeholder="Goa" /></div>
+        <div class="row"><label>City</label><input id="City" placeholder="Chad" /></div>
+        <div class="row"><label>District</label><input id="District" placeholder="Nur" /></div>
+        <div class="row"><label>State</label><input id="State" placeholder="KL" /></div>
+        <div class="row"><label>PIN</label><input id="PIN" placeholder="100111" /></div>
+        <div class="row"><label>Phone</label><input id="Phone" placeholder="5555" /></div>
+        <div class="row"><label>Email</label><input id="Email" placeholder="a1@d.com" /></div>
+        <div class="row"><label>Dealer Code</label><input id="Dealercode" placeholder="qw" /></div>
+        <div class="row"><label>App Password</label><input id="Apppass" placeholder="123" /></div>
+
+        <!-- LIMITS -->
+        <div class="row"><label>Mains Low Cut</label><input id="mainslowcut" placeholder="190" /></div>
+        <div class="row"><label>Mains High Cut</label><input id="mainshighcut" placeholder="264" /></div>
+        <div class="row"><label>Under Frequency Cut</label><input id="flowcut" placeholder="49.3" /></div>
+        <div class="row"><label>Higher Frequency Cut</label><input id="fhighcut" placeholder="51.3" /></div>
+        <div class="row"><label>Island Delay (s)</label><input id="islanddelay" placeholder="23" /></div>
+        <div class="row"><label>System Bootup (s)</label><input id="restartdelay" placeholder="63" /></div>
+
+        <!-- DATES -->
+        <div class="row"><label>Install Date (InstDate)</label><input id="InstDate" placeholder="05/01/2023" /></div>
+        <div class="row"><label>Manufacture Date (ManfDate)</label><input id="ManfDate" placeholder="05/02/2022" /></div>
+
+        <div class="full">
+          <div class="actions">
+            <button id="sendBtn" type="button" class="disabled" disabled>Send to inverter</button>
+          </div>
+          <div id="status" class="status"></div>
+          <div class="muted">Only filled fields are sent. The request format is <span class="mono">_k=v__k2=v2_</span>.</div>
+        </div>
+      </div>
+    </div>
   </div>
 
-  <script>
-    async function loadSettings() {
-      const serial = '<?php echo htmlspecialchars($serial); ?>';
-      const response = await fetch(`https://indexinformatics.in/get_customer_data.php?serial=${serial}`);
-      const result = await response.json();
-      if (result.status === 'success' && result.data.length > 0) {
-        const d = result.data[0];
-        document.getElementById('mainslowcut').value = d.mainslowcut;
-        document.getElementById('mainshighcut').value = d.mainshighcut;
-        document.getElementById('flowcut').value = d.flowcut;
-        document.getElementById('fhighcut').value = d.fhighcut;
-        document.getElementById('restartdelay').value = d.restartdelay;
-      }
+<script>
+  // Keys (must match the inverter's expected names)
+  const FIELDS = [
+    'today','cmonth','cyear','total','STime','SDate','serial','phase','model','string',
+    'Name','Addrl1','Addrl2','City','District','State','PIN','Phone','Email','Dealercode','Apppass',
+    'mainslowcut','mainshighcut','flowcut','fhighcut','islanddelay','restartdelay','InstDate','ManfDate'
+  ];
+
+  // map: key -> element id in the form
+  const idByKey = {
+    today:'today', cmonth:'cmonth', cyear:'cyear', total:'total',
+    STime:'STime', SDate:'SDate',
+    serial:'serialk', // UI field to avoid conflict with query serial
+    phase:'phase', model:'model', string:'string',
+    Name:'Name', Addrl1:'Addrl1', Addrl2:'Addrl2', City:'City', District:'District', State:'State',
+    PIN:'PIN', Phone:'Phone', Email:'Email', Dealercode:'Dealercode', Apppass:'Apppass',
+    mainslowcut:'mainslowcut', mainshighcut:'mainshighcut', flowcut:'flowcut', fhighcut:'fhighcut',
+    islanddelay:'islanddelay', restartdelay:'restartdelay',
+    InstDate:'InstDate', ManfDate:'ManfDate'
+  };
+
+  const $ = (s) => document.querySelector(s);
+
+  function setStatus(msg, ok=false) {
+    const s = $('#status');
+    s.textContent = msg || '';
+    s.className = 'status ' + (ok ? 'ok' : (msg ? 'err' : ''));
+  }
+
+  function getSerial() {
+    // 1) URL ?serial=..., 2) input value, 3) localStorage last serial
+    const qs = new URLSearchParams(location.search);
+    const fromQs = qs.get('serial');
+    if (fromQs) return fromQs.trim();
+    const v = ($('#serial').value || '').trim();
+    if (v) return v;
+    try {
+      const last = localStorage.getItem('last_serial');
+      if (last) return last;
+    } catch {}
+    return '';
+  }
+
+  function refreshSerialUI() {
+    const s = getSerial();
+    $('#serial').value = s;
+    $('#serialPill').textContent = 'Serial: ' + (s || '—');
+    const canSend = s && countFilled() > 0;
+    setSendEnabled(canSend);
+  }
+
+  function setSendEnabled(on) {
+    const btn = $('#sendBtn');
+    if (on) { btn.removeAttribute('disabled'); btn.classList.remove('disabled'); }
+    else    { btn.setAttribute('disabled',''); btn.classList.add('disabled'); }
+  }
+
+  function countFilled() {
+    let n = 0;
+    for (const k of FIELDS) {
+      const el = document.getElementById(idByKey[k] || k);
+      if (!el) continue;
+      if ((el.value || '').trim() !== '') n++;
     }
-    window.onload = loadSettings;
-  </script>
+    return n;
+  }
+
+  function buildToInverterString() {
+    const pairs = [];
+    for (const k of FIELDS) {
+      const el = document.getElementById(idByKey[k] || k);
+      if (!el) continue;
+      const v = (el.value || '').trim();
+      if (v !== '') pairs.push(`${k}=${v}`);
+    }
+    if (pairs.length === 0) return '';
+    return '_' + pairs.join('__') + '_';
+  }
+
+  async function sendNow() {
+    setStatus('');
+    const serial = getSerial();
+    const endpoint = ($('#endpoint').value || '').trim();
+    if (!endpoint) { setStatus('Endpoint missing'); return; }
+    if (!serial)   { setStatus('Serial is required'); return; }
+
+    const toinv = buildToInverterString();
+    if (!toinv) { setStatus('Fill at least one field to send'); return; }
+
+    // save last serial for next time
+    try { localStorage.setItem('last_serial', serial); } catch {}
+
+    const url = `${endpoint}?serial=${encodeURIComponent(serial)}&toinverter=${encodeURIComponent(toinv)}`;
+
+    try {
+      const res = await fetch(url, { method: 'GET' });
+      const txt = (await res.text()).trim();
+
+      if (res.ok && (txt === 'success' || txt.startsWith('rate_limited') || txt === 'too_many_changes')) {
+        const friendly = (txt === 'success') ? 'Success' :
+                         txt.startsWith('rate_limited') ? `Rate limited (${txt})` :
+                         (txt === 'too_many_changes' ? 'Too many changes' : txt);
+        setStatus(friendly, txt === 'success');
+      } else {
+        setStatus(`Failed (${res.status}) ${txt ? '- ' + txt : ''}`);
+      }
+    } catch (e) {
+      setStatus('Request error: ' + e);
+    }
+  }
+
+  // wire up
+  $('#sendBtn').addEventListener('click', sendNow);
+
+  // React to any input changes to enable/disable the button automatically
+  document.querySelectorAll('input').forEach(el => {
+    el.addEventListener('input', () => {
+      $('#serialPill').textContent = 'Serial: ' + (getSerial() || '—');
+      setSendEnabled(getSerial() && countFilled() > 0);
+      setStatus('');
+    });
+  });
+
+  // Initial serial fill from URL / storage, then set button state
+  refreshSerialUI();
+</script>
 </body>
 </html>
