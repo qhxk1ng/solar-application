@@ -1,12 +1,9 @@
 <?php
-// settings.php — UI-only page that sends legacy GET to write_toinverter.php
-// IMPORTANT: same-origin endpoint prevents mixed-content/CORS issues.
-// If settings.php and write_toinverter.php are on the same host, this is all you need:
+// settings.php — UI-only page to send selected settings to write_toinverter.php
+// Same-origin endpoint avoids mixed-content/CORS issues.
 $WRITE_ENDPOINT = '/write_toinverter.php';
 
-// If you really need an absolute URL, make sure it is HTTPS:
-// $WRITE_ENDPOINT = 'https://indexinformatics.in/write_toinverter.php';
-
+// Optional: prefill serial from ?serial=INVJSON1
 $prefillSerial = isset($_GET['serial']) ? htmlspecialchars($_GET['serial'], ENT_QUOTES, 'UTF-8') : '';
 ?>
 <!doctype html>
@@ -28,7 +25,7 @@ $prefillSerial = isset($_GET['serial']) ? htmlspecialchars($_GET['serial'], ENT_
   }
   * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
   body { margin: 0; background: var(--bg); color: var(--text); }
-  .wrap { max-width: 980px; margin: 0 auto; padding: 20px; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 20px; }
   .header { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
   h1 { margin: 0; font-size: 22px; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
@@ -70,48 +67,25 @@ $prefillSerial = isset($_GET['serial']) ? htmlspecialchars($_GET['serial'], ENT_
         <div class="row full">
           <label for="serial">Serial (auto)</label>
           <input id="serial" placeholder="e.g. INVJSON1" value="<?php echo $prefillSerial; ?>" />
-          <div class="muted">If provided via <span class="mono">?serial=INVJSON1</span> it will auto-fill.</div>
+          <div class="muted">You can open this page as <span class="mono">settings.php?serial=INVJSON1</span>.</div>
         </div>
 
-        <!-- DATE/ENERGY TOTALS -->
-        <div class="row"><label>Today</label><input id="today" placeholder="1" /></div>
-        <div class="row"><label>Month</label><input id="cmonth" placeholder="2" /></div>
-        <div class="row"><label>Year</label><input id="cyear" placeholder="3" /></div>
-        <div class="row"><label>Total</label><input id="total" placeholder="7" /></div>
-
-        <div class="row"><label>Start Time (STime)</label><input id="STime" placeholder="10:10:10" /></div>
-        <div class="row"><label>Start Date (SDate)</label><input id="SDate" placeholder="11:11:23" /></div>
-
-        <!-- DEVICE META -->
-        <div class="row"><label>Serial Override</label><input id="serialk" placeholder="101" /></div>
-        <div class="row"><label>Phase</label><input id="phase" placeholder="3" /></div>
-        <div class="row"><label>Model</label><input id="model" placeholder="xyx" /></div>
-        <div class="row"><label>String</label><input id="string" placeholder="2" /></div>
-
-        <!-- OWNER / SITE -->
-        <div class="row"><label>Name</label><input id="Name" placeholder="Ram" /></div>
-        <div class="row"><label>Address Line 1</label><input id="Addrl1" placeholder="Lanka" /></div>
-        <div class="row"><label>Address Line 2</label><input id="Addrl2" placeholder="Goa" /></div>
-        <div class="row"><label>City</label><input id="City" placeholder="Chad" /></div>
-        <div class="row"><label>District</label><input id="District" placeholder="Nur" /></div>
-        <div class="row"><label>State</label><input id="State" placeholder="KL" /></div>
-        <div class="row"><label>PIN</label><input id="PIN" placeholder="100111" /></div>
-        <div class="row"><label>Phone</label><input id="Phone" placeholder="5555" /></div>
-        <div class="row"><label>Email</label><input id="Email" placeholder="a1@d.com" /></div>
-        <div class="row"><label>Dealer Code</label><input id="Dealercode" placeholder="qw" /></div>
-        <div class="row"><label>App Password</label><input id="Apppass" placeholder="123" /></div>
-
-        <!-- LIMITS -->
+        <!-- VOLTAGE CUTS -->
         <div class="row"><label>Mains Low Cut</label><input id="mainslowcut" placeholder="190" /></div>
         <div class="row"><label>Mains High Cut</label><input id="mainshighcut" placeholder="264" /></div>
+
+        <!-- FREQUENCY CUTS -->
         <div class="row"><label>Under Frequency Cut</label><input id="flowcut" placeholder="49.3" /></div>
         <div class="row"><label>Higher Frequency Cut</label><input id="fhighcut" placeholder="51.3" /></div>
-        <div class="row"><label>Island Delay (s)</label><input id="islanddelay" placeholder="23" /></div>
+
+        <!-- BOOTUP -->
         <div class="row"><label>System Bootup (s)</label><input id="restartdelay" placeholder="63" /></div>
 
-        <!-- DATES -->
-        <div class="row"><label>Install Date (InstDate)</label><input id="InstDate" placeholder="05/01/2023" /></div>
-        <div class="row"><label>Manufacture Date (ManfDate)</label><input id="ManfDate" placeholder="05/02/2022" /></div>
+        <!-- ADDRESS / CONTACT -->
+        <div class="row"><label>Address Line 1</label><input id="Addrl1" placeholder="Street, Area" /></div>
+        <div class="row"><label>Address Line 2</label><input id="Addrl2" placeholder="City / Landmark" /></div>
+        <div class="row"><label>PIN</label><input id="PIN" placeholder="100111" /></div>
+        <div class="row"><label>Phone</label><input id="Phone" placeholder="5555" /></div>
 
         <div class="full">
           <div class="actions">
@@ -127,25 +101,23 @@ $prefillSerial = isset($_GET['serial']) ? htmlspecialchars($_GET['serial'], ENT_
   </div>
 
 <script>
-  // Keys expected by the inverter (exact names)
+  // Only the keys you requested (names kept exactly)
   const FIELDS = [
-    'today','cmonth','cyear','total','STime','SDate','serial','phase','model','string',
-    'Name','Addrl1','Addrl2','City','District','State','PIN','Phone','Email','Dealercode','Apppass',
-    'mainslowcut','mainshighcut','flowcut','fhighcut','islanddelay','restartdelay',
-    'InstDate','ManfDate'
+    'mainslowcut','mainshighcut','flowcut','fhighcut','restartdelay',
+    'Addrl1','Addrl2','PIN','Phone'
   ];
 
-  // Map key -> input id
+  // Map key -> input id (same names here)
   const idByKey = {
-    today:'today', cmonth:'cmonth', cyear:'cyear', total:'total',
-    STime:'STime', SDate:'SDate',
-    serial:'serialk', // UI field to avoid clashing with query serial
-    phase:'phase', model:'model', string:'string',
-    Name:'Name', Addrl1:'Addrl1', Addrl2:'Addrl2', City:'City', District:'District', State:'State',
-    PIN:'PIN', Phone:'Phone', Email:'Email', Dealercode:'Dealercode', Apppass:'Apppass',
-    mainslowcut:'mainslowcut', mainshighcut:'mainshighcut', flowcut:'flowcut', fhighcut:'fhighcut',
-    islanddelay:'islanddelay', restartdelay:'restartdelay',
-    InstDate:'InstDate', ManfDate:'ManfDate'
+    mainslowcut:'mainslowcut',
+    mainshighcut:'mainshighcut',
+    flowcut:'flowcut',
+    fhighcut:'fhighcut',
+    restartdelay:'restartdelay',
+    Addrl1:'Addrl1',
+    Addrl2:'Addrl2',
+    PIN:'PIN',
+    Phone:'Phone'
   };
 
   const $ = (s) => document.querySelector(s);
@@ -215,7 +187,6 @@ $prefillSerial = isset($_GET['serial']) ? htmlspecialchars($_GET['serial'], ENT_
 
     try { localStorage.setItem('last_serial', serial); } catch {}
 
-    // Use same-origin path by default to avoid mixed-content/CORS issues
     const url = `${endpoint}?serial=${encodeURIComponent(serial)}&toinverter=${encodeURIComponent(toinv)}`;
 
     try {
@@ -231,7 +202,6 @@ $prefillSerial = isset($_GET['serial']) ? htmlspecialchars($_GET['serial'], ENT_
         setStatus(`Failed (${res.status}) ${txt ? '- ' + txt : ''}`);
       }
     } catch (e) {
-      // If you still see this, the page may be loaded from file:// or a different host.
       setStatus('Request error: ' + e);
     }
   }
