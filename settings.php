@@ -1,9 +1,12 @@
 <?php
-// settings.php — UI-only that sends legacy ?toinverter=_k=v__k2=v2_ to write_toinverter.php
-// Point this to your live endpoint (absolute URL recommended)
-$WRITE_ENDPOINT = 'http://indexinformatics.in/write_toinverter.php';
+// settings.php — UI-only page that sends legacy GET to write_toinverter.php
+// IMPORTANT: same-origin endpoint prevents mixed-content/CORS issues.
+// If settings.php and write_toinverter.php are on the same host, this is all you need:
+$WRITE_ENDPOINT = '/write_toinverter.php';
 
-// Optionally receive serial via query (?serial=INVJSON1)
+// If you really need an absolute URL, make sure it is HTTPS:
+// $WRITE_ENDPOINT = 'https://indexinformatics.in/write_toinverter.php';
+
 $prefillSerial = isset($_GET['serial']) ? htmlspecialchars($_GET['serial'], ENT_QUOTES, 'UTF-8') : '';
 ?>
 <!doctype html>
@@ -36,7 +39,7 @@ $prefillSerial = isset($_GET['serial']) ? htmlspecialchars($_GET['serial'], ENT_
     width: 100%; padding: 11px 12px; border-radius: 8px; border: 1px solid var(--line);
     background: #0a233d; color: var(--text);
   }
-  input::placeholder { color: rgba(255,255,255,.8); }
+  input::placeholder { color: rgba(255,255,255,.85); }
   .row { margin-bottom: 10px; }
   .full { grid-column: 1 / -1; }
   .actions { display:flex; gap:10px; flex-wrap:wrap; margin-top: 6px; }
@@ -44,7 +47,7 @@ $prefillSerial = isset($_GET['serial']) ? htmlspecialchars($_GET['serial'], ENT_
     padding: 12px 16px; border: 1px solid var(--accent); background: var(--accent);
     color: white; font-weight: 700; border-radius: 8px; cursor: pointer;
   }
-  button.disabled { opacity: .55; cursor: not-allowed; }
+  button.disabled { opacity: .55; cursor: not-allowed; background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.35); color: rgba(255,255,255,.75); }
   .muted { color: var(--muted); font-size: 12px; }
   .status { margin-top:10px; min-height: 22px; font-weight: 700; }
   .ok { color: var(--ok); }
@@ -62,7 +65,7 @@ $prefillSerial = isset($_GET['serial']) ? htmlspecialchars($_GET['serial'], ENT_
 
     <div class="card">
       <div class="grid">
-        <!-- hidden endpoint + serial (serial is auto read; user can still edit if needed) -->
+        <!-- hidden endpoint + user-visible serial (auto-filled) -->
         <input id="endpoint" type="hidden" value="<?php echo htmlspecialchars($WRITE_ENDPOINT, ENT_QUOTES, 'UTF-8'); ?>" />
         <div class="row full">
           <label for="serial">Serial (auto)</label>
@@ -115,25 +118,28 @@ $prefillSerial = isset($_GET['serial']) ? htmlspecialchars($_GET['serial'], ENT_
             <button id="sendBtn" type="button" class="disabled" disabled>Send to inverter</button>
           </div>
           <div id="status" class="status"></div>
-          <div class="muted">Only filled fields are sent. The request format is <span class="mono">_k=v__k2=v2_</span>.</div>
+          <div class="muted">
+            Only filled fields are sent. Format: <span class="mono">_k=v__k2=v2_</span>.
+          </div>
         </div>
       </div>
     </div>
   </div>
 
 <script>
-  // Keys (must match the inverter's expected names)
+  // Keys expected by the inverter (exact names)
   const FIELDS = [
     'today','cmonth','cyear','total','STime','SDate','serial','phase','model','string',
     'Name','Addrl1','Addrl2','City','District','State','PIN','Phone','Email','Dealercode','Apppass',
-    'mainslowcut','mainshighcut','flowcut','fhighcut','islanddelay','restartdelay','InstDate','ManfDate'
+    'mainslowcut','mainshighcut','flowcut','fhighcut','islanddelay','restartdelay',
+    'InstDate','ManfDate'
   ];
 
-  // map: key -> element id in the form
+  // Map key -> input id
   const idByKey = {
     today:'today', cmonth:'cmonth', cyear:'cyear', total:'total',
     STime:'STime', SDate:'SDate',
-    serial:'serialk', // UI field to avoid conflict with query serial
+    serial:'serialk', // UI field to avoid clashing with query serial
     phase:'phase', model:'model', string:'string',
     Name:'Name', Addrl1:'Addrl1', Addrl2:'Addrl2', City:'City', District:'District', State:'State',
     PIN:'PIN', Phone:'Phone', Email:'Email', Dealercode:'Dealercode', Apppass:'Apppass',
@@ -145,18 +151,17 @@ $prefillSerial = isset($_GET['serial']) ? htmlspecialchars($_GET['serial'], ENT_
   const $ = (s) => document.querySelector(s);
 
   function setStatus(msg, ok=false) {
-    const s = $('#status');
-    s.textContent = msg || '';
-    s.className = 'status ' + (ok ? 'ok' : (msg ? 'err' : ''));
+    const el = $('#status');
+    el.textContent = msg || '';
+    el.className = 'status ' + (ok ? 'ok' : (msg ? 'err' : ''));
   }
 
   function getSerial() {
-    // 1) URL ?serial=..., 2) input value, 3) localStorage last serial
     const qs = new URLSearchParams(location.search);
     const fromQs = qs.get('serial');
     if (fromQs) return fromQs.trim();
-    const v = ($('#serial').value || '').trim();
-    if (v) return v;
+    const typed = ($('#serial').value || '').trim();
+    if (typed) return typed;
     try {
       const last = localStorage.getItem('last_serial');
       if (last) return last;
@@ -168,8 +173,7 @@ $prefillSerial = isset($_GET['serial']) ? htmlspecialchars($_GET['serial'], ENT_
     const s = getSerial();
     $('#serial').value = s;
     $('#serialPill').textContent = 'Serial: ' + (s || '—');
-    const canSend = s && countFilled() > 0;
-    setSendEnabled(canSend);
+    setSendEnabled(s && countFilled() > 0);
   }
 
   function setSendEnabled(on) {
@@ -182,8 +186,7 @@ $prefillSerial = isset($_GET['serial']) ? htmlspecialchars($_GET['serial'], ENT_
     let n = 0;
     for (const k of FIELDS) {
       const el = document.getElementById(idByKey[k] || k);
-      if (!el) continue;
-      if ((el.value || '').trim() !== '') n++;
+      if (el && (el.value || '').trim() !== '') n++;
     }
     return n;
   }
@@ -210,9 +213,9 @@ $prefillSerial = isset($_GET['serial']) ? htmlspecialchars($_GET['serial'], ENT_
     const toinv = buildToInverterString();
     if (!toinv) { setStatus('Fill at least one field to send'); return; }
 
-    // save last serial for next time
     try { localStorage.setItem('last_serial', serial); } catch {}
 
+    // Use same-origin path by default to avoid mixed-content/CORS issues
     const url = `${endpoint}?serial=${encodeURIComponent(serial)}&toinverter=${encodeURIComponent(toinv)}`;
 
     try {
@@ -228,14 +231,13 @@ $prefillSerial = isset($_GET['serial']) ? htmlspecialchars($_GET['serial'], ENT_
         setStatus(`Failed (${res.status}) ${txt ? '- ' + txt : ''}`);
       }
     } catch (e) {
+      // If you still see this, the page may be loaded from file:// or a different host.
       setStatus('Request error: ' + e);
     }
   }
 
-  // wire up
+  // Wire up
   $('#sendBtn').addEventListener('click', sendNow);
-
-  // React to any input changes to enable/disable the button automatically
   document.querySelectorAll('input').forEach(el => {
     el.addEventListener('input', () => {
       $('#serialPill').textContent = 'Serial: ' + (getSerial() || '—');
@@ -244,7 +246,7 @@ $prefillSerial = isset($_GET['serial']) ? htmlspecialchars($_GET['serial'], ENT_
     });
   });
 
-  // Initial serial fill from URL / storage, then set button state
+  // Initialize serial and button state
   refreshSerialUI();
 </script>
 </body>
