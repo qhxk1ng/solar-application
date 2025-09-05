@@ -74,8 +74,113 @@
     infoEl.innerHTML = `<strong>Dealer Code:</strong> ${dealerCode} | <strong>Name:</strong> Error fetching name`;
   }
 
-  // 2) Customer & inverter data
   const tbody = document.querySelector('#tbl tbody');
+
+  // ---------- helpers ----------
+  const normalizePhone = (s) => String(s ?? '').replace(/\D/g,'').replace(/^0+/, '');
+
+  // Prefer login/apppass, then customer_id, then normalized phone for grouping
+  const getCustomerKey = (e) =>
+    (e.apppass ?? e.Apppass ?? e.customer_id ?? '').toString().trim()
+    || normalizePhone(e.phone ?? e.Phone ?? '');
+
+  const getPhone = (e) => (e.phone ?? e.Phone ?? '');
+  const getPass  = (e) => (e.apppass ?? e.Apppass ?? '');
+
+  const num = (v) => {
+    if (typeof v === 'number' && Number.isFinite(v)) return v;
+    const m = String(v ?? '').match(/-?\d+(\.\d+)?/);
+    return m ? parseFloat(m[0]) : 0;
+  };
+
+  // Local unique id (fallback if phone.php can’t be parsed)
+  const getLocalInverterId = (e) => {
+    const preferred = ['inverter_id','inverterId','inverter_sn','serial','serial_no','Serial','SN','sn','device_id','deviceId','did','imei'];
+    for (const k of preferred) {
+      if (k in e) {
+        const v = String(e[k] ?? '').trim();
+        if (v && v !== '0' && v.length >= 5) return v;
+      }
+    }
+    return ''; // nothing good
+  };
+
+  // ---------- count from phone.php ----------
+  // Tries JSON first (phone.php?format=json or ?json=1). If not JSON, parses HTML to count table rows.
+  async function fetchCountFromPhonePHP(rawPhone, dealer) {
+    if (!rawPhone) return null;
+
+    const base = `phone.php?phone=${encodeURIComponent(rawPhone)}&appuser=${encodeURIComponent(dealer)}`;
+
+    // Try JSON variants
+    const tryJson = async (url) => {
+      try{
+        const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+        const ct = res.headers.get('content-type') || '';
+        if (!ct.includes('json')) return null;
+        const j = await res.json();
+        // Expect an array of rows or an object with .data array
+        if (Array.isArray(j)) return j.length;
+        if (j && Array.isArray(j.data)) return j.data.length;
+        if (typeof j.count === 'number') return j.count;
+        return null;
+      }catch{ return null; }
+    };
+
+    // Try HTML and count rows
+    const tryHtml = async (url) => {
+      try{
+        const res = await fetch(url, { headers: { 'Accept': 'text/html' } });
+        const html = await res.text();
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+
+        // Heuristics: prefer #tbl tbody tr, else any table tbody tr
+        let rows = Array.from(doc.querySelectorAll('#tbl tbody tr'));
+        if (rows.length === 0) rows = Array.from(doc.querySelectorAll('table tbody tr'));
+        // Filter out obvious summary/total rows
+        rows = rows.filter(tr => {
+          const tds = tr.querySelectorAll('td');
+          if (!tds.length) return false;
+          const text = tr.textContent?.toLowerCase() || '';
+          return !/total/i.test(text);
+        });
+        return rows.length || null;
+      }catch{ return null; }
+    };
+
+    // Order: ?format=json -> ?json=1 -> (plain) JSON Accept -> HTML parse
+    const candidates = [
+      `${base}&format=json`,
+      `${base}&json=1`,
+      base
+    ];
+
+    // JSON attempts
+    for (const u of candidates) {
+      const c = await tryJson(u);
+      if (typeof c === 'number') return c;
+    }
+    // HTML attempt (last)
+    for (const u of candidates) {
+      const c = await tryHtml(u);
+      if (typeof c === 'number') return c;
+    }
+    return null;
+  }
+
+  // Simple concurrency limiter so we don’t hammer phone.php
+  async function mapLimit(items, limit, mapper) {
+    const ret = [];
+    let i = 0;
+    const runners = new Array(Math.min(limit, items.length)).fill(0).map(async () => {
+      while (i < items.length) {
+        const idx = i++;
+        ret[idx] = await mapper(items[idx], idx);
+      }
+    });
+    await Promise.all(runners);
+    return ret;
+  }
 
   try{
     const r = await fetch(`https://indexinformatics.in/get_customer_data.php?appuser=${encodeURIComponent(dealerCode)}`);
@@ -84,53 +189,36 @@
 
     const rows = j.data;
 
-    // --- helpers ---
-    const normalizePhone = (s) => String(s ?? '').replace(/\D/g,'').replace(/^0+/, ''); // +91/091/space-safe
-    const num = (v) => {
-      if (typeof v === 'number' && Number.isFinite(v)) return v;
-      const m = String(v ?? '').match(/-?\d+(\.\d+)?/);
-      return m ? parseFloat(m[0]) : 0;
-    };
-
-    // Customer grouping key: prefer login/password (apppass), then customer_id, then normalized phone
-    const getCustomerKey = (e) =>
-      (e.apppass ?? e.Apppass ?? e.customer_id ?? '').toString().trim()
-      || normalizePhone(e.phone ?? e.Phone ?? '');
-
-    // Phone/password for display
-    const getPhone = (e) => (e.phone ?? e.Phone ?? '');
-    const getPass  = (e) => (e.apppass ?? e.Apppass ?? '');
-
-    // Serial like phone.php (only these two keys)
-    const getSerialForPhoneStyle = (e) =>
-      (e.serial ?? e.Serial ?? '').toString().trim();
-
-    // --- build groups ---
-    const groups = new Map(); // key -> { entries:[], serials:Set, phone, apass }
+    // Build groups
+    const groups = new Map(); // key -> { entries:[], phone, apass }
     for (const e of rows) {
       const key = getCustomerKey(e);
-      if (!groups.has(key)) {
-        groups.set(key, { entries: [], serials: new Set(), phone: getPhone(e), apass: getPass(e) });
-      }
+      if (!groups.has(key)) groups.set(key, { entries: [], phone: getPhone(e), apass: getPass(e) });
       const g = groups.get(key);
-      const serial = getSerialForPhoneStyle(e);
-      if (serial) g.serials.add(serial);       // distinct serials only (ignore blanks)
       g.entries.push(e);
-
-      // keep first known phone/apass for display
       if (!g.phone && getPhone(e)) g.phone = getPhone(e);
       if (!g.apass && getPass(e)) g.apass = getPass(e);
     }
 
-    // --- render ---
+    // For each group, ask phone.php for the count (with limit=4 concurrent)
+    const groupList = Array.from(groups.values());
+    const phoneCounts = await mapLimit(groupList, 4, async (g) => {
+      const c = await fetchCountFromPhonePHP(g.phone, dealerCode);
+      return c; // number or null
+    });
+
+    // Render
     let no = 1;
     const totals = { inverters: 0, capacity: 0, today: 0, total: 0 };
 
-    for (const [, g] of groups) {
-      // ▶️ Count like phone.php:
-      //    use number of DISTINCT serials; if none present, fall back to row count
-      const inverterCount = (g.serials.size > 0 ? g.serials.size : g.entries.length);
-      totals.inverters += inverterCount;
+    groupList.forEach((g, idx) => {
+      // Prefer phone.php count; else local unique-id count; else row count
+      let count = phoneCounts[idx];
+      if (count == null) {
+        const ids = new Set(g.entries.map(getLocalInverterId).filter(Boolean));
+        count = ids.size || g.entries.length;
+      }
+      totals.inverters += count;
 
       g.entries.forEach((e, i) => {
         const customer = e.customer ?? e.Customer ?? '';
@@ -150,7 +238,7 @@
           <td>${no++}</td>
           <td>${i===0 ? g.phone : ''}</td>
           <td>${i===0 ? g.apass : ''}</td>
-          <td>${i===0 ? inverterCount : ''}</td>
+          <td>${i===0 ? count : ''}</td>
           <td>${customer}</td>
           <td>${capacity.toFixed(2)}</td>
           <td>${fault}</td>
@@ -161,16 +249,16 @@
         tbody.appendChild(tr);
       });
 
-      // Debug aid if you ever see "1" but expect "2+"
-      if (g.entries.length > 1 && g.serials.size <= 1) {
-        console.warn('Multiple entries but serials not distinct for customer', {
+      // Debug visibility in console
+      if (g.entries.length > 1 && (phoneCounts[idx] ?? 0) <= 1) {
+        console.warn('phone.php returned <=1; falling back/local ids:', {
           phone: g.phone,
-          apppass: g.apass,
-          uniqueSerials: [...g.serials],
+          phonePhpCount: phoneCounts[idx],
+          localIds: Array.from(new Set(g.entries.map(getLocalInverterId).filter(Boolean))),
           rows: g.entries.length
         });
       }
-    }
+    });
 
     // Total row
     const tr = document.createElement('tr');
