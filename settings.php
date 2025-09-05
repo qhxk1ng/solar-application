@@ -3,7 +3,7 @@
 // Same-origin endpoint avoids mixed-content/CORS issues.
 $WRITE_ENDPOINT = '/write_toinverter.php';
 
-// Optional: prefill serial from ?serial=INVJSON1
+// Optional: prefill serial from ?serial=INVJSON1 (will be shown, but not editable)
 $prefillSerial = isset($_GET['serial']) ? htmlspecialchars($_GET['serial'], ENT_QUOTES, 'UTF-8') : '';
 ?>
 <!doctype html>
@@ -17,7 +17,7 @@ $prefillSerial = isset($_GET['serial']) ? htmlspecialchars($_GET['serial'], ENT_
     --bg: #061e34;
     --card: #0c2a46;
     --text: #e8f0ff;
-    --muted: #b8c7e1;
+    --muted: rgba(255,255,255,.58);   /* faint labels */
     --line: rgba(255,255,255,.25);
     --accent: #6C63FF;
     --ok: #10b981;
@@ -37,6 +37,13 @@ $prefillSerial = isset($_GET['serial']) ? htmlspecialchars($_GET['serial'], ENT_
     background: #0a233d; color: var(--text);
   }
   input::placeholder { color: rgba(255,255,255,.85); }
+  .locked {
+    background: #091f34 !important;
+    color: rgba(255,255,255,.7) !important;
+    border-color: rgba(255,255,255,.25) !important;
+    pointer-events: none;               /* non-selectable */
+    user-select: none;
+  }
   .row { margin-bottom: 10px; }
   .full { grid-column: 1 / -1; }
   .actions { display:flex; gap:10px; flex-wrap:wrap; margin-top: 6px; }
@@ -44,13 +51,16 @@ $prefillSerial = isset($_GET['serial']) ? htmlspecialchars($_GET['serial'], ENT_
     padding: 12px 16px; border: 1px solid var(--accent); background: var(--accent);
     color: white; font-weight: 700; border-radius: 8px; cursor: pointer;
   }
-  button.disabled { opacity: .55; cursor: not-allowed; background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.35); color: rgba(255,255,255,.75); }
-  .muted { color: var(--muted); font-size: 12px; }
+  button.disabled {
+    opacity: .55; cursor: not-allowed;
+    background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.35); color: rgba(255,255,255,.85);
+  }
   .status { margin-top:10px; min-height: 22px; font-weight: 700; }
   .ok { color: var(--ok); }
   .err { color: var(--err); }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
   .pill { background:#071b2d; border:1px solid var(--line); border-radius: 999px; padding: 6px 10px; }
+  .helper { color: rgba(255,255,255,.7); font-size: 12px; margin-top: 8px; }
 </style>
 </head>
 <body>
@@ -62,12 +72,11 @@ $prefillSerial = isset($_GET['serial']) ? htmlspecialchars($_GET['serial'], ENT_
 
     <div class="card">
       <div class="grid">
-        <!-- hidden endpoint + user-visible serial (auto-filled) -->
+        <!-- hidden endpoint + serial (serial is auto & locked) -->
         <input id="endpoint" type="hidden" value="<?php echo htmlspecialchars($WRITE_ENDPOINT, ENT_QUOTES, 'UTF-8'); ?>" />
         <div class="row full">
-          <label for="serial">Serial (auto)</label>
-          <input id="serial" placeholder="e.g. INVJSON1" value="<?php echo $prefillSerial; ?>" />
-          <div class="muted">You can open this page as <span class="mono">settings.php?serial=INVJSON1</span>.</div>
+          <label for="serial">Serial</label>
+          <input id="serial" class="locked" value="<?php echo $prefillSerial; ?>" readonly disabled />
         </div>
 
         <!-- VOLTAGE CUTS -->
@@ -91,23 +100,20 @@ $prefillSerial = isset($_GET['serial']) ? htmlspecialchars($_GET['serial'], ENT_
           <div class="actions">
             <button id="sendBtn" type="button" class="disabled" disabled>Send to inverter</button>
           </div>
+          <div id="cooldown" class="helper" style="display:none;">Next submission in <span id="cd">05:00</span></div>
           <div id="status" class="status"></div>
-          <div class="muted">
-            Only filled fields are sent. Format: <span class="mono">_k=v__k2=v2_</span>.
-          </div>
         </div>
       </div>
     </div>
   </div>
 
 <script>
-  // Only the keys you requested (names kept exactly)
+  // Only the keys we keep (names must match inverter)
   const FIELDS = [
     'mainslowcut','mainshighcut','flowcut','fhighcut','restartdelay',
     'Addrl1','Addrl2','PIN','Phone'
   ];
 
-  // Map key -> input id (same names here)
   const idByKey = {
     mainslowcut:'mainslowcut',
     mainshighcut:'mainshighcut',
@@ -120,6 +126,9 @@ $prefillSerial = isset($_GET['serial']) ? htmlspecialchars($_GET['serial'], ENT_
     Phone:'Phone'
   };
 
+  const MAX_FIELDS = 3;
+  const COOLDOWN_MS = 5 * 60 * 1000; // 5 minutes
+
   const $ = (s) => document.querySelector(s);
 
   function setStatus(msg, ok=false) {
@@ -129,29 +138,19 @@ $prefillSerial = isset($_GET['serial']) ? htmlspecialchars($_GET['serial'], ENT_
   }
 
   function getSerial() {
+    // Prefer ?serial= from URL, else last saved (page is locked/non-editable)
     const qs = new URLSearchParams(location.search);
     const fromQs = qs.get('serial');
     if (fromQs) return fromQs.trim();
-    const typed = ($('#serial').value || '').trim();
-    if (typed) return typed;
-    try {
-      const last = localStorage.getItem('last_serial');
-      if (last) return last;
-    } catch {}
-    return '';
+    try { const last = localStorage.getItem('last_serial'); if (last) return last; } catch {}
+    // fallback to input value (even though disabled)
+    return ($('#serial').value || '').trim();
   }
 
   function refreshSerialUI() {
     const s = getSerial();
     $('#serial').value = s;
     $('#serialPill').textContent = 'Serial: ' + (s || '—');
-    setSendEnabled(s && countFilled() > 0);
-  }
-
-  function setSendEnabled(on) {
-    const btn = $('#sendBtn');
-    if (on) { btn.removeAttribute('disabled'); btn.classList.remove('disabled'); }
-    else    { btn.setAttribute('disabled',''); btn.classList.add('disabled'); }
   }
 
   function countFilled() {
@@ -175,18 +174,102 @@ $prefillSerial = isset($_GET['serial']) ? htmlspecialchars($_GET['serial'], ENT_
     return '_' + pairs.join('__') + '_';
   }
 
-  async function sendNow() {
-    setStatus('');
+  // ---- Cooldown handling (persists per-serial)
+  function cooldownKey(serial) { return `cd_until_${serial}`; }
+
+  function getCooldownRemaining(serial) {
+    try {
+      const until = parseInt(localStorage.getItem(cooldownKey(serial)) || '0', 10);
+      const left = Math.max(0, until - Date.now());
+      return isNaN(left) ? 0 : left;
+    } catch { return 0; }
+  }
+
+  let cdTimer = null;
+  function startCooldown(serial, ms) {
+    try { localStorage.setItem(cooldownKey(serial), String(Date.now() + ms)); } catch {}
+    renderCooldown(serial);
+  }
+
+  function clearCooldown(serial) {
+    try { localStorage.removeItem(cooldownKey(serial)); } catch {}
+    if (cdTimer) { clearInterval(cdTimer); cdTimer = null; }
+    $('#cooldown').style.display = 'none';
+    setSendEnabled(true);
+  }
+
+  function formatMMSS(ms) {
+    const s = Math.floor(Math.max(0, ms) / 1000);
+    const m = String(Math.floor(s / 60)).padStart(2,'0');
+    const ss = String(s % 60).padStart(2,'0');
+    return `${m}:${ss}`;
+  }
+
+  function renderCooldown(serial) {
+    if (cdTimer) { clearInterval(cdTimer); cdTimer = null; }
+    const left = getCooldownRemaining(serial);
+    if (left <= 0) { clearCooldown(serial); return; }
+    setSendEnabled(false);
+    $('#cooldown').style.display = 'block';
+    $('#cd').textContent = formatMMSS(left);
+    cdTimer = setInterval(() => {
+      const rem = getCooldownRemaining(serial);
+      if (rem <= 0) { clearCooldown(serial); return; }
+      $('#cd').textContent = formatMMSS(rem);
+    }, 1000);
+  }
+
+  function setSendEnabled(on) {
+    const btn = $('#sendBtn');
+    if (on) { btn.removeAttribute('disabled'); btn.classList.remove('disabled'); }
+    else    { btn.setAttribute('disabled',''); btn.classList.add('disabled'); }
+  }
+
+  function reevaluateUI() {
     const serial = getSerial();
+    const filled = countFilled();
+    refreshSerialUI();
+
+    // show error if > MAX_FIELDS
+    if (filled > MAX_FIELDS) {
+      setStatus('Maximum 3 inputs allowed at a time.');
+      setSendEnabled(false);
+      return;
+    } else {
+      setStatus('');
+    }
+
+    // cooldown?
+    const left = getCooldownRemaining(serial);
+    if (left > 0) {
+      renderCooldown(serial);
+      return;
+    }
+
+    // enable only if serial present and 1..MAX_FIELDS filled
+    const can = serial && filled > 0 && filled <= MAX_FIELDS;
+    setSendEnabled(!!can);
+  }
+
+  // Update on any input
+  document.querySelectorAll('input').forEach(el => {
+    el.addEventListener('input', () => {
+      reevaluateUI();
+    });
+  });
+
+  async function sendNow() {
+    const serial = getSerial();
+    if (!serial) { setStatus('Serial is required'); return; }
+
+    const filled = countFilled();
+    if (filled === 0) { setStatus('Fill at least one field to send'); return; }
+    if (filled > MAX_FIELDS) { setStatus('Maximum 3 inputs allowed at a time.'); return; }
+
     const endpoint = ($('#endpoint').value || '').trim();
     if (!endpoint) { setStatus('Endpoint missing'); return; }
-    if (!serial)   { setStatus('Serial is required'); return; }
 
     const toinv = buildToInverterString();
-    if (!toinv) { setStatus('Fill at least one field to send'); return; }
-
-    try { localStorage.setItem('last_serial', serial); } catch {}
-
     const url = `${endpoint}?serial=${encodeURIComponent(serial)}&toinverter=${encodeURIComponent(toinv)}`;
 
     try {
@@ -194,10 +277,14 @@ $prefillSerial = isset($_GET['serial']) ? htmlspecialchars($_GET['serial'], ENT_
       const txt = (await res.text()).trim();
 
       if (res.ok && (txt === 'success' || txt.startsWith('rate_limited') || txt === 'too_many_changes')) {
-        const friendly = (txt === 'success') ? 'Success' :
-                         txt.startsWith('rate_limited') ? `Rate limited (${txt})` :
-                         (txt === 'too_many_changes' ? 'Too many changes' : txt);
+        // treat any of these as a "send happened", then start cooldown
+        const friendly = (txt === 'success') ? 'Success'
+                       : txt.startsWith('rate_limited') ? `Rate limited (${txt})`
+                       : 'Too many changes';
         setStatus(friendly, txt === 'success');
+
+        try { localStorage.setItem('last_serial', serial); } catch {}
+        startCooldown(serial, COOLDOWN_MS); // 5 minutes UI cooldown
       } else {
         setStatus(`Failed (${res.status}) ${txt ? '- ' + txt : ''}`);
       }
@@ -208,16 +295,11 @@ $prefillSerial = isset($_GET['serial']) ? htmlspecialchars($_GET['serial'], ENT_
 
   // Wire up
   $('#sendBtn').addEventListener('click', sendNow);
-  document.querySelectorAll('input').forEach(el => {
-    el.addEventListener('input', () => {
-      $('#serialPill').textContent = 'Serial: ' + (getSerial() || '—');
-      setSendEnabled(getSerial() && countFilled() > 0);
-      setStatus('');
-    });
-  });
 
-  // Initialize serial and button state
+  // Init: reflect serial, check cooldown, set button state
   refreshSerialUI();
+  renderCooldown(getSerial());
+  reevaluateUI();
 </script>
 </body>
 </html>
