@@ -31,12 +31,12 @@ $prefillSerial = isset($_GET['serial']) ? htmlspecialchars($_GET['serial'], ENT_
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
   .grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
   @media (max-width: 820px){ .grid{ grid-template-columns: 1fr; } }
-  label { font-weight: 600; font-size: 13px; color: var(--muted); display:block; margin-bottom:6px; }
+  label { font-weight: 500; font-size: 13px; color: var(--muted); display:block; margin-bottom:6px; }
   input {
     width: 100%; padding: 11px 12px; border-radius: 8px; border: 1px solid var(--line);
     background: #0a233d; color: var(--text);
   }
-  input::placeholder { color: rgba(255,255,255,.85); }
+  input::placeholder { color: rgba(255,255,255,.32); }
   .locked {
     background: #091f34 !important;
     color: rgba(255,255,255,.7) !important;
