@@ -32,6 +32,13 @@
     .status{font-weight:600}
     .status.ok{color:var(--success)}
     .status.bad{color:var(--danger)}
+    /* dropdown row styling */
+    .subrow td{background:#fafbff}
+    .inv-list{margin:0;padding:0;list-style:none;display:grid;gap:8px}
+    .inv-item{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border:1px solid var(--gray);border-radius:10px;padding:8px}
+    .inv-meta{flex:1;min-width:220px}
+    .toggle{padding:6px 10px;border-radius:8px;border:1px solid #cbd5e0;background:#fff;cursor:pointer;font-weight:600}
+    .toggle.open{background:var(--primary);color:#fff;border-color:var(--primary)}
     @media(max-width:900px){
       .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
       th,td{padding:8px;font-size:13px}
@@ -57,7 +64,7 @@
       <button class="tab" id="tabInverters">All Inverters</button>
     </div>
 
-    <!-- One row per CUSTOMER, with the count of inverters -->
+    <!-- One row per CUSTOMER, with drop-down to list their inverters -->
     <div id="viewCustomers" class="card">
       <table id="tblCustomers">
         <thead>
@@ -70,6 +77,7 @@
             <th>Total (kWh)</th>
             <th>Faulted</th>
             <th>More</th>
+            <th>Inverters</th> <!-- NEW: dropdown toggle column -->
           </tr>
         </thead>
         <tbody></tbody>
@@ -110,6 +118,7 @@
   // helpers
   const parseNum = v => { const n = Number(v); return Number.isFinite(n)? n : 0; };
   const fmt = n => Number(n||0).toFixed(2);
+  const safeId = s => 'dd_' + String(s||'').replace(/[^a-zA-Z0-9_-]/g,'_');
 
   // tabs
   const tabCustomers = document.getElementById('tabCustomers');
@@ -146,7 +155,7 @@
     const tbC = document.querySelector('#tblCustomers tbody');
     const tbI = document.querySelector('#tblInverters tbody');
 
-    tbC.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:20px">Loading…</td></tr>`;
+    tbC.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:20px">Loading…</td></tr>`;
     tbI.innerHTML = `<tr><td colspan="11" style="text-align:center;padding:20px">Loading…</td></tr>`;
 
     try{
@@ -163,7 +172,6 @@
         const phone = e.phone || e.Phone || '';
         if(!groups[phone]) groups[phone] = { count:0, entries:[], today:0, total:0, faults:0, apass:'' };
 
-        const capacity = parseNum(e.model || e.capacity || 0);
         const today = parseNum(e.Today || e.today || 0);
         const total = parseNum(e.Total || e.total || 0);
         const fault = (e.Fault ?? e.fault ?? '').toString();
@@ -189,12 +197,15 @@
       mInverters.textContent = totalInverters;
       mOnline.textContent = `${online} / ${offline}`;
 
-      // render Customers table
+      // render Customers table (main rows + a hidden subrow per customer)
       tbC.innerHTML = '';
       let cNo = 1;
       customerPhones.forEach(phone=>{
         const g = groups[phone];
         const more = `phone.php?phone=${encodeURIComponent(phone)}&appuser=${encodeURIComponent(dealerCode)}`;
+        const targetId = safeId(phone);
+
+        // main row
         const tr = document.createElement('tr');
         tr.innerHTML = `
           <td>${cNo++}</td>
@@ -205,19 +216,63 @@
           <td>${fmt(g.total)}</td>
           <td>${g.faults}</td>
           <td><a class="btn" href="${more}">Open</a></td>
+          <td><button class="toggle" data-target="${targetId}">Show</button></td>
         `;
         tbC.appendChild(tr);
+
+        // subrow with all inverters for this customer
+        const sub = document.createElement('tr');
+        sub.className = 'subrow';
+        sub.id = targetId;
+        sub.style.display = 'none';
+        const invItems = g.entries.map(e=>{
+          const serial   = e.serial || e.Serial || '';
+          const customer = e.customer || e.Customer || '';
+          const capacity = parseNum(e.model || e.capacity || 0);
+          const today    = parseNum(e.Today || e.today || 0);
+          const total    = parseNum(e.Total || e.total || 0);
+          const dashURL  = `dashboard.php?serial=${encodeURIComponent(serial)}`;
+          const setURL   = `settings.php?serial=${encodeURIComponent(serial)}&customer=${encodeURIComponent(customer)}&appuser=${encodeURIComponent(dealerCode)}`;
+          return `
+            <li class="inv-item">
+              <div class="inv-meta">
+                <strong>${serial}</strong> — ${customer || '—'} —
+                ${capacity.toFixed(2)} kW — Today: ${today.toFixed(2)} kWh — Total: ${total.toFixed(2)} kWh
+              </div>
+              <div class="inv-actions">
+                <a class="btn btn-gray" href="${dashURL}">Dashboard</a>
+                <a class="btn" href="${setURL}">Settings</a>
+              </div>
+            </li>
+          `;
+        }).join('');
+        sub.innerHTML = `<td colspan="9"><ul class="inv-list">${invItems || '<li>No inverters.</li>'}</ul></td>`;
+        tbC.appendChild(sub);
       });
 
-      // totals row for Customers
+      // totals row for Customers (note: 9 columns now)
       const cTotals = { count:0, today:0, total:0 };
       customerPhones.forEach(p=>{ cTotals.count += groups[p].count; cTotals.today += groups[p].today; cTotals.total += groups[p].total; });
       const trC = document.createElement('tr');
       trC.className = 'total';
-      trC.innerHTML = `<td>Total</td><td>-</td><td>-</td><td>${cTotals.count}</td><td>${fmt(cTotals.today)}</td><td>${fmt(cTotals.total)}</td><td>-</td><td>-</td>`;
+      trC.innerHTML = `<td>Total</td><td>-</td><td>-</td><td>${cTotals.count}</td><td>${fmt(cTotals.today)}</td><td>${fmt(cTotals.total)}</td><td>-</td><td>-</td><td>-</td>`;
       tbC.appendChild(trC);
 
-      // render All Inverters table (detailed)
+      // toggle handling (event delegation)
+      tbC.addEventListener('click', (ev)=>{
+        const btn = ev.target.closest('.toggle');
+        if(!btn) return;
+        const id = btn.dataset.target;
+        const row = document.getElementById(id);
+        const isOpen = row && row.style.display !== 'none';
+        if(row){
+          row.style.display = isOpen ? 'none' : '';
+          btn.classList.toggle('open', !isOpen);
+          btn.textContent = isOpen ? 'Show' : 'Hide';
+        }
+      });
+
+      // render All Inverters table (unchanged)
       tbI.innerHTML = '';
       let iNo = 1;
       j.data.forEach(e=>{
@@ -246,7 +301,7 @@
           <td>${total.toFixed(2)}</td>
           <td class="status ${status==='Online'?'ok':'bad'}">${status}</td>
           <td>
-            <a class="btn btn-gray" href="dashboard.php?serial=${encodeURIComponent(serial)}">Graph</a>
+            <a class="btn btn-gray" href="dashboard.php?serial=${encodeURIComponent(serial)}">Dashboard</a>
             <a class="btn" href="${more}">Open</a>
           </td>
         `;
@@ -254,7 +309,7 @@
       });
 
     }catch(err){
-      tbC.innerHTML = `<tr><td colspan="8" style="color:#E53E3E;text-align:center;padding:24px">Error loading data.</td></tr>`;
+      tbC.innerHTML = `<tr><td colspan="9" style="color:#E53E3E;text-align:center;padding:24px">Error loading data.</td></tr>`;
       tbI.innerHTML = `<tr><td colspan="11" style="color:#E53E3E;text-align:center;padding:24px">Error loading data.</td></tr>`;
       console.error(err);
     }

@@ -119,8 +119,6 @@
         const isOnline = !isNaN(ts.getTime()) && diffMins <= 5;
 
         const graphHref  = `dashboard.php?serial=${encodeURIComponent(serial)}`;
-        const changeHref = `settings.php?serial=${encodeURIComponent(serial)}&customer=${encodeURIComponent(customer)}&appuser=${encodeURIComponent(appuser)}`;
-
         const tr = document.createElement('tr');
         tr.innerHTML = `
           <td>${n++}</td>
