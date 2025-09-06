@@ -119,15 +119,9 @@
   const parseNum = v => { const n = Number(v); return Number.isFinite(n)? n : 0; };
   const fmt = n => Number(n||0).toFixed(2);
   const keyId = s => 'dd_' + btoa(String(s)).replace(/=+$/,'').replace(/[+/]/g,'_'); // safe id from key
-
-  // phone normalization (group by last 10 digits)
-  const getRawPhone = e =>
-    e.phone ?? e.Phone ?? e.mobile ?? e.Mobile ?? e.phoneno ?? e.phoneNo ?? '';
-
-  const normalizePhone = (p) => {
-    const d = String(p || '').replace(/\D/g, '');
-    return d.length >= 10 ? d.slice(-10) : d;
-  };
+  const bySerial = e => String(e.serial||e.Serial||'');
+  const getRawPhone = e => e.phone ?? e.Phone ?? e.mobile ?? e.Mobile ?? e.phoneno ?? e.phoneNo ?? '';
+  const normalizePhone = (p) => { const d = String(p||'').replace(/\D/g,''); return d.length>=10 ? d.slice(-10) : d; };
 
   // tabs
   const tabCustomers = document.getElementById('tabCustomers');
@@ -155,7 +149,7 @@
     }
   })();
 
-  // load data for this dealer (same backend used by phone.php but filtered by appuser)
+  // load data for this dealer (server filters by appuser)
   (async()=>{
     const mCustomers = document.getElementById('mCustomers');
     const mInverters = document.getElementById('mInverters');
@@ -172,7 +166,7 @@
       const j = await r.json();
       if(j.status!=='success' || !Array.isArray(j.data)) throw new Error('No data');
 
-      // group entries by NORMALIZED phone (customer)
+      // group entries by NORMALIZED phone (to collapse 0/+91/space formats)
       const groups = {};
       const now = Date.now();
       let totalInverters = 0, online = 0, offline = 0;
@@ -181,7 +175,17 @@
         const rawPhone = getRawPhone(e);
         const key = normalizePhone(rawPhone) || '(missing)';
 
-        if(!groups[key]) groups[key] = { key, displayPhone: rawPhone, count:0, entries:[], today:0, total:0, faults:0, apass:'' };
+        if(!groups[key]) groups[key] = {
+          key,
+          displayPhone: rawPhone,
+          apass: '',
+          count: 0,
+          today: 0,
+          total: 0,
+          faults: 0,
+          entries: [],
+          rawPhones: new Set()
+        };
 
         const today = parseNum(e.Today || e.today || 0);
         const total = parseNum(e.Total || e.total || 0);
@@ -195,10 +199,9 @@
         g.total += total;
         g.faults += (fault && fault!=='0') ? 1 : 0;
         if(!g.apass) g.apass = apass;
-        // Prefer first non-empty raw phone for display
+        if(rawPhone) g.rawPhones.add(rawPhone);
         if(!g.displayPhone && rawPhone) g.displayPhone = rawPhone;
 
-        // Online/Offline = last comms within 5 min
         const ds = (e.Date||e.date||'') + ' ' + (e.Time||e.time||'');
         const ts = Date.parse(ds.replace(' ', 'T'));
         if(Number.isFinite(ts) && (now - ts) <= 5*60*1000) online++; else offline++;
@@ -211,14 +214,14 @@
       mInverters.textContent = totalInverters;
       mOnline.textContent = `${online} / ${offline}`;
 
-      // render Customers table (main rows + a hidden subrow per customer)
+      // render Customers table (main rows + lazy dropdown per customer using PHONE API)
       tbC.innerHTML = '';
       let cNo = 1;
       customerKeys.forEach(key=>{
         const g = groups[key];
-        const phoneShown = g.displayPhone || key; // show original if present
-        const more = `phone.php?phone=${encodeURIComponent(phoneShown)}&appuser=${encodeURIComponent(dealerCode)}`;
+        const phoneShown = g.displayPhone || key;
         const targetId = keyId(key);
+        const moreHref = `phone.php?phone=${encodeURIComponent(phoneShown)}&appuser=${encodeURIComponent(dealerCode)}`;
 
         // main row
         const tr = document.createElement('tr');
@@ -226,76 +229,28 @@
           <td>${cNo++}</td>
           <td>${phoneShown}</td>
           <td>${g.apass || ''}</td>
-          <td>${g.count}</td>
+          <td><span class="count" data-key="${key}">${g.count}</span></td>
           <td>${fmt(g.today)}</td>
           <td>${fmt(g.total)}</td>
           <td>${g.faults}</td>
-          <td><a class="btn" href="${more}">Open</a></td>
-          <td><button class="toggle" data-target="${targetId}">Show</button></td>
+          <td><a class="btn" href="${moreHref}">Open</a></td>
+          <td><button class="toggle" data-target="${targetId}" data-key="${key}">Show</button></td>
         `;
         tbC.appendChild(tr);
 
-        // subrow with all inverters for this customer (DOM-safe)
+        // hidden subrow (to be filled when user clicks Show)
         const sub = document.createElement('tr');
         sub.className = 'subrow';
         sub.id = targetId;
         sub.style.display = 'none';
-
         const td = document.createElement('td');
         td.colSpan = 9;
-
-        const ul = document.createElement('ul');
-        ul.className = 'inv-list';
-
-        g.entries
-          .slice()
-          .sort((a,b)=>String(a.serial||a.Serial||'').localeCompare(String(b.serial||b.Serial||'')))
-          .forEach(e=>{
-            const serial   = e.serial || e.Serial || '';
-            const customer = e.customer || e.Customer || '';
-            const capacity = parseNum(e.model || e.capacity || 0);
-            const today    = parseNum(e.Today || e.today || 0);
-            const total    = parseNum(e.Total || e.total || 0);
-
-            const li = document.createElement('li');
-            li.className = 'inv-item';
-
-            const meta = document.createElement('div');
-            meta.className = 'inv-meta';
-            meta.textContent = `${serial} — ${customer || '—'} — ${capacity.toFixed(2)} kW — Today: ${today.toFixed(2)} kWh — Total: ${total.toFixed(2)} kWh`;
-
-            const actions = document.createElement('div');
-            actions.className = 'inv-actions';
-
-            const aDash = document.createElement('a');
-            aDash.className = 'btn btn-gray';
-            aDash.href = `dashboard.php?serial=${encodeURIComponent(serial)}`;
-            aDash.textContent = 'Dashboard';
-
-            const aSet = document.createElement('a');
-            aSet.className = 'btn';
-            aSet.href = `settings.php?serial=${encodeURIComponent(serial)}&customer=${encodeURIComponent(customer)}&appuser=${encodeURIComponent(dealerCode)}`;
-            aSet.textContent = 'Settings';
-
-            actions.appendChild(aDash);
-            actions.appendChild(aSet);
-            li.appendChild(meta);
-            li.appendChild(actions);
-            ul.appendChild(li);
-          });
-
-        if (ul.children.length === 0) {
-          const empty = document.createElement('li');
-          empty.textContent = 'No inverters.';
-          ul.appendChild(empty);
-        }
-
-        td.appendChild(ul);
+        td.innerHTML = `<div class="inv-meta">Press "Show" to load inverters…</div>`;
         sub.appendChild(td);
         tbC.appendChild(sub);
       });
 
-      // totals row for Customers (note: 9 columns now)
+      // totals row for Customers
       const cTotals = { count:0, today:0, total:0 };
       customerKeys.forEach(k=>{ cTotals.count += groups[k].count; cTotals.today += groups[k].today; cTotals.total += groups[k].total; });
       const trC = document.createElement('tr');
@@ -303,13 +258,83 @@
       trC.innerHTML = `<td>Total</td><td>-</td><td>-</td><td>${cTotals.count}</td><td>${fmt(cTotals.today)}</td><td>${fmt(cTotals.total)}</td><td>-</td><td>-</td><td>-</td>`;
       tbC.appendChild(trC);
 
-      // toggle handling (event delegation)
-      tbC.addEventListener('click', (ev)=>{
+      // Toggle handling: when opening, fetch via PHONE API and render
+      tbC.addEventListener('click', async (ev)=>{
         const btn = ev.target.closest('.toggle');
         if(!btn) return;
-        const id = btn.dataset.target;
+
+        const id  = btn.dataset.target;
+        const key = btn.dataset.key;
         const row = document.getElementById(id);
         const isOpen = row && row.style.display !== 'none';
+
+        if(!isOpen){
+          // first open → lazy load using phone API
+          const g = groups[key];
+          if(g && !g._loaded){
+            const container = row.querySelector('td');
+            container.innerHTML = `<div class="inv-meta">Loading from API…</div>`;
+
+            // Call phone API for *each raw phone variant* seen under this normalized key, then merge by serial
+            const variants = Array.from(g.rawPhones);
+            const resultsMap = new Map(); // serial -> record
+
+            try{
+              await Promise.all(variants.map(async rawPhone=>{
+                const r = await fetch(`https://indexinformatics.in/get_customer_data.php?phone=${encodeURIComponent(rawPhone)}`);
+                const j = await r.json();
+                if(j && j.status==='success' && Array.isArray(j.data)){
+                  j.data.forEach(rec=>{
+                    const serial = bySerial(rec);
+                    if(serial && !resultsMap.has(serial)) resultsMap.set(serial, rec);
+                  });
+                }
+              }));
+
+              // Build DOM list (safe)
+              const ul = document.createElement('ul'); ul.className='inv-list';
+              const list = Array.from(resultsMap.values()).sort((a,b)=>bySerial(a).localeCompare(bySerial(b)));
+
+              list.forEach(e=>{
+                const serial   = e.serial || e.Serial || '';
+                const customer = e.customer || e.Customer || '';
+                const capacity = parseNum(e.model || e.capacity || 0);
+                const today    = parseNum(e.Today || e.today || 0);
+                const total    = parseNum(e.Total || e.total || 0);
+
+                const li = document.createElement('li'); li.className='inv-item';
+                const meta = document.createElement('div'); meta.className='inv-meta';
+                meta.textContent = `${serial} — ${customer || '—'} — ${capacity.toFixed(2)} kW — Today: ${today.toFixed(2)} kWh — Total: ${total.toFixed(2)} kWh`;
+
+                const actions = document.createElement('div'); actions.className='inv-actions';
+                const aDash = document.createElement('a'); aDash.className='btn btn-gray'; aDash.href=`dashboard.php?serial=${encodeURIComponent(serial)}`; aDash.textContent='Dashboard';
+                const aSet  = document.createElement('a'); aSet.className='btn'; aSet.href=`settings.php?serial=${encodeURIComponent(serial)}&customer=${encodeURIComponent(customer)}&appuser=${encodeURIComponent(dealerCode)}`; aSet.textContent='Settings';
+                actions.appendChild(aDash); actions.appendChild(aSet);
+
+                li.appendChild(meta); li.appendChild(actions);
+                ul.appendChild(li);
+              });
+
+              if(ul.children.length===0){
+                const empty = document.createElement('li'); empty.textContent='No inverters.'; ul.appendChild(empty);
+              }
+
+              container.innerHTML = '';
+              container.appendChild(ul);
+
+              // Update the count cell from API results (unique serials)
+              const countEl = tbC.querySelector(`.count[data-key="${key}"]`);
+              if(countEl) countEl.textContent = resultsMap.size;
+
+              g._loaded = true;
+            }catch(err){
+              container.innerHTML = `<div class="inv-meta" style="color:#E53E3E">Error loading from phone API.</div>`;
+              console.error(err);
+            }
+          }
+        }
+
+        // toggle visibility
         if(row){
           row.style.display = isOpen ? 'none' : '';
           btn.classList.toggle('open', !isOpen);
@@ -317,7 +342,7 @@
         }
       });
 
-      // render All Inverters table
+      // render All Inverters table (dealer dataset)
       tbI.innerHTML = '';
       let iNo = 1;
       j.data.forEach(e=>{
