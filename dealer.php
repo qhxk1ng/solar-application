@@ -77,7 +77,7 @@
             <th>Total (kWh)</th>
             <th>Faulted</th>
             <th>More</th>
-            <th>Inverters</th> <!-- NEW: dropdown toggle column -->
+            <th>Inverters</th>
           </tr>
         </thead>
         <tbody></tbody>
@@ -118,7 +118,16 @@
   // helpers
   const parseNum = v => { const n = Number(v); return Number.isFinite(n)? n : 0; };
   const fmt = n => Number(n||0).toFixed(2);
-  const safeId = s => 'dd_' + String(s||'').replace(/[^a-zA-Z0-9_-]/g,'_');
+  const keyId = s => 'dd_' + btoa(String(s)).replace(/=+$/,'').replace(/[+/]/g,'_'); // safe id from key
+
+  // phone normalization (group by last 10 digits)
+  const getRawPhone = e =>
+    e.phone ?? e.Phone ?? e.mobile ?? e.Mobile ?? e.phoneno ?? e.phoneNo ?? '';
+
+  const normalizePhone = (p) => {
+    const d = String(p || '').replace(/\D/g, '');
+    return d.length >= 10 ? d.slice(-10) : d;
+  };
 
   // tabs
   const tabCustomers = document.getElementById('tabCustomers');
@@ -163,26 +172,31 @@
       const j = await r.json();
       if(j.status!=='success' || !Array.isArray(j.data)) throw new Error('No data');
 
-      // group entries by phone (customer)
+      // group entries by NORMALIZED phone (customer)
       const groups = {};
       const now = Date.now();
       let totalInverters = 0, online = 0, offline = 0;
 
       j.data.forEach(e=>{
-        const phone = e.phone || e.Phone || '';
-        if(!groups[phone]) groups[phone] = { count:0, entries:[], today:0, total:0, faults:0, apass:'' };
+        const rawPhone = getRawPhone(e);
+        const key = normalizePhone(rawPhone) || '(missing)';
+
+        if(!groups[key]) groups[key] = { key, displayPhone: rawPhone, count:0, entries:[], today:0, total:0, faults:0, apass:'' };
 
         const today = parseNum(e.Today || e.today || 0);
         const total = parseNum(e.Total || e.total || 0);
         const fault = (e.Fault ?? e.fault ?? '').toString();
         const apass = e.Apppass || e.apppass || '';
 
-        groups[phone].count++;
-        groups[phone].entries.push(e);
-        groups[phone].today += today;
-        groups[phone].total += total;
-        groups[phone].faults += (fault && fault!=='0') ? 1 : 0;
-        if(!groups[phone].apass) groups[phone].apass = apass;
+        const g = groups[key];
+        g.count++;
+        g.entries.push(e);
+        g.today += today;
+        g.total += total;
+        g.faults += (fault && fault!=='0') ? 1 : 0;
+        if(!g.apass) g.apass = apass;
+        // Prefer first non-empty raw phone for display
+        if(!g.displayPhone && rawPhone) g.displayPhone = rawPhone;
 
         // Online/Offline = last comms within 5 min
         const ds = (e.Date||e.date||'') + ' ' + (e.Time||e.time||'');
@@ -192,24 +206,25 @@
       });
 
       // metrics
-      const customerPhones = Object.keys(groups).filter(p=>p && groups[p].count>0).sort();
-      mCustomers.textContent = customerPhones.length;
+      const customerKeys = Object.keys(groups).filter(k=>groups[k].count>0).sort();
+      mCustomers.textContent = customerKeys.length;
       mInverters.textContent = totalInverters;
       mOnline.textContent = `${online} / ${offline}`;
 
       // render Customers table (main rows + a hidden subrow per customer)
       tbC.innerHTML = '';
       let cNo = 1;
-      customerPhones.forEach(phone=>{
-        const g = groups[phone];
-        const more = `phone.php?phone=${encodeURIComponent(phone)}&appuser=${encodeURIComponent(dealerCode)}`;
-        const targetId = safeId(phone);
+      customerKeys.forEach(key=>{
+        const g = groups[key];
+        const phoneShown = g.displayPhone || key; // show original if present
+        const more = `phone.php?phone=${encodeURIComponent(phoneShown)}&appuser=${encodeURIComponent(dealerCode)}`;
+        const targetId = keyId(key);
 
         // main row
         const tr = document.createElement('tr');
         tr.innerHTML = `
           <td>${cNo++}</td>
-          <td>${phone}</td>
+          <td>${phoneShown}</td>
           <td>${g.apass || ''}</td>
           <td>${g.count}</td>
           <td>${fmt(g.today)}</td>
@@ -220,73 +235,69 @@
         `;
         tbC.appendChild(tr);
 
-        // subrow with all inverters for this customer
         // subrow with all inverters for this customer (DOM-safe)
-const sub = document.createElement('tr');
-sub.className = 'subrow';
-sub.id = targetId;
-sub.style.display = 'none';
+        const sub = document.createElement('tr');
+        sub.className = 'subrow';
+        sub.id = targetId;
+        sub.style.display = 'none';
 
-const td = document.createElement('td');
-td.colSpan = 9;
+        const td = document.createElement('td');
+        td.colSpan = 9;
 
-const ul = document.createElement('ul');
-ul.className = 'inv-list';
+        const ul = document.createElement('ul');
+        ul.className = 'inv-list';
 
-// sort optional: keep things stable (e.g., by serial)
-g.entries
-  .slice()
-  .sort((a,b)=>String(a.serial||a.Serial||'').localeCompare(String(b.serial||b.Serial||'')))
-  .forEach(e=>{
-    const serial   = e.serial || e.Serial || '';
-    const customer = e.customer || e.Customer || '';
-    const capacity = parseNum(e.model || e.capacity || 0);
-    const today    = parseNum(e.Today || e.today || 0);
-    const total    = parseNum(e.Total || e.total || 0);
+        g.entries
+          .slice()
+          .sort((a,b)=>String(a.serial||a.Serial||'').localeCompare(String(b.serial||b.Serial||'')))
+          .forEach(e=>{
+            const serial   = e.serial || e.Serial || '';
+            const customer = e.customer || e.Customer || '';
+            const capacity = parseNum(e.model || e.capacity || 0);
+            const today    = parseNum(e.Today || e.today || 0);
+            const total    = parseNum(e.Total || e.total || 0);
 
-    const li = document.createElement('li');
-    li.className = 'inv-item';
+            const li = document.createElement('li');
+            li.className = 'inv-item';
 
-    const meta = document.createElement('div');
-    meta.className = 'inv-meta';
-    // textContent prevents HTML from breaking the list
-    meta.textContent = `${serial} — ${customer || '—'} — ${capacity.toFixed(2)} kW — Today: ${today.toFixed(2)} kWh — Total: ${total.toFixed(2)} kWh`;
+            const meta = document.createElement('div');
+            meta.className = 'inv-meta';
+            meta.textContent = `${serial} — ${customer || '—'} — ${capacity.toFixed(2)} kW — Today: ${today.toFixed(2)} kWh — Total: ${total.toFixed(2)} kWh`;
 
-    const actions = document.createElement('div');
-    actions.className = 'inv-actions';
+            const actions = document.createElement('div');
+            actions.className = 'inv-actions';
 
-    const aDash = document.createElement('a');
-    aDash.className = 'btn btn-gray';
-    aDash.href = `dashboard.php?serial=${encodeURIComponent(serial)}`;
-    aDash.textContent = 'Dashboard';
+            const aDash = document.createElement('a');
+            aDash.className = 'btn btn-gray';
+            aDash.href = `dashboard.php?serial=${encodeURIComponent(serial)}`;
+            aDash.textContent = 'Dashboard';
 
-    const aSet = document.createElement('a');
-    aSet.className = 'btn';
-    aSet.href = `settings.php?serial=${encodeURIComponent(serial)}&customer=${encodeURIComponent(customer)}&appuser=${encodeURIComponent(dealerCode)}`;
-    aSet.textContent = 'Settings';
+            const aSet = document.createElement('a');
+            aSet.className = 'btn';
+            aSet.href = `settings.php?serial=${encodeURIComponent(serial)}&customer=${encodeURIComponent(customer)}&appuser=${encodeURIComponent(dealerCode)}`;
+            aSet.textContent = 'Settings';
 
-    actions.appendChild(aDash);
-    actions.appendChild(aSet);
-    li.appendChild(meta);
-    li.appendChild(actions);
-    ul.appendChild(li);
-  });
+            actions.appendChild(aDash);
+            actions.appendChild(aSet);
+            li.appendChild(meta);
+            li.appendChild(actions);
+            ul.appendChild(li);
+          });
 
-if (ul.children.length === 0) {
-  const empty = document.createElement('li');
-  empty.textContent = 'No inverters.';
-  ul.appendChild(empty);
-}
+        if (ul.children.length === 0) {
+          const empty = document.createElement('li');
+          empty.textContent = 'No inverters.';
+          ul.appendChild(empty);
+        }
 
-td.appendChild(ul);
-sub.appendChild(td);
-tbC.appendChild(sub);
-
+        td.appendChild(ul);
+        sub.appendChild(td);
+        tbC.appendChild(sub);
       });
 
       // totals row for Customers (note: 9 columns now)
       const cTotals = { count:0, today:0, total:0 };
-      customerPhones.forEach(p=>{ cTotals.count += groups[p].count; cTotals.today += groups[p].today; cTotals.total += groups[p].total; });
+      customerKeys.forEach(k=>{ cTotals.count += groups[k].count; cTotals.today += groups[k].today; cTotals.total += groups[k].total; });
       const trC = document.createElement('tr');
       trC.className = 'total';
       trC.innerHTML = `<td>Total</td><td>-</td><td>-</td><td>${cTotals.count}</td><td>${fmt(cTotals.today)}</td><td>${fmt(cTotals.total)}</td><td>-</td><td>-</td><td>-</td>`;
@@ -306,7 +317,7 @@ tbC.appendChild(sub);
         }
       });
 
-      // render All Inverters table (unchanged)
+      // render All Inverters table
       tbI.innerHTML = '';
       let iNo = 1;
       j.data.forEach(e=>{
