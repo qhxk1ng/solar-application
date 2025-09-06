@@ -14,16 +14,15 @@ if ($conn->connect_error) {
 }
 
 // Get parameters
-$serial  = isset($_GET['serial']) ? $conn->real_escape_string($_GET['serial']) : null;
+$serial = isset($_GET['serial']) ? $conn->real_escape_string($_GET['serial']) : null;
 $appuser = isset($_GET['appuser']) ? $conn->real_escape_string($_GET['appuser']) : null;
-$phone   = isset($_GET['phone']) ? $conn->real_escape_string($_GET['phone']) : null;
+$phone = isset($_GET['phone']) ? $conn->real_escape_string($_GET['phone']) : null;
 
 if (!$serial && !$appuser && !$phone) {
     die(json_encode(['status' => 'error', 'message' => 'Missing parameter: appuser, serial or phone required']));
 }
 
-$serialsAppuser = [];
-$serialsPhone   = [];
+$serials = [];
 
 // 🔄 If dealer ID (appuser) is given, get serials via inverter_data_now
 if ($appuser) {
@@ -31,7 +30,7 @@ if ($appuser) {
     $resSerials = $conn->query($sqlSerials);
     if ($resSerials) {
         while ($row = $resSerials->fetch_assoc()) {
-            $serialsAppuser[] = $row['serial'];
+            $serials[] = $row['serial'];
         }
     }
 }
@@ -42,34 +41,22 @@ if ($phone) {
     $resNowSerials = $conn->query($sqlNowSerials);
     if ($resNowSerials) {
         while ($row = $resNowSerials->fetch_assoc()) {
-            $serialsPhone[] = $row['serial'];
+            $serials[] = $row['serial'];
         }
     }
 }
 
 // Also include any directly passed serial
-$serialsDirect = [];
 if ($serial) {
-    $serialsDirect[] = $serial;
+    $serials[] = $serial;
 }
 
-// ✅ Decide final serials list
-if ($appuser && $phone) {
-    // both filters present → intersection only
-    $serials = array_intersect($serialsAppuser, $serialsPhone);
-} elseif ($appuser) {
-    $serials = $serialsAppuser;
-} elseif ($phone) {
-    $serials = $serialsPhone;
-} else {
-    $serials = $serialsDirect;
-}
+$serials = array_unique($serials);
 
-// only add direct serials if explicitly requested
-if ($serial) {
-    $serials = array_unique(array_merge($serials, $serialsDirect));
+if (empty($serials)) {
+    echo json_encode(['status' => 'success', 'records' => 0, 'data' => []]);
+    exit;
 }
-
 
 $quotedSerials = array_map(fn($s) => "'" . $conn->real_escape_string($s) . "'", $serials);
 $serialList = implode(",", $quotedSerials);
