@@ -221,33 +221,67 @@
         tbC.appendChild(tr);
 
         // subrow with all inverters for this customer
-        const sub = document.createElement('tr');
-        sub.className = 'subrow';
-        sub.id = targetId;
-        sub.style.display = 'none';
-        const invItems = g.entries.map(e=>{
-          const serial   = e.serial || e.Serial || '';
-          const customer = e.customer || e.Customer || '';
-          const capacity = parseNum(e.model || e.capacity || 0);
-          const today    = parseNum(e.Today || e.today || 0);
-          const total    = parseNum(e.Total || e.total || 0);
-          const dashURL  = `dashboard.php?serial=${encodeURIComponent(serial)}`;
-          const setURL   = `settings.php?serial=${encodeURIComponent(serial)}&customer=${encodeURIComponent(customer)}&appuser=${encodeURIComponent(dealerCode)}`;
-          return `
-            <li class="inv-item">
-              <div class="inv-meta">
-                <strong>${serial}</strong> — ${customer || '—'} —
-                ${capacity.toFixed(2)} kW — Today: ${today.toFixed(2)} kWh — Total: ${total.toFixed(2)} kWh
-              </div>
-              <div class="inv-actions">
-                <a class="btn btn-gray" href="${dashURL}">Dashboard</a>
-                <a class="btn" href="${setURL}">Settings</a>
-              </div>
-            </li>
-          `;
-        }).join('');
-        sub.innerHTML = `<td colspan="9"><ul class="inv-list">${invItems || '<li>No inverters.</li>'}</ul></td>`;
-        tbC.appendChild(sub);
+        // subrow with all inverters for this customer (DOM-safe)
+const sub = document.createElement('tr');
+sub.className = 'subrow';
+sub.id = targetId;
+sub.style.display = 'none';
+
+const td = document.createElement('td');
+td.colSpan = 9;
+
+const ul = document.createElement('ul');
+ul.className = 'inv-list';
+
+// sort optional: keep things stable (e.g., by serial)
+g.entries
+  .slice()
+  .sort((a,b)=>String(a.serial||a.Serial||'').localeCompare(String(b.serial||b.Serial||'')))
+  .forEach(e=>{
+    const serial   = e.serial || e.Serial || '';
+    const customer = e.customer || e.Customer || '';
+    const capacity = parseNum(e.model || e.capacity || 0);
+    const today    = parseNum(e.Today || e.today || 0);
+    const total    = parseNum(e.Total || e.total || 0);
+
+    const li = document.createElement('li');
+    li.className = 'inv-item';
+
+    const meta = document.createElement('div');
+    meta.className = 'inv-meta';
+    // textContent prevents HTML from breaking the list
+    meta.textContent = `${serial} — ${customer || '—'} — ${capacity.toFixed(2)} kW — Today: ${today.toFixed(2)} kWh — Total: ${total.toFixed(2)} kWh`;
+
+    const actions = document.createElement('div');
+    actions.className = 'inv-actions';
+
+    const aDash = document.createElement('a');
+    aDash.className = 'btn btn-gray';
+    aDash.href = `dashboard.php?serial=${encodeURIComponent(serial)}`;
+    aDash.textContent = 'Dashboard';
+
+    const aSet = document.createElement('a');
+    aSet.className = 'btn';
+    aSet.href = `settings.php?serial=${encodeURIComponent(serial)}&customer=${encodeURIComponent(customer)}&appuser=${encodeURIComponent(dealerCode)}`;
+    aSet.textContent = 'Settings';
+
+    actions.appendChild(aDash);
+    actions.appendChild(aSet);
+    li.appendChild(meta);
+    li.appendChild(actions);
+    ul.appendChild(li);
+  });
+
+if (ul.children.length === 0) {
+  const empty = document.createElement('li');
+  empty.textContent = 'No inverters.';
+  ul.appendChild(empty);
+}
+
+td.appendChild(ul);
+sub.appendChild(td);
+tbC.appendChild(sub);
+
       });
 
       // totals row for Customers (note: 9 columns now)
