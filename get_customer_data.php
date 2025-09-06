@@ -53,9 +53,9 @@ if ($serial) {
     $serialsDirect[] = $serial;
 }
 
-// ✅ FIX: Decide final serials list
+// ✅ Decide final serials list
 if ($appuser && $phone) {
-    // intersection of dealer + phone
+    // both filters present → intersection only
     $serials = array_intersect($serialsAppuser, $serialsPhone);
 } elseif ($appuser) {
     $serials = $serialsAppuser;
@@ -65,12 +65,11 @@ if ($appuser && $phone) {
     $serials = $serialsDirect;
 }
 
-$serials = array_unique(array_merge($serials, $serialsDirect));
-
-if (empty($serials)) {
-    echo json_encode(['status' => 'success', 'records' => 0, 'data' => []]);
-    exit;
+// only add direct serials if explicitly requested
+if ($serial) {
+    $serials = array_unique(array_merge($serials, $serialsDirect));
 }
+
 
 $quotedSerials = array_map(fn($s) => "'" . $conn->real_escape_string($s) . "'", $serials);
 $serialList = implode(",", $quotedSerials);
