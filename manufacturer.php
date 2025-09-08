@@ -317,22 +317,14 @@ if (!isset($_SESSION["username"])) {
         // Mobile menu toggle
         const menuToggle = document.getElementById('menuToggle');
         const sidebar = document.getElementById('sidebar');
-        
-        menuToggle.addEventListener('click', () => {
-            sidebar.classList.toggle('open');
-        });
+        menuToggle.addEventListener('click', () => { sidebar.classList.toggle('open'); });
 
         const dealerStatsCache = {};
 
         function showTab(tabId) {
-            document.querySelectorAll('.nav-link').forEach(link => {
-                link.classList.remove('active');
-            });
+            document.querySelectorAll('.nav-link').forEach(link => link.classList.remove('active'));
             document.querySelector(`.nav-link[onclick="showTab('${tabId}')"]`).classList.add('active');
-            
-            document.querySelectorAll('.table-container').forEach(tab => {
-                tab.style.display = 'none';
-            });
+            document.querySelectorAll('.table-container').forEach(tab => { tab.style.display = 'none'; });
             document.getElementById(tabId).style.display = 'block';
         }
 
@@ -345,6 +337,35 @@ if (!isset($_SESSION["username"])) {
             return d.length >= 10 ? d.slice(-10) : d;
         };
 
+        // ---- performance utils ----
+        const appuserCache = new Map();   // dealer_code -> {status,data}
+        const phoneCache   = new Map();   // rawPhone -> {status,data}
+        const DEFAULT_TIMEOUT = 15000;
+
+        async function fetchJSON(url, timeoutMs = DEFAULT_TIMEOUT) {
+            const ctrl = new AbortController();
+            const to = setTimeout(() => ctrl.abort(), timeoutMs);
+            try {
+                const r = await fetch(url, { signal: ctrl.signal });
+                return await r.json();
+            } finally {
+                clearTimeout(to);
+            }
+        }
+
+        async function runWithConcurrency(items, limit, taskFn) {
+            const results = new Array(items.length);
+            let idx = 0;
+            const workers = new Array(Math.min(limit, items.length)).fill(0).map(async () => {
+                while (idx < items.length) {
+                    const cur = idx++;
+                    results[cur] = await taskFn(items[cur], cur);
+                }
+            });
+            await Promise.all(workers);
+            return results;
+        }
+
         async function loadDealerData() {
             try {
                 const dealerRes = await fetch("get_dealer_data.php");
@@ -354,15 +375,18 @@ if (!isset($_SESSION["username"])) {
                 const totals = { count: 0, capacity: 0, faults: 0, offline: 0, today: 0, total: 0 };
                 const now = new Date();
 
-                // Process each dealer using the phone.php method (merge by serial per phone)
-                for (const dealer of dealerList) {
+                // process a single dealer (keeps exact logic, just faster & cached)
+                async function processDealer(dealer) {
                     const code = dealer.dealer_code;
-                    // Discover phones under this dealer
-                    const res = await fetch(`get_customer_data.php?appuser=${encodeURIComponent(code)}`);
-                    const result = await res.json();
-                    if (result.status !== "success" || !Array.isArray(result.data)) continue;
+                    // 1) appuser (cached)
+                    let result = appuserCache.get(code);
+                    if (!result) {
+                        result = await fetchJSON(`get_customer_data.php?appuser=${encodeURIComponent(code)}`);
+                        appuserCache.set(code, result);
+                    }
+                    if (result.status !== "success" || !Array.isArray(result.data)) return [code, null];
 
-                    // Group by normalized phone; collect raw variants for each
+                    // 2) collect raw phones per normalized number
                     const phoneGroups = {};
                     for (const entry of result.data) {
                         const raw = getRawPhone(entry);
@@ -371,52 +395,64 @@ if (!isset($_SESSION["username"])) {
                         if (raw) phoneGroups[key].add(raw);
                     }
 
-                    // Call ?phone=<raw> for each variant, merge by serial
-                    const bySerial = new Map(); // serial -> record
-                    const variantsAll = Array.from(Object.values(phoneGroups)).flatMap(set => Array.from(set));
+                    // 3) phone API per raw (cached) with per-dealer concurrency
+                    const bySerial = new Map();
+                    const rawPhones = [...new Set(Object.values(phoneGroups).flatMap(set => [...set]))];
 
-                    await Promise.all(variantsAll.map(async raw => {
-                        try{
-                            const r = await fetch(`get_customer_data.php?phone=${encodeURIComponent(raw)}`);
-                            const j = await r.json();
-                            if (j?.status === 'success' && Array.isArray(j.data)) {
-                                j.data.forEach(rec => {
+                    await runWithConcurrency(rawPhones, 8, async (raw) => {
+                        try {
+                            let pj = phoneCache.get(raw);
+                            if (!pj) {
+                                pj = await fetchJSON(`get_customer_data.php?phone=${encodeURIComponent(raw)}`);
+                                phoneCache.set(raw, pj);
+                            }
+                            if (pj?.status === 'success' && Array.isArray(pj.data)) {
+                                pj.data.forEach(rec => {
                                     const serial = String(pick(rec, ['serial','Serial']) || '');
                                     if (serial && !bySerial.has(serial)) bySerial.set(serial, rec);
                                 });
                             }
-                        }catch(_){}
-                    }));
+                        } catch(_) {}
+                    });
 
-                    // Compute stats from merged unique serials
+                    // 4) compute stats from merged unique serials
                     const stats = { count: 0, capacity: 0, faults: 0, offline: 0, today: 0, total: 0 };
                     for (const rec of bySerial.values()) {
                         const capacity = parseNum(pick(rec, ['model','Model','capacity','Capacity']));
-                        const today = parseNum(pick(rec, ['Today','today']));
-                        const total = parseNum(pick(rec, ['Total','total']));
-                        const fault = String(pick(rec, ['Fault','fault']) || '');
-                        const ds = `${pick(rec, ['Date','date'])} ${pick(rec, ['Time','time'])}`;
-                        const ts = Date.parse(ds.replace(' ', 'T'));
+                        const today    = parseNum(pick(rec, ['Today','today']));
+                        const total    = parseNum(pick(rec, ['Total','total']));
+                        const fault    = String(pick(rec, ['Fault','fault']) || '');
+                        const ds       = `${pick(rec, ['Date','date'])} ${pick(rec, ['Time','time'])}`;
+                        const ts       = Date.parse(ds.replace(' ', 'T'));
                         const isOffline = Number.isFinite(ts) ? ((now - new Date(ts)) / 60000 > 5) : false;
 
-                        stats.count += 1;
+                        stats.count   += 1;
                         stats.capacity += capacity;
-                        stats.today += today;
-                        stats.total += total;
+                        stats.today   += today;
+                        stats.total   += total;
                         if (fault && fault !== '0') stats.faults += 1;
                         if (isOffline) stats.offline += 1;
                     }
 
-                    // Save per-dealer stats and add to totals
+                    return [code, stats];
+                }
+
+                // Run all dealers with a safe concurrency limit
+                const CONCURRENCY = 5;
+                const pairs = await runWithConcurrency(dealerList, CONCURRENCY, processDealer);
+
+                // Aggregate + cache
+                for (const [code, stats] of pairs) {
+                    if (!stats) continue;
                     dealers[code] = stats;
                     dealerStatsCache[code] = stats;
 
-                    totals.count += stats.count;
+                    totals.count   += stats.count;
                     totals.capacity += stats.capacity;
-                    totals.faults += stats.faults;
+                    totals.faults  += stats.faults;
                     totals.offline += stats.offline;
-                    totals.today += stats.today;
-                    totals.total += stats.total;
+                    totals.today   += stats.today;
+                    totals.total   += stats.total;
                 }
 
                 // Render table (unchanged)
@@ -502,31 +538,30 @@ if (!isset($_SESSION["username"])) {
         }
 
         async function updateDealer(code) {
-      try {
-        const phone = document.getElementById(`phone_${code}`).value;
-        const name = document.getElementById(`name_${code}`).value;
-        const password = document.getElementById(`password_${code}`).value;
-        const captcha = document.getElementById(`captcha_${code}`).value;
+            try {
+                const phone = document.getElementById(`phone_${code}`).value;
+                const name = document.getElementById(`name_${code}`).value;
+                const password = document.getElementById(`password_${code}`).value;
+                const captcha = document.getElementById(`captcha_${code}`).value;
 
-        if (captcha !== '1234') {
-          alert("Invalid captcha");
-          return;
+                if (captcha !== '1234') {
+                    alert("Invalid captcha");
+                    return;
+                }
+
+                const response = await fetch('update_dealer_data.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ dealer_code: code, phone, name, password })
+                });
+
+                const result = await response.text();
+                alert(result);
+            } catch (error) {
+                console.error("Error updating dealer:", error);
+                alert("Error updating dealer");
+            }
         }
-
-        const response = await fetch('update_dealer_data.php', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ dealer_code: code, phone, name, password })
-        });
-
-        const result = await response.text();
-        alert(result);
-      } catch (error) {
-        console.error("Error updating dealer:", error);
-        alert("Error updating dealer");
-      }
-    }
-
 
         async function exportDealerProfilePDF() {
             try {
@@ -566,8 +601,8 @@ if (!isset($_SESSION["username"])) {
         }
 
         window.onload = async () => {
-            await loadDealerData();
-            await loadDealerDataTable();
+            // Load both panels in parallel (faster)
+            await Promise.all([loadDealerData(), loadDealerDataTable()]);
         }
     </script>
     <script>
@@ -576,73 +611,51 @@ if (!isset($_SESSION["username"])) {
         modal.show();
     }
 
-   // Make sure this runs AFTER DOM is fully loaded
-document.addEventListener('DOMContentLoaded', function() {
-    const form = document.getElementById("createDealerForm");
-    
-    if (!form) {
-        console.error("Error: Form element not found!");
-        return;
-    }
+    // Make sure this runs AFTER DOM is fully loaded
+    document.addEventListener('DOMContentLoaded', function() {
+        const form = document.getElementById("createDealerForm");
+        if (!form) { console.error("Error: Form element not found!"); return; }
 
-    form.addEventListener("submit", async function(event) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        console.log("Form submission started");
+        form.addEventListener("submit", async function(event) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
 
-        // Get form values
-        const dealer_code = document.getElementById("new_dealer_code").value.trim();
-        const phone = document.getElementById("new_phone").value.trim();
-        const name = document.getElementById("new_name").value.trim();
-        const email = document.getElementById("new_email").value.trim();
-        const password = document.getElementById("new_password").value.trim();
-        const captcha = document.getElementById("new_captcha").value.trim();
+            const dealer_code = document.getElementById("new_dealer_code").value.trim();
+            const phone = document.getElementById("new_phone").value.trim();
+            const name = document.getElementById("new_name").value.trim();
+            const email = document.getElementById("new_email").value.trim();
+            const password = document.getElementById("new_password").value.trim();
+            const captcha = document.getElementById("new_captcha").value.trim();
 
-        // Validate captcha
-        if (captcha !== "1234") {
-            alert("Invalid captcha.");
-            return;
-        }
+            if (captcha !== "1234") { alert("Invalid captcha."); return; }
+            if (!dealer_code || !phone || !name || !password) { alert("Please fill all required fields"); return; }
 
-        // Validate required fields
-        if (!dealer_code || !phone || !name || !password) {
-            alert("Please fill all required fields");
-            return;
-        }
+            try {
+                const formData = new FormData();
+                formData.append('dealer_code', dealer_code);
+                formData.append('phone', phone);
+                formData.append('name', name);
+                formData.append('email', email);
+                formData.append('password', password);
 
-        try {
-            const formData = new FormData();
-            formData.append('dealer_code', dealer_code);
-            formData.append('phone', phone);
-            formData.append('name', name);
-            formData.append('email', email);
-            formData.append('password', password);
+                const response = await fetch("create_dealer.php", { method: "POST", body: formData });
+                const result = await response.json();
 
-            console.log("Sending data to server...");
-            const response = await fetch("create_dealer.php", {
-                method: "POST",
-                body: formData
-            });
-
-            console.log("Response status:", response.status);
-            const result = await response.json();
-            console.log("Server response:", result);
-
-            if (result.success) {
-                alert("Dealer created successfully!");
-                await loadDealerDataTable();
-                const modal = bootstrap.Modal.getInstance(document.getElementById('createDealerModal'));
-                modal.hide();
-                form.reset();
-            } else {
-                alert("Error: " + (result.message || "Failed to create dealer"));
+                if (result.success) {
+                    alert("Dealer created successfully!");
+                    await loadDealerDataTable();
+                    const modal = bootstrap.Modal.getInstance(document.getElementById('createDealerModal'));
+                    modal.hide();
+                    form.reset();
+                } else {
+                    alert("Error: " + (result.message || "Failed to create dealer"));
+                }
+            } catch (error) {
+                console.error("Error:", error);
+                alert("Network error - check console for details");
             }
-        } catch (error) {
-            console.error("Error:", error);
-            alert("Network error - check console for details");
-        }
+        });
     });
-});
     </script>
     
     <!-- Create Dealer Modal -->
