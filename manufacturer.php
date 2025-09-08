@@ -336,6 +336,15 @@ if (!isset($_SESSION["username"])) {
             document.getElementById(tabId).style.display = 'block';
         }
 
+        // ===== helpers (no UI changes) =====
+        const parseNum = v => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+        const pick = (o, keys) => { for (const k of keys) { const v = o?.[k]; if (v !== undefined && String(v).trim() !== '') return v; } return ''; };
+        const getRawPhone = e => pick(e, ['phone','Phone','mobile','Mobile','phoneno','phoneNo']);
+        const normalizePhone = p => {
+            const d = String(p || '').replace(/\D/g, '');
+            return d.length >= 10 ? d.slice(-10) : d;
+        };
+
         async function loadDealerData() {
             try {
                 const dealerRes = await fetch("get_dealer_data.php");
@@ -345,54 +354,82 @@ if (!isset($_SESSION["username"])) {
                 const totals = { count: 0, capacity: 0, faults: 0, offline: 0, today: 0, total: 0 };
                 const now = new Date();
 
+                // Process each dealer using the phone.php method (merge by serial per phone)
                 for (const dealer of dealerList) {
                     const code = dealer.dealer_code;
-                    const res = await fetch(`get_customer_data.php?appuser=${code}`);
+                    // Discover phones under this dealer
+                    const res = await fetch(`get_customer_data.php?appuser=${encodeURIComponent(code)}`);
                     const result = await res.json();
-                    if (result.status !== "success") continue;
+                    if (result.status !== "success" || !Array.isArray(result.data)) continue;
 
-                    if (!dealers[code]) {
-                        dealers[code] = { count: 0, capacity: 0, faults: 0, offline: 0, today: 0, total: 0 };
+                    // Group by normalized phone; collect raw variants for each
+                    const phoneGroups = {};
+                    for (const entry of result.data) {
+                        const raw = getRawPhone(entry);
+                        const key = normalizePhone(raw) || '(missing)';
+                        if (!phoneGroups[key]) phoneGroups[key] = new Set();
+                        if (raw) phoneGroups[key].add(raw);
                     }
 
-                    result.data.forEach(entry => {
-                        const stats = dealers[code];
+                    // Call ?phone=<raw> for each variant, merge by serial
+                    const bySerial = new Map(); // serial -> record
+                    const variantsAll = Array.from(Object.values(phoneGroups)).flatMap(set => Array.from(set));
 
-                        stats.count++;
-                        stats.capacity += parseFloat(entry.model) || 0;
-                        stats.today += parseFloat(entry.Today) || 0;
-                        stats.total += parseFloat(entry.Total) || 0;
+                    await Promise.all(variantsAll.map(async raw => {
+                        try{
+                            const r = await fetch(`get_customer_data.php?phone=${encodeURIComponent(raw)}`);
+                            const j = await r.json();
+                            if (j?.status === 'success' && Array.isArray(j.data)) {
+                                j.data.forEach(rec => {
+                                    const serial = String(pick(rec, ['serial','Serial']) || '');
+                                    if (serial && !bySerial.has(serial)) bySerial.set(serial, rec);
+                                });
+                            }
+                        }catch(_){}
+                    }));
 
-                        totals.count++;
-                        totals.capacity += parseFloat(entry.model) || 0;
-                        totals.today += parseFloat(entry.Today) || 0;
-                        totals.total += parseFloat(entry.Total) || 0;
+                    // Compute stats from merged unique serials
+                    const stats = { count: 0, capacity: 0, faults: 0, offline: 0, today: 0, total: 0 };
+                    for (const rec of bySerial.values()) {
+                        const capacity = parseNum(pick(rec, ['model','Model','capacity','Capacity']));
+                        const today = parseNum(pick(rec, ['Today','today']));
+                        const total = parseNum(pick(rec, ['Total','total']));
+                        const fault = String(pick(rec, ['Fault','fault']) || '');
+                        const ds = `${pick(rec, ['Date','date'])} ${pick(rec, ['Time','time'])}`;
+                        const ts = Date.parse(ds.replace(' ', 'T'));
+                        const isOffline = Number.isFinite(ts) ? ((now - new Date(ts)) / 60000 > 5) : false;
 
-                        if (parseInt(entry.Fault) !== 0) {
-                            stats.faults++;
-                            totals.faults++;
-                        }
+                        stats.count += 1;
+                        stats.capacity += capacity;
+                        stats.today += today;
+                        stats.total += total;
+                        if (fault && fault !== '0') stats.faults += 1;
+                        if (isOffline) stats.offline += 1;
+                    }
 
-                        const dataDate = new Date(entry.Date + 'T' + entry.Time);
-                        const diffMins = (now - dataDate) / 1000 / 60;
-                        if (diffMins > 5) {
-                            stats.offline++;
-                            totals.offline++;
-                        }
-                    });
+                    // Save per-dealer stats and add to totals
+                    dealers[code] = stats;
+                    dealerStatsCache[code] = stats;
+
+                    totals.count += stats.count;
+                    totals.capacity += stats.capacity;
+                    totals.faults += stats.faults;
+                    totals.offline += stats.offline;
+                    totals.today += stats.today;
+                    totals.total += stats.total;
                 }
 
+                // Render table (unchanged)
                 const tableBody = document.querySelector("#dealerTable tbody");
                 tableBody.innerHTML = "";
                 let rowNo = 1;
 
-                for (const [dealer, stats] of Object.entries(dealers)) {
-                    dealerStatsCache[dealer] = stats;
+                for (const [dealerCode, stats] of Object.entries(dealers)) {
                     const normal = stats.count - stats.faults;
                     const row = `
                         <tr>
                             <td>${rowNo++}</td>
-                            <td><span class="dealer-code" onclick="viewDealer('${dealer}')">${dealer}</span></td>
+                            <td><span class="dealer-code" onclick="viewDealer('${dealerCode}')">${dealerCode}</span></td>
                             <td>${stats.count}</td>
                             <td>${stats.capacity.toFixed(2)}</td>
                             <td>${stats.faults}</td>
