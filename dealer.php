@@ -6,45 +6,39 @@
   <title>Dealer Dashboard — Customers & Inverters</title>
   <style>
     :root{
-      /* Match manufacturer.php theme */
-      --primary:#00C2FF; /* accent */
-      --primaryLight:rgba(0,194,255,.1);
-      --primaryBg:#0A1E3D; /* background */
-      --card:#1A2D4D; /* card surfaces */
-      --text:#FFFFFF; /* base text on dark */
-      --gray:#2C3F63; /* subtle borders on dark */
-      --danger:#E53E3E; --success:#38A169;
+      --primary:#6C63FF; --primaryLight:rgba(108,99,255,.1);
+      --text:#2D3748; --bg:#F7FAFC; --gray:#E2E8F0; --danger:#E53E3E; --success:#38A169;
     }
     *{box-sizing:border-box;font-family:'Segoe UI',-apple-system,BlinkMacSystemFont,sans-serif}
-    body{margin:0;background:var(--primaryBg);color:var(--text);padding:20px}
+    body{margin:0;background:var(--bg);color:var(--text);padding:20px}
     .wrap{max-width:1200px;margin:0 auto}
     .header{background:var(--primary);color:#fff;padding:24px;border-radius:12px;text-align:center;margin-bottom:16px}
     .header h1{margin:0 0 6px 0;font-size:22px}
-    .dealerinfo{text-align:center;font-weight:500;margin:8px 0 16px;color:var(--text)}
+    .dealerinfo{text-align:center;font-weight:500;margin:8px 0 16px}
     .cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}
-    .card{background:var(--card);border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,.2);padding:16px;color:var(--text)}
-    .metric{font-size:13px;color:#CBD5E0}
-    .metric strong{font-size:20px;display:block;color:#FFFFFF}
+    .card{background:#fff;border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,.05);padding:16px}
+    .metric{font-size:13px;color:#4A5568}
+    .metric strong{font-size:20px;display:block;color:#1A202C}
     .tabs{display:flex;gap:8px;margin:8px 0 12px}
-    .tab{padding:8px 12px;border-radius:8px;background:var(--card);color:#FFFFFF;cursor:pointer;font-weight:600;border:1px solid var(--gray)}
-    .tab.active{background:var(--primary);color:#0A1E3D;border-color:var(--primary)}
-    table{width:100%;border-collapse:collapse;color:var(--text)}
-    th{background:var(--primary);color:#0A1E3D;text-align:left;padding:10px;font-size:14px}
+    .tab{padding:8px 12px;border-radius:8px;background:#edf2f7;color:#2D3748;cursor:pointer;font-weight:600;border:1px solid #e2e8f0}
+    .tab.active{background:var(--primary);color:#fff;border-color:var(--primary)}
+    table{width:100%;border-collapse:collapse}
+    th{background:var(--primary);color:#fff;text-align:left;padding:10px;font-size:14px}
     td{padding:10px;border-bottom:1px solid var(--gray);font-size:14px}
     tr:last-child td{border-bottom:none}
     .total{background:var(--primaryLight);font-weight:600}
-    .btn{display:inline-block;padding:6px 10px;border-radius:8px;background:var(--primary);color:#0A1E3D;text-decoration:none;font-weight:600;cursor:pointer;border:0}
-    .btn-gray{background:#718096;color:#FFFFFF}
+    .btn{display:inline-block;padding:6px 10px;border-radius:8px;background:var(--primary);color:#fff;text-decoration:none;font-weight:600;cursor:pointer;border:0}
+    .btn-gray{background:#edf2f7;color:#2D3748}
     .status{font-weight:600}
     .status.ok{color:var(--success)}
     .status.bad{color:var(--danger)}
     /* dropdown row styling */
-    .subrow td{background:rgba(255,255,255,.03)}
+    .subrow td{background:#fafbff}
     .inv-list{margin:0;padding:0;list-style:none;display:grid;gap:8px}
-    .inv-item{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border:1px solid var(--gray);border-radius:10px;padding:8px;background:transparent;color:var(--text)}
+    .inv-item{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border:1px solid var(--gray);border-radius:10px;padding:8px}
     .inv-meta{flex:1;min-width:220px}
-    .toggle{padding:6px 10px;border-radius:8px;border:1px solid var(--gray);background:transparent;color:#FFFFFF;cursor:pointer;font-weight:600}
-    .toggle.open{background:var(--primary);color:#0A1E3D;border-color:var(--primary)}
+    .toggle{padding:6px 10px;border-radius:8px;border:1px solid #cbd5e0;background:#fff;cursor:pointer;font-weight:600}
+    .toggle.open{background:var(--primary);color:#fff;border-color:var(--primary)}
     @media(max-width:900px){
       .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
       th,td{padding:8px;font-size:13px}
@@ -67,6 +61,7 @@
 
     <div class="tabs">
       <button class="tab active" id="tabCustomers">Customers</button>
+      <button class="tab" id="tabInverters">All Inverters</button>
     </div>
 
     <!-- One row per CUSTOMER, with drop-down to list their inverters -->
@@ -81,7 +76,30 @@
             <th>Today (kWh)</th>
             <th>Total (kWh)</th>
             <th>Faulted</th>
+            <th>More</th>
             <th>Inverters</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+    <!-- Detailed list of every inverter -->
+    <div id="viewInverters" class="card" style="display:none">
+      <table id="tblInverters">
+        <thead>
+          <tr>
+            <th>No</th>
+            <th>Phone</th>
+            <th>Password</th>
+            <th>Serial</th>
+            <th>Customer</th>
+            <th>Capacity (KW)</th>
+            <th>Fault</th>
+            <th>Today (kWh)</th>
+            <th>Total (kWh)</th>
+            <th>Status</th>
+            <th>More</th>
           </tr>
         </thead>
         <tbody></tbody>
@@ -104,38 +122,21 @@
   const bySerial = e => String(e.serial||e.Serial||'');
   const getRawPhone = e => e.phone ?? e.Phone ?? e.mobile ?? e.Mobile ?? e.phoneno ?? e.phoneNo ?? '';
   const normalizePhone = (p) => { const d = String(p||'').replace(/\D/g,''); return d.length>=10 ? d.slice(-10) : d; };
-  function parseDeviceDate(entry){
-    const dRaw = entry.date || entry.Date || '';
-    let tRaw   = entry.time || entry.Time || '';
-    if(!dRaw) return new Date('Invalid');
-    let yyyy, mm, dd;
-    if(dRaw.includes('/')){
-      const [d,m,y] = dRaw.split('/');
-      dd = d; mm = m; yyyy = y;
-    }else{
-      [yyyy, mm, dd] = dRaw.split('-');
-    }
-    if(yyyy && yyyy.length === 2) yyyy = '20' + yyyy;
-    if(tRaw){
-      const p = tRaw.split(':');
-      const h = p[0] || '00';
-      const m = p[1] || '00';
-      const s = p[2] || '00';
-      tRaw = `${h}:${m}:${s}`;
-    }else{
-      tRaw = '00:00:00';
-    }
-    return new Date(`${yyyy}-${mm}-${dd}T${tRaw}`);
-  }
 
   // tabs
   const tabCustomers = document.getElementById('tabCustomers');
+  const tabInverters = document.getElementById('tabInverters');
   const viewCustomers = document.getElementById('viewCustomers');
+  const viewInverters = document.getElementById('viewInverters');
   function setTab(name){
-    tabCustomers.classList.add('active');
-    viewCustomers.style.display = '';
+    const c = name==='customers';
+    tabCustomers.classList.toggle('active', c);
+    tabInverters.classList.toggle('active', !c);
+    viewCustomers.style.display = c ? '' : 'none';
+    viewInverters.style.display = c ? 'none' : '';
   }
   tabCustomers.addEventListener('click', ()=>setTab('customers'));
+  tabInverters.addEventListener('click', ()=>setTab('inverters'));
 
   // dealer name
   (async()=>{
@@ -155,8 +156,10 @@
     const mOnline = document.getElementById('mOnline');
 
     const tbC = document.querySelector('#tblCustomers tbody');
+    const tbI = document.querySelector('#tblInverters tbody');
 
-    tbC.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:20px">Loading…</td></tr>`;
+    tbC.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:20px">Loading…</td></tr>`;
+    tbI.innerHTML = `<tr><td colspan="11" style="text-align:center;padding:20px">Loading…</td></tr>`;
 
     try{
       const r = await fetch(`https://indexinformatics.in/get_customer_data.php?appuser=${encodeURIComponent(dealerCode)}`);
@@ -218,6 +221,7 @@
         const g = groups[key];
         const phoneShown = g.displayPhone || key;
         const targetId = keyId(key);
+        const moreHref = `phone.php?phone=${encodeURIComponent(phoneShown)}&appuser=${encodeURIComponent(dealerCode)}`;
 
         // main row
         const tr = document.createElement('tr');
@@ -229,6 +233,7 @@
           <td>${fmt(g.today)}</td>
           <td>${fmt(g.total)}</td>
           <td>${g.faults}</td>
+          <td><a class="btn" href="${moreHref}">Open</a></td>
           <td><button class="toggle" data-target="${targetId}" data-key="${key}">Show</button></td>
         `;
         tbC.appendChild(tr);
@@ -239,7 +244,7 @@
         sub.id = targetId;
         sub.style.display = 'none';
         const td = document.createElement('td');
-        td.colSpan = 8;
+        td.colSpan = 9;
         td.innerHTML = `<div class="inv-meta">Press "Show" to load inverters…</div>`;
         sub.appendChild(td);
         tbC.appendChild(sub);
@@ -250,7 +255,7 @@
       customerKeys.forEach(k=>{ cTotals.count += groups[k].count; cTotals.today += groups[k].today; cTotals.total += groups[k].total; });
       const trC = document.createElement('tr');
       trC.className = 'total';
-      trC.innerHTML = `<td>Total</td><td>-</td><td>-</td><td>${cTotals.count}</td><td>${fmt(cTotals.today)}</td><td>${fmt(cTotals.total)}</td><td>-</td><td>-</td>`;
+      trC.innerHTML = `<td>Total</td><td>-</td><td>-</td><td>${cTotals.count}</td><td>${fmt(cTotals.today)}</td><td>${fmt(cTotals.total)}</td><td>-</td><td>-</td><td>-</td>`;
       tbC.appendChild(trC);
 
       // Toggle handling: when opening, fetch via PHONE API and render
@@ -288,7 +293,7 @@
 
               // Build DOM list (safe)
               const ul = document.createElement('ul'); ul.className='inv-list';
-            const list = Array.from(resultsMap.values()).sort((a,b)=>bySerial(a).localeCompare(bySerial(b)));
+              const list = Array.from(resultsMap.values()).sort((a,b)=>bySerial(a).localeCompare(bySerial(b)));
 
               list.forEach(e=>{
                 const serial   = e.serial || e.Serial || '';
@@ -296,27 +301,14 @@
                 const capacity = parseNum(e.model || e.capacity || 0);
                 const today    = parseNum(e.Today || e.today || 0);
                 const total    = parseNum(e.Total || e.total || 0);
-<<<<<<< HEAD
-              const tsDate = parseDeviceDate(e);
-              const online = !isNaN(tsDate.getTime()) && ((Date.now() - tsDate.getTime()) <= 5*60*1000);
-=======
-<<<<<<< HEAD
-              const tsDate = parseDeviceDate(e);
-              const online = !isNaN(tsDate.getTime()) && ((Date.now() - tsDate.getTime()) <= 5*60*1000);
-=======
-              const ds = (e.Date||e.date||'') + ' ' + (e.Time||e.time||'');
-              const ts = Date.parse(ds.replace(' ', 'T'));
-              const online = Number.isFinite(ts) && (Date.now() - ts) <= 5*60*1000;
->>>>>>> cbf40a0e160287d41eea0057b3608ba3e210e43e
->>>>>>> 026a562c39d126b479f87d508b584cd2af0ae62d
 
                 const li = document.createElement('li'); li.className='inv-item';
                 const meta = document.createElement('div'); meta.className='inv-meta';
-              meta.textContent = `${serial} — ${customer || '—'} — ${capacity.toFixed(2)} kW — Today: ${today.toFixed(2)} kWh — Total: ${total.toFixed(2)} kWh — Status: ${online? 'Online' : 'Offline'}`;
+                meta.textContent = `${serial} — ${customer || '—'} — ${capacity.toFixed(2)} kW — Today: ${today.toFixed(2)} kWh — Total: ${total.toFixed(2)} kWh`;
 
                 const actions = document.createElement('div'); actions.className='inv-actions';
-              const aDash = document.createElement('a'); aDash.className='btn btn-gray'; aDash.href=`dashboard.php?serial=${encodeURIComponent(serial)}`; aDash.textContent='Dashboard';
-              const aSet  = document.createElement('a'); aSet.className='btn'; aSet.href=`settings.php?serial=${encodeURIComponent(serial)}&customer=${encodeURIComponent(customer)}&appuser=${encodeURIComponent(dealerCode)}`; aSet.textContent='Settings';
+                const aDash = document.createElement('a'); aDash.className='btn btn-gray'; aDash.href=`dashboard.php?serial=${encodeURIComponent(serial)}`; aDash.textContent='Dashboard';
+                const aSet  = document.createElement('a'); aSet.className='btn'; aSet.href=`settings.php?serial=${encodeURIComponent(serial)}&customer=${encodeURIComponent(customer)}&appuser=${encodeURIComponent(dealerCode)}`; aSet.textContent='Settings';
                 actions.appendChild(aDash); actions.appendChild(aSet);
 
                 li.appendChild(meta); li.appendChild(actions);
@@ -351,10 +343,44 @@
       });
 
       // render All Inverters table (dealer dataset)
-      // Removed All Inverters view
+      tbI.innerHTML = '';
+      let iNo = 1;
+      j.data.forEach(e=>{
+        const phone = e.phone || e.Phone || '';
+        const apass = e.Apppass || e.apppass || '';
+        const serial = e.serial || e.Serial || '';
+        const customer = e.customer || e.Customer || '';
+        const capacity = parseNum(e.model || e.capacity || 0);
+        const today = parseNum(e.Today || e.today || 0);
+        const total = parseNum(e.Total || e.total || 0);
+        const fault = (e.Fault ?? e.fault ?? '').toString();
+        const ds = (e.Date||e.date||'') + ' ' + (e.Time||e.time||'');
+        const ts = Date.parse(ds.replace(' ', 'T'));
+        const status = Number.isFinite(ts) && (Date.now() - ts) <= 5*60*1000 ? 'Online' : 'Offline';
+        const more = `phone.php?phone=${encodeURIComponent(phone)}&appuser=${encodeURIComponent(dealerCode)}`;
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${iNo++}</td>
+          <td>${phone}</td>
+          <td>${apass}</td>
+          <td>${serial}</td>
+          <td>${customer}</td>
+          <td>${capacity.toFixed(2)}</td>
+          <td>${fault}</td>
+          <td>${today.toFixed(2)}</td>
+          <td>${total.toFixed(2)}</td>
+          <td class="status ${status==='Online'?'ok':'bad'}">${status}</td>
+          <td>
+            <a class="btn btn-gray" href="dashboard.php?serial=${encodeURIComponent(serial)}">Dashboard</a>
+            <a class="btn" href="${more}">Open</a>
+          </td>
+        `;
+        tbI.appendChild(tr);
+      });
 
     }catch(err){
-      tbC.innerHTML = `<tr><td colspan="8" style="color:#E53E3E;text-align:center;padding:24px">Error loading data.</td></tr>`;
+      tbC.innerHTML = `<tr><td colspan="9" style="color:#E53E3E;text-align:center;padding:24px">Error loading data.</td></tr>`;
+      tbI.innerHTML = `<tr><td colspan="11" style="color:#E53E3E;text-align:center;padding:24px">Error loading data.</td></tr>`;
       console.error(err);
     }
   })();
