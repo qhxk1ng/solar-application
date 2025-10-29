@@ -296,8 +296,14 @@
                 const capacity = parseNum(e.model || e.capacity || 0);
                 const today    = parseNum(e.Today || e.today || 0);
                 const total    = parseNum(e.Total || e.total || 0);
+<<<<<<< HEAD
               const tsDate = parseDeviceDate(e);
               const online = !isNaN(tsDate.getTime()) && ((Date.now() - tsDate.getTime()) <= 5*60*1000);
+=======
+              const ds = (e.Date||e.date||'') + ' ' + (e.Time||e.time||'');
+              const ts = Date.parse(ds.replace(' ', 'T'));
+              const online = Number.isFinite(ts) && (Date.now() - ts) <= 5*60*1000;
+>>>>>>> cbf40a0e160287d41eea0057b3608ba3e210e43e
 
                 const li = document.createElement('li'); li.className='inv-item';
                 const meta = document.createElement('div'); meta.className='inv-meta';
