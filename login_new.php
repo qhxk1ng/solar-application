@@ -308,6 +308,20 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                     <div class="error"><?php echo htmlspecialchars($error); ?></div>
                 <?php endif; ?>
 
+                <div class="form-group">
+                    <label style="display: flex; align-items: center; gap: 8px;">
+                        <input type="checkbox" name="agree_privacy" required>
+                        I agree to the <a href="privacy_policy.php" target="_blank" style="color: var(--primary-color); text-decoration: none;">Privacy Policy</a>
+                    </label>
+                </div>
+
+                <div class="form-group">
+                    <label style="display: flex; align-items: center; gap: 8px;">
+                        <input type="checkbox" name="agree_terms" required>
+                        I agree to the <a href="terms_and_conditions.php" target="_blank" style="color: var(--primary-color); text-decoration: none;">Terms and Conditions</a>
+                    </label>
+                </div>
+
                 <button type="submit" class="btn btn-primary">Sign in</button>
 
                 <div class="divider">Or</div>
