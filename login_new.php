@@ -309,16 +309,16 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 <?php endif; ?>
 
                 <div class="form-group">
-                    <label style="display: flex; align-items: center; gap: 8px;">
-                        <input type="checkbox" name="agree_privacy" required>
-                        I agree to the <a href="privacy_policy.php" target="_blank" style="color: var(--primary-color); text-decoration: none;">Privacy Policy</a>
+                    <label style="display: flex; align-items: flex-start; gap: 8px;">
+                        <input type="checkbox" name="agree_privacy" required style="margin-top: 2px;">
+                        <span>I agree to the <a href="privacy_policy.php" target="_blank" style="color: var(--primary-color); text-decoration: none;">Privacy Policy</a></span>
                     </label>
                 </div>
 
                 <div class="form-group">
-                    <label style="display: flex; align-items: center; gap: 8px;">
-                        <input type="checkbox" name="agree_terms" required>
-                        I agree to the <a href="terms_and_conditions.php" target="_blank" style="color: var(--primary-color); text-decoration: none;">Terms and Conditions</a>
+                    <label style="display: flex; align-items: flex-start; gap: 8px;">
+                        <input type="checkbox" name="agree_terms" required style="margin-top: 2px;">
+                        <span>I agree to the <a href="terms_and_conditions.php" target="_blank" style="color: var(--primary-color); text-decoration: none;">Terms and Conditions</a></span>
                     </label>
                 </div>
 
