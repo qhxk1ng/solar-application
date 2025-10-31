@@ -299,9 +299,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                     <label for="password">Password</label>
                     <input type="password" id="password" name="password" placeholder="Enter password" required>
 
-                    <div class="form-options">
-                        <a href="#" class="forgot-password">Forgot password?</a>
-                    </div>
+                
                 </div>
 
                 <?php if ($error): ?>
