@@ -307,17 +307,50 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 <?php if ($error): ?>
                     <div class="error"><?php echo htmlspecialchars($error); ?></div>
                 <?php endif; ?>
+<div class="form-group">
+  <label class="agree-label">
+    <input type="checkbox" name="agree_privacy" required>
+    <span>
+      I agree to the
+      <a href="privacy_policy.php" target="_blank">Privacy Policy</a>
+    </span>
+  </label>
+</div>
 
-                <div class="form-group" style="display: flex; flex-direction: column; align-items: flex-start; gap: 12px;">
-                    <label style="display: flex; align-items: flex-start; gap: 8px; font-weight: normal;">
-                        <input type="checkbox" name="agree_privacy" required style="margin-top: 2px;">
-                        <span>I agree to the <a href="privacy_policy.php" target="_blank" style="color: var(--primary-color); text-decoration: none;">Privacy Policy</a></span>
-                    </label>
-                    <label style="display: flex; align-items: flex-start; gap: 8px; font-weight: normal;">
-                        <input type="checkbox" name="agree_terms" required style="margin-top: 2px;">
-                        <span>I agree to the <a href="terms_and_conditions.php" target="_blank" style="color: var(--primary-color); text-decoration: none;">Terms and Conditions</a></span>
-                    </label>
-                </div>
+<div class="form-group">
+  <label class="agree-label">
+    <input type="checkbox" name="agree_terms" required>
+    <span>
+      I agree to the
+      <a href="terms_and_conditions.php" target="_blank">Terms and Conditions</a>
+    </span>
+  </label>
+</div>
+
+<style>
+.agree-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: #333;
+}
+
+.agree-label input[type="checkbox"] {
+  margin-top: 0;
+  transform: scale(1.1);
+}
+
+.agree-label a {
+  color: var(--primary-color);
+  text-decoration: none;
+}
+
+.agree-label a:hover {
+  text-decoration: underline;
+}
+</style>
+
 
                 <button type="submit" class="btn btn-primary">Sign in</button>
 
