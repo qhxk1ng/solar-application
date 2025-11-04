@@ -6,21 +6,23 @@
   <title>Customer Inverters</title>
   <style>
     :root{
-      --primary:#6C63FF; --primaryLight:rgba(108,99,255,.1);
-      --text:#2D3748; --bg:#F7FAFC; --gray:#E2E8F0; --danger:#E53E3E; --success:#38A169;
+      --primary:#0A1E3D; --accent:#00C2FF; --card:#1A2D4D;
+      --text:#FFFFFF; --bg:#0A1E3D; --gray:#2C3F63; --danger:#E53E3E; --success:#38A169;
+      --light-gray:#132644; --primaryLight:rgba(0,194,255,.1);
     }
     *{box-sizing:border-box;font-family:'Segoe UI',-apple-system,BlinkMacSystemFont,sans-serif}
     body{margin:0;background:var(--bg);color:var(--text);padding:20px}
     .wrap{max-width:1100px;margin:0 auto}
-    .header{background:var(--primary);color:#fff;padding:24px;border-radius:12px;text-align:center;margin-bottom:24px}
-    .header h1{margin:0 0 6px 0;font-size:22px}
-    .card{background:#fff;border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,.05);padding:16px}
+    .header{background:var(--accent);color:var(--primary);padding:24px;border-radius:12px;text-align:center;margin-bottom:24px}
+    .header h1{margin:0 0 6px 0;font-size:22px;font-weight:700}
+    .header p{margin:0;opacity:0.9}
+    .card{background:var(--card);border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,.2);padding:16px}
     table{width:100%;border-collapse:collapse}
-    th{background:var(--primary);color:#fff;text-align:left;padding:12px}
-    td{padding:12px;border-bottom:1px solid var(--gray)}
+    th{background:var(--accent);color:var(--primary);text-align:left;padding:12px;font-weight:700}
+    td{padding:12px;border-bottom:1px solid var(--gray);color:var(--text)}
     tr:last-child td{border-bottom:none}
-    .btn{display:inline-block;padding:8px 12px;border-radius:8px;border:0;background:var(--primary);color:#fff;text-decoration:none;font-weight:600;cursor:pointer;margin-right:6px}
-    .btn-gray{background:#edf2f7;color:#2D3748}
+    .btn{display:inline-block;padding:8px 12px;border-radius:8px;border:0;background:var(--accent);color:var(--primary);text-decoration:none;font-weight:600;cursor:pointer;margin-right:6px}
+    .btn-gray{background:var(--light-gray);color:var(--text);border:1px solid var(--gray)}
     .status-online{color:var(--success);font-weight:600}
     .status-offline{color:var(--danger);font-weight:600}
     @media(max-width:768px){th,td{padding:8px;font-size:14px}}
@@ -111,14 +113,24 @@
       const j = await r.json();
       if(j.status!=='success' || !Array.isArray(j.data)) throw new Error('No data');
 
+      // Get unique inverters by serial to avoid duplicates
+      const bySerial = new Map();
+      j.data.forEach(e => {
+        const serial = e.serial || e.Serial || '';
+        if(serial && !bySerial.has(serial)) {
+          bySerial.set(serial, e);
+        }
+      });
+
+      // Calculate cumulative data from unique serials
       let n=1, sumCapacity=0, sumFaults=0, sumToday=0, sumTotal=0;
-      j.data.forEach(e=>{
+      bySerial.forEach(e => {
         const serial   = e.serial || e.Serial || '';
         const customer = e.customer || e.Customer || '';
-        const capacity = parseFloat(e.model) || 0;
-        const fault    = parseInt(e.Fault || 0,10) || 0;
-        const today    = parseFloat(e.Today || 0) || 0;
-        const total    = parseFloat(e.Total || 0) || 0;
+        const capacity = parseFloat(e.model || e.Model || e.capacity || e.Capacity || 0) || 0;
+        const fault    = parseInt(e.Fault || e.fault || 0, 10) || 0;
+        const today    = parseFloat(e.Today || e.today || 0) || 0;
+        const total    = parseFloat(e.Total || e.total || 0) || 0;
 
         sumCapacity += capacity;
         if(fault > 0) sumFaults++;

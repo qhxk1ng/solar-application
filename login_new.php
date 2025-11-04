@@ -308,18 +308,12 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 <div class="form-group checkbox-container">
   <label class="agree-label">
     <input type="checkbox" name="agree_privacy" required>
-    <span>
-      I agree to the
-      <a href="privacy_policy.php" target="_blank">Privacy Policy</a>
-    </span>
+    I agree to the <a href="privacy_policy.php" target="_blank">Privacy Policy</a>
   </label>
   
   <label class="agree-label">
     <input type="checkbox" name="agree_terms" required>
-    <span>
-      I agree to the
-      <a href="terms_and_conditions.php" target="_blank">Terms and Conditions</a>
-    </span>
+    I agree to the <a href="terms_and_conditions.php" target="_blank">Terms and Conditions</a>
   </label>
 </div>
 
@@ -327,31 +321,29 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 .checkbox-container {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
 }
 
 .agree-label {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 8px;
   font-size: 14px;
   color: #333;
   margin-bottom: 0;
+  line-height: 1.5;
 }
 
 .agree-label input[type="checkbox"] {
-  margin-top: 2px;
+  margin: 0;
   transform: scale(1.1);
   flex-shrink: 0;
-}
-
-.agree-label span {
-  line-height: 1.4;
 }
 
 .agree-label a {
   color: var(--primary-color);
   text-decoration: none;
+  white-space: nowrap;
 }
 
 .agree-label a:hover {

@@ -6,29 +6,30 @@
   <title>Dealer Dashboard — Customers & Inverters</title>
   <style>
     :root{
-      --primary:#6C63FF; --primaryLight:rgba(108,99,255,.1);
-      --text:#2D3748; --bg:#F7FAFC; --gray:#E2E8F0; --danger:#E53E3E; --success:#38A169;
+      --primary:#0A1E3D; --accent:#00C2FF; --card:#1A2D4D;
+      --text:#FFFFFF; --bg:#0A1E3D; --gray:#2C3F63; --danger:#E53E3E; --success:#38A169;
+      --light-gray:#132644; --primaryLight:rgba(0,194,255,.1);
     }
     *{box-sizing:border-box;font-family:'Segoe UI',-apple-system,BlinkMacSystemFont,sans-serif}
     body{margin:0;background:var(--bg);color:var(--text);padding:20px}
     .wrap{max-width:1200px;margin:0 auto}
-    .header{background:var(--primary);color:#fff;padding:24px;border-radius:12px;text-align:center;margin-bottom:16px}
-    .header h1{margin:0 0 6px 0;font-size:22px}
-    .dealerinfo{text-align:center;font-weight:500;margin:8px 0 16px}
+    .header{background:var(--accent);color:var(--primary);padding:24px;border-radius:12px;text-align:center;margin-bottom:16px}
+    .header h1{margin:0 0 6px 0;font-size:22px;font-weight:700}
+    .dealerinfo{text-align:center;font-weight:500;margin:8px 0 16px;color:var(--text)}
     .cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}
-    .card{background:#fff;border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,.05);padding:16px}
-    .metric{font-size:13px;color:#4A5568}
-    .metric strong{font-size:20px;display:block;color:#1A202C}
+    .card{background:var(--card);border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,.2);padding:16px}
+    .metric{font-size:13px;color:rgba(255,255,255,.7)}
+    .metric strong{font-size:20px;display:block;color:var(--text)}
     .tabs{display:flex;gap:8px;margin:8px 0 12px}
-    .tab{padding:8px 12px;border-radius:8px;background:#edf2f7;color:#2D3748;cursor:pointer;font-weight:600;border:1px solid #e2e8f0}
-    .tab.active{background:var(--primary);color:#fff;border-color:var(--primary)}
+    .tab{padding:8px 12px;border-radius:8px;background:var(--light-gray);color:var(--text);cursor:pointer;font-weight:600;border:1px solid var(--gray)}
+    .tab.active{background:var(--accent);color:var(--primary);border-color:var(--accent)}
     table{width:100%;border-collapse:collapse}
-    th{background:var(--primary);color:#fff;text-align:left;padding:10px;font-size:14px}
-    td{padding:10px;border-bottom:1px solid var(--gray);font-size:14px}
+    th{background:var(--accent);color:var(--primary);text-align:left;padding:10px;font-size:14px;font-weight:700}
+    td{padding:10px;border-bottom:1px solid var(--gray);font-size:14px;color:var(--text)}
     tr:last-child td{border-bottom:none}
     .total{background:var(--primaryLight);font-weight:600}
-    .btn{display:inline-block;padding:6px 10px;border-radius:8px;background:var(--primary);color:#fff;text-decoration:none;font-weight:600;cursor:pointer;border:0}
-    .btn-gray{background:#edf2f7;color:#2D3748}
+    .btn{display:inline-block;padding:6px 10px;border-radius:8px;background:var(--accent);color:var(--primary);text-decoration:none;font-weight:600;cursor:pointer;border:0}
+    .btn-gray{background:var(--light-gray);color:var(--text);border:1px solid var(--gray)}
     .status{font-weight:600}
     .status.ok{color:var(--success)}
     .status.bad{color:var(--danger)}
@@ -180,49 +181,72 @@
       mOnline.textContent = `${online} / ${offline}`;
 
       // Fetch accurate cumulative data from phone API for each customer
-      tbC.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:20px">Calculating accurate data...</td></tr>';
+      tbC.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:20px;"><div style="font-size:2rem;margin-bottom:10px;">⏳</div>Loading accurate data...</td></tr>';
       
-      await Promise.all(customerKeys.map(async key => {
-        const g = groups[key];
-        const variants = Array.from(g.rawPhones);
-        const resultsMap = new Map();
-        
-        try {
-          await Promise.all(variants.map(async rawPhone => {
-            const r = await fetch(`https://indexinformatics.in/get_customer_data.php?phone=${encodeURIComponent(rawPhone)}`);
-            const j = await r.json();
-            if(j && j.status==='success' && Array.isArray(j.data)) {
-              j.data.forEach(rec => {
-                const serial = bySerial(rec);
-                if(serial && !resultsMap.has(serial)) resultsMap.set(serial, rec);
-              });
-            }
-          }));
-          
-          // Calculate accurate cumulative data from unique serials
-          let sumCapacity = 0, sumToday = 0, sumTotal = 0, sumFaults = 0;
-          resultsMap.forEach(e => {
-            const capacity = parseNum(e.model || e.capacity || 0);
-            const today = parseNum(e.Today || e.today || 0);
-            const total = parseNum(e.Total || e.total || 0);
-            const fault = (e.Fault ?? e.fault ?? '').toString();
+      // Process customers with controlled concurrency
+      const processBatch = async (keys, batchSize) => {
+        const results = [];
+        for(let i = 0; i < keys.length; i += batchSize) {
+          const batch = keys.slice(i, i + batchSize);
+          const batchResults = await Promise.all(batch.map(async key => {
+            const g = groups[key];
+            const variants = Array.from(g.rawPhones);
+            const resultsMap = new Map();
             
-            sumCapacity += capacity;
-            sumToday += today;
-            sumTotal += total;
-            if(fault && fault !== '0') sumFaults++;
-          });
+            try {
+              await Promise.all(variants.map(async rawPhone => {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 8000); // 8 second timeout
+                
+                try {
+                  const r = await fetch(`https://indexinformatics.in/get_customer_data.php?phone=${encodeURIComponent(rawPhone)}`, {
+                    signal: controller.signal
+                  });
+                  clearTimeout(timeoutId);
+                  const j = await r.json();
+                  if(j && j.status==='success' && Array.isArray(j.data)) {
+                    j.data.forEach(rec => {
+                      const serial = bySerial(rec);
+                      if(serial && !resultsMap.has(serial)) resultsMap.set(serial, rec);
+                    });
+                  }
+                } catch(err) {
+                  clearTimeout(timeoutId);
+                  if(err.name !== 'AbortError') console.error('Fetch error:', err);
+                }
+              }));
           
-          // Update group with accurate data
-          g.count = resultsMap.size;
-          g.today = sumToday;
-          g.total = sumTotal;
-          g.capacity = sumCapacity;
-          g.faults = sumFaults;
-        } catch(err) {
-          console.error('Error fetching phone data for', key, err);
+              // Calculate accurate cumulative data from unique serials
+              let sumCapacity = 0, sumToday = 0, sumTotal = 0, sumFaults = 0;
+              resultsMap.forEach(e => {
+                const capacity = parseNum(e.model || e.capacity || 0);
+                const today = parseNum(e.Today || e.today || 0);
+                const total = parseNum(e.Total || e.total || 0);
+                const fault = (e.Fault ?? e.fault ?? '').toString();
+                
+                sumCapacity += capacity;
+                sumToday += today;
+                sumTotal += total;
+                if(fault && fault !== '0') sumFaults++;
+              });
+              
+              // Update group with accurate data
+              g.count = resultsMap.size;
+              g.today = sumToday;
+              g.total = sumTotal;
+              g.capacity = sumCapacity;
+              g.faults = sumFaults;
+            } catch(err) {
+              console.error('Error fetching phone data for', key, err);
+            }
+            return key;
+          }));
+          results.push(...batchResults);
         }
-      }));
+        return results;
+      };
+      
+      await processBatch(customerKeys, 8); // Process 8 customers at a time
 
       // Render Customers table with accurate data
       tbC.innerHTML = '';
