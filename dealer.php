@@ -61,7 +61,6 @@
 
     <div class="tabs">
       <button class="tab active" id="tabCustomers">Customers</button>
-      <button class="tab" id="tabInverters">All Inverters</button>
     </div>
 
     <!-- One row per CUSTOMER, with drop-down to list their inverters -->
@@ -75,6 +74,7 @@
             <th># Inverters</th>
             <th>Today (kWh)</th>
             <th>Total (kWh)</th>
+            <th>Capacity (KW)</th>
             <th>Faulted</th>
             <th>More</th>
             <th>Inverters</th>
@@ -84,27 +84,6 @@
       </table>
     </div>
 
-    <!-- Detailed list of every inverter -->
-    <div id="viewInverters" class="card" style="display:none">
-      <table id="tblInverters">
-        <thead>
-          <tr>
-            <th>No</th>
-            <th>Phone</th>
-            <th>Password</th>
-            <th>Serial</th>
-            <th>Customer</th>
-            <th>Capacity (KW)</th>
-            <th>Fault</th>
-            <th>Today (kWh)</th>
-            <th>Total (kWh)</th>
-            <th>Status</th>
-            <th>More</th>
-          </tr>
-        </thead>
-        <tbody></tbody>
-      </table>
-    </div>
   </div>
 
 <script>
@@ -123,20 +102,6 @@
   const getRawPhone = e => e.phone ?? e.Phone ?? e.mobile ?? e.Mobile ?? e.phoneno ?? e.phoneNo ?? '';
   const normalizePhone = (p) => { const d = String(p||'').replace(/\D/g,''); return d.length>=10 ? d.slice(-10) : d; };
 
-  // tabs
-  const tabCustomers = document.getElementById('tabCustomers');
-  const tabInverters = document.getElementById('tabInverters');
-  const viewCustomers = document.getElementById('viewCustomers');
-  const viewInverters = document.getElementById('viewInverters');
-  function setTab(name){
-    const c = name==='customers';
-    tabCustomers.classList.toggle('active', c);
-    tabInverters.classList.toggle('active', !c);
-    viewCustomers.style.display = c ? '' : 'none';
-    viewInverters.style.display = c ? 'none' : '';
-  }
-  tabCustomers.addEventListener('click', ()=>setTab('customers'));
-  tabInverters.addEventListener('click', ()=>setTab('inverters'));
 
   // dealer name
   (async()=>{
@@ -182,6 +147,7 @@
           count: 0,
           today: 0,
           total: 0,
+          capacity: 0,
           faults: 0,
           entries: [],
           rawPhones: new Set()
@@ -192,11 +158,13 @@
         const fault = (e.Fault ?? e.fault ?? '').toString();
         const apass = e.Apppass || e.apppass || '';
 
+        const capacity = parseNum(e.model || e.Model || e.capacity || e.Capacity || 0);
         const g = groups[key];
         g.count++;
         g.entries.push(e);
         g.today += today;
         g.total += total;
+        g.capacity = (g.capacity || 0) + capacity;
         g.faults += (fault && fault!=='0') ? 1 : 0;
         if(!g.apass) g.apass = apass;
         if(rawPhone) g.rawPhones.add(rawPhone);
@@ -232,6 +200,7 @@
           <td><span class="count" data-key="${key}">${g.count}</span></td>
           <td>${fmt(g.today)}</td>
           <td>${fmt(g.total)}</td>
+          <td>${fmt(g.capacity)}</td>
           <td>${g.faults}</td>
           <td><a class="btn" href="${moreHref}">Open</a></td>
           <td><button class="toggle" data-target="${targetId}" data-key="${key}">Show</button></td>
@@ -251,14 +220,14 @@
       });
 
       // totals row for Customers
-      const cTotals = { count:0, today:0, total:0 };
-      customerKeys.forEach(k=>{ cTotals.count += groups[k].count; cTotals.today += groups[k].today; cTotals.total += groups[k].total; });
+      const cTotals = { count:0, today:0, total:0, capacity:0 };
+      customerKeys.forEach(k=>{ cTotals.count += groups[k].count; cTotals.today += groups[k].today; cTotals.total += groups[k].total; cTotals.capacity += groups[k].capacity; });
       const trC = document.createElement('tr');
       trC.className = 'total';
-      trC.innerHTML = `<td>Total</td><td>-</td><td>-</td><td>${cTotals.count}</td><td>${fmt(cTotals.today)}</td><td>${fmt(cTotals.total)}</td><td>-</td><td>-</td><td>-</td>`;
+      trC.innerHTML = `<td>Total</td><td>-</td><td>-</td><td>${cTotals.count}</td><td>${fmt(cTotals.today)}</td><td>${fmt(cTotals.total)}</td><td>${fmt(cTotals.capacity)}</td><td>-</td><td>-</td><td>-</td>`;
       tbC.appendChild(trC);
 
-      // Toggle handling: when opening, fetch via PHONE API and render
+      // Toggle handling: when opening, fetch via PHONE API and render with cumulative data
       tbC.addEventListener('click', async (ev)=>{
         const btn = ev.target.closest('.toggle');
         if(!btn) return;
@@ -295,12 +264,19 @@
               const ul = document.createElement('ul'); ul.className='inv-list';
               const list = Array.from(resultsMap.values()).sort((a,b)=>bySerial(a).localeCompare(bySerial(b)));
 
+              let sumCapacity = 0, sumToday = 0, sumTotal = 0, sumFaults = 0;
               list.forEach(e=>{
                 const serial   = e.serial || e.Serial || '';
                 const customer = e.customer || e.Customer || '';
                 const capacity = parseNum(e.model || e.capacity || 0);
                 const today    = parseNum(e.Today || e.today || 0);
                 const total    = parseNum(e.Total || e.total || 0);
+                const fault    = (e.Fault ?? e.fault ?? '').toString();
+                
+                sumCapacity += capacity;
+                sumToday += today;
+                sumTotal += total;
+                if(fault && fault!=='0') sumFaults++;
 
                 const li = document.createElement('li'); li.className='inv-item';
                 const meta = document.createElement('div'); meta.className='inv-meta';
@@ -308,12 +284,22 @@
 
                 const actions = document.createElement('div'); actions.className='inv-actions';
                 const aDash = document.createElement('a'); aDash.className='btn btn-gray'; aDash.href=`dashboard.php?serial=${encodeURIComponent(serial)}`; aDash.textContent='Dashboard';
-                const aSet  = document.createElement('a'); aSet.className='btn'; aSet.href=`settings.php?serial=${encodeURIComponent(serial)}&customer=${encodeURIComponent(customer)}&appuser=${encodeURIComponent(dealerCode)}`; aSet.textContent='Settings';
+                const aSet  = document.createElement('a'); aSet.className='btn'; aSet.href=`settings.php?serial=${encodeURIComponent(serial)}&customer=${encodeURIComponent(customer)}&appuser=${encodeURIComponent(dealerCode)}`; aSet.textContent='Parameters';
                 actions.appendChild(aDash); actions.appendChild(aSet);
 
                 li.appendChild(meta); li.appendChild(actions);
                 ul.appendChild(li);
               });
+              
+              // Update cumulative data in the parent row
+              const parentRow = document.querySelector(`tr:has(.count[data-key="${key}"])`);
+              if(parentRow){
+                const cells = parentRow.querySelectorAll('td');
+                if(cells[4]) cells[4].textContent = fmt(sumToday);
+                if(cells[5]) cells[5].textContent = fmt(sumTotal);
+                if(cells[6]) cells[6].textContent = fmt(sumCapacity);
+                if(cells[7]) cells[7].textContent = sumFaults;
+              }
 
               if(ul.children.length===0){
                 const empty = document.createElement('li'); empty.textContent='No inverters.'; ul.appendChild(empty);
@@ -325,6 +311,13 @@
               // Update the count cell from API results (unique serials)
               const countEl = tbC.querySelector(`.count[data-key="${key}"]`);
               if(countEl) countEl.textContent = resultsMap.size;
+              
+              // Update group data with actual cumulative values
+              g.today = sumToday;
+              g.total = sumTotal;
+              g.capacity = sumCapacity;
+              g.faults = sumFaults;
+              g.count = resultsMap.size;
 
               g._loaded = true;
             }catch(err){
@@ -339,43 +332,7 @@
           row.style.display = isOpen ? 'none' : '';
           btn.classList.toggle('open', !isOpen);
           btn.textContent = isOpen ? 'Show' : 'Hide';
-        }
-      });
-
-      // render All Inverters table (dealer dataset)
-      tbI.innerHTML = '';
-      let iNo = 1;
-      j.data.forEach(e=>{
-        const phone = e.phone || e.Phone || '';
-        const apass = e.Apppass || e.apppass || '';
-        const serial = e.serial || e.Serial || '';
-        const customer = e.customer || e.Customer || '';
-        const capacity = parseNum(e.model || e.capacity || 0);
-        const today = parseNum(e.Today || e.today || 0);
-        const total = parseNum(e.Total || e.total || 0);
-        const fault = (e.Fault ?? e.fault ?? '').toString();
-        const ds = (e.Date||e.date||'') + ' ' + (e.Time||e.time||'');
-        const ts = Date.parse(ds.replace(' ', 'T'));
-        const status = Number.isFinite(ts) && (Date.now() - ts) <= 5*60*1000 ? 'Online' : 'Offline';
-        const more = `phone.php?phone=${encodeURIComponent(phone)}&appuser=${encodeURIComponent(dealerCode)}`;
-        const tr = document.createElement('tr');
-        tr.innerHTML = `
-          <td>${iNo++}</td>
-          <td>${phone}</td>
-          <td>${apass}</td>
-          <td>${serial}</td>
-          <td>${customer}</td>
-          <td>${capacity.toFixed(2)}</td>
-          <td>${fault}</td>
-          <td>${today.toFixed(2)}</td>
-          <td>${total.toFixed(2)}</td>
-          <td class="status ${status==='Online'?'ok':'bad'}">${status}</td>
-          <td>
-            <a class="btn btn-gray" href="dashboard.php?serial=${encodeURIComponent(serial)}">Dashboard</a>
-            <a class="btn" href="${more}">Open</a>
-          </td>
-        `;
-        tbI.appendChild(tr);
+        };
       });
 
     }catch(err){

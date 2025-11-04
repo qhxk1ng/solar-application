@@ -33,6 +33,15 @@
     <p id="hdr">Loading…</p>
   </div>
 
+  <div class="card" style="margin-bottom:16px;padding:20px">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px;text-align:center">
+      <div><div style="color:#718096;font-size:13px;margin-bottom:6px">Total Capacity</div><div style="font-size:20px;font-weight:700" id="cumCapacity">0 KW</div></div>
+      <div><div style="color:#718096;font-size:13px;margin-bottom:6px">Total Faults</div><div style="font-size:20px;font-weight:700" id="cumFaults">0</div></div>
+      <div><div style="color:#718096;font-size:13px;margin-bottom:6px">Today Total</div><div style="font-size:20px;font-weight:700" id="cumToday">0 kWh</div></div>
+      <div><div style="color:#718096;font-size:13px;margin-bottom:6px">Lifetime Total</div><div style="font-size:20px;font-weight:700" id="cumTotal">0 kWh</div></div>
+    </div>
+  </div>
+
   <div class="card">
     <table id="tbl">
       <thead>
@@ -102,7 +111,7 @@
       const j = await r.json();
       if(j.status!=='success' || !Array.isArray(j.data)) throw new Error('No data');
 
-      let n=1, sumToday=0, sumTotal=0;
+      let n=1, sumCapacity=0, sumFaults=0, sumToday=0, sumTotal=0;
       j.data.forEach(e=>{
         const serial   = e.serial || e.Serial || '';
         const customer = e.customer || e.Customer || '';
@@ -111,7 +120,10 @@
         const today    = parseFloat(e.Today || 0) || 0;
         const total    = parseFloat(e.Total || 0) || 0;
 
-        sumToday += today; sumTotal += total;
+        sumCapacity += capacity;
+        if(fault > 0) sumFaults++;
+        sumToday += today;
+        sumTotal += total;
 
         // ✅ Compute online/offline from timestamp (≤ 5 minutes = Online)
         const ts = parseDeviceDate(e);
@@ -119,7 +131,7 @@
         const isOnline = !isNaN(ts.getTime()) && diffMins <= 5;
 
         const graphHref  = `dashboard.php?serial=${encodeURIComponent(serial)}`;
-        const changeHref = `settings.php?serial=${encodeURIComponent(serial)}&customer=${encodeURIComponent(customer)}&appuser=${encodeURIComponent(appuser)}`;
+        const paramsHref = `settings.php?serial=${encodeURIComponent(serial)}&customer=${encodeURIComponent(customer)}&appuser=${encodeURIComponent(appuser)}`;
 
         const tr = document.createElement('tr');
         tr.innerHTML = `
@@ -134,19 +146,25 @@
             ${isOnline ? 'Online' : 'Offline'}
           </td>
           <td>
-            <a class="btn btn-gray" href="${graphHref}">Graph</a>
-            <a class="btn" href="${changeHref}">Change</a>
+            <a class="btn btn-gray" href="${graphHref}">Dashboard</a>
+            <a class="btn" href="${paramsHref}">Parameters</a>
           </td>
         `;
         tbody.appendChild(tr);
       });
+
+      // Update cumulative display
+      document.getElementById('cumCapacity').textContent = sumCapacity.toFixed(2) + ' KW';
+      document.getElementById('cumFaults').textContent = sumFaults;
+      document.getElementById('cumToday').textContent = sumToday.toFixed(2) + ' kWh';
+      document.getElementById('cumTotal').textContent = sumTotal.toFixed(2) + ' kWh';
 
       // Totals row (no links)
       const tr = document.createElement('tr');
       tr.style.background = 'var(--primaryLight)';
       tr.style.fontWeight = '600';
       tr.innerHTML = `
-        <td>Total</td><td>-</td><td>-</td><td>-</td><td>-</td>
+        <td>Total</td><td>-</td><td>-</td><td>${sumCapacity.toFixed(2)}</td><td>${sumFaults}</td>
         <td>${sumToday.toFixed(2)}</td>
         <td>${sumTotal.toFixed(2)}</td>
         <td>-</td>

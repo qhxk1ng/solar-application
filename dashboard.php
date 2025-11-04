@@ -15,38 +15,39 @@ if (!isset($_SESSION["username"])) {
     <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
     <style>
         :root {
-            --primary-color: #00C2FF; /* accent */
-            --primary-light: rgba(0, 194, 255, 0.1);
-            --bg-color: #0A1E3D;     /* background */
-            --card-color: #1A2D4D;   /* cards */
-            --text-color: #FFFFFF;   /* text */
-            --gray: #2C3F63;         /* borders/grid */
-            --dark-gray: #A0AEC0;
+            --primary-color: #0A1E3D;
+            --accent-color: #00C2FF;
+            --card-color: #1A2D4D;
+            --text-color: #FFFFFF;
             --offline-color: #E53E3E;
             --online-color: #38A169;
             --fault-color: #DD6B20;
+            --light-gray: #F7FAFC;
+            --bg-color: #0A1E3D;
+            --gray: #2C3F63;
+            --dark-gray: #A0AEC0;
         }
         * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif; }
         body { background-color: var(--bg-color); color: var(--text-color); min-height: 100vh; padding: 20px; }
         .dashboard-container { max-width: 1200px; margin: 0 auto; }
-        .header { background: var(--primary-color); color: #0A1E3D; padding: 24px; border-radius: 12px; margin-bottom: 24px; text-align: center; position: relative; }
+        .header { background: var(--accent-color); color: #0A1E3D; padding: 24px; border-radius: 12px; margin-bottom: 24px; text-align: center; position: relative; }
         .header h1 { font-size: 24px; font-weight: 700; margin-bottom: 8px; }
         .header p { font-size: 16px; opacity: 0.9; }
         .status-card { background: var(--card-color); border-radius: 12px; padding: 24px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2); margin-bottom: 24px; display: flex; flex-direction: column; align-items: center; }
-        .power-circle { width: 150px; height: 150px; border-radius: 50%; background: conic-gradient(var(--primary-color) calc(var(--percent, 0) * 1%), var(--gray) 0%); display: flex; align-items: center; justify-content: center; font-size: 2rem; font-weight: bold; color: #0A1E3D; margin-bottom: 24px; }
+        .power-circle { width: 150px; height: 150px; border-radius: 50%; background: conic-gradient(var(--accent-color) calc(var(--percent, 0) * 1%), var(--gray) 0%); display: flex; align-items: center; justify-content: center; font-size: 2rem; font-weight: bold; color: #0A1E3D; margin-bottom: 24px; }
         .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; width: 100%; }
         .stat-item { background: #132644; padding: 16px; border-radius: 8px; text-align: center; }
         .stat-label { font-size: 0.9rem; color: var(--dark-gray); margin-bottom: 8px; }
         .stat-value { font-size: 1.4rem; font-weight: bold; color: var(--text-color); }
         .chart-container { background: var(--card-color); border-radius: 12px; padding: 24px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2); margin-bottom: 24px; }
-        .chart-title { font-size: 1.2rem; font-weight: 600; margin-bottom: 16px; color: var(--primary-color); }
+        .chart-title { font-size: 1.2rem; font-weight: 600; margin-bottom: 16px; color: var(--accent-color); }
         .chart-wrapper { width: 100%; height: 300px; }
         .date-navigation { display: flex; align-items: center; justify-content: center; gap: 16px; margin-bottom: 24px; }
         .date-input { padding: 12px 16px; border: 1px solid var(--gray); border-radius: 8px; font-size: 1rem; background: #0F2240; color: var(--text-color); }
-        .nav-button { background: var(--primary-color); color: #0A1E3D; border: none; border-radius: 8px; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background 0.2s; }
+        .nav-button { background: var(--accent-color); color: #0A1E3D; border: none; border-radius: 8px; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background 0.2s; }
         .nav-button:hover { background: #00A3D8; }
         .params-container { background: var(--card-color); border-radius: 12px; padding: 24px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2); }
-        .params-title { font-size: 1.2rem; font-weight: 600; margin-bottom: 16px; color: var(--primary-color); }
+        .params-title { font-size: 1.2rem; font-weight: 600; margin-bottom: 16px; color: var(--accent-color); }
         .params-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; }
         .param-item { background: #132644; padding: 12px; border-radius: 8px; }
         .param-label { font-size: 0.9rem; color: var(--dark-gray); margin-bottom: 4px; }
@@ -318,9 +319,26 @@ if (!isset($_SESSION["username"])) {
                     return `${h}:${m}`;
                 });
 
+                // Calculate dynamic Y-axis based on max value
+                const maxVal = Math.max(...dataPoints, 0);
+                let stepSize, maxY;
+                if (maxVal <= 1000) {
+                    // 0-1kW: use 100W increments
+                    stepSize = 100;
+                    maxY = Math.ceil(maxVal / stepSize) * stepSize || 1000;
+                } else if (maxVal <= 3000) {
+                    // 1kW-3kW: use 500W increments
+                    stepSize = 500;
+                    maxY = Math.ceil(maxVal / stepSize) * stepSize;
+                } else {
+                    // >3kW: use 1000W increments
+                    stepSize = 1000;
+                    maxY = Math.ceil(maxVal / stepSize) * stepSize;
+                }
+
                 const data = {
                     labels,
-                    datasets: [{ label: 'Production Power', data: dataPoints, fill: true, tension: 0.35, borderColor: '#00C2FF', borderWidth: 2, backgroundColor: 'rgba(0,194,255,0.15)', pointRadius: 0, pointHitRadius: 12, pointHoverRadius: 4 }]
+                    datasets: [{ label: 'Production Power (W)', data: dataPoints, fill: true, tension: 0.4, borderColor: '#00C2FF', borderWidth: 2, backgroundColor: 'rgba(0,194,255,0.15)', pointRadius: 0, pointHitRadius: 15, pointHoverRadius: 5, pointHoverBackgroundColor: '#00C2FF' }]
                 };
                 const options = {
                     responsive: true,
@@ -329,16 +347,25 @@ if (!isset($_SESSION["username"])) {
                     plugins: {
                         tooltip: {
                             enabled: true,
+                            mode: 'index',
+                            intersect: false,
+                            backgroundColor: 'rgba(26, 45, 77, 0.95)',
+                            titleColor: '#00C2FF',
+                            bodyColor: '#ffffff',
+                            borderColor: '#00C2FF',
+                            borderWidth: 1,
+                            padding: 12,
+                            displayColors: false,
                             callbacks: {
-                                label: (ctx) => ` ${ctx.parsed.y.toFixed(2)}`,
-                                title: (items) => items[0]?.label || ''
+                                label: (ctx) => ` Power: ${ctx.parsed.y.toFixed(0)} W (${(ctx.parsed.y/1000).toFixed(2)} kW)`,
+                                title: (items) => `Time: ${items[0]?.label || ''}`
                             }
                         },
                         legend: { labels: { color: getComputedStyle(document.documentElement).getPropertyValue('--text-color').trim() || '#fff' } }
                     },
                     scales: {
                         x: { title: { display: true, text: 'Time', color: colorText }, grid: { color: colorGrid }, ticks: { color: colorText, callback: function(v,i){ return i%24===0? this.getLabelForValue(v):''; } } },
-                        y: { title: { display: true, text: 'kW', color: colorText }, ticks: { color: colorText, callback: val => (val/1000).toFixed(1) }, min: 0, grid: { color: colorGrid } }
+                        y: { title: { display: true, text: 'Power (W)', color: colorText }, ticks: { color: colorText, stepSize: stepSize, callback: val => val.toFixed(0) + ' W' }, min: 0, max: maxY, grid: { color: colorGrid } }
                     }
                 };
 
