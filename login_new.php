@@ -285,7 +285,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     <div class="login-section">
         <div class="login-container">
             <div class="login-header">
-                <h1>SOLAR CONTROL PANEL</h1>
+                <h1>INDEX INFORMATICS SOLAR CONTROL PANEL</h1>
                 <p>Please login to continue</p>
             </div>
 
