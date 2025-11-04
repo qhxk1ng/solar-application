@@ -306,12 +306,12 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                     <div class="error"><?php echo htmlspecialchars($error); ?></div>
                 <?php endif; ?>
 <div class="form-group checkbox-container">
-  <label class="agree-label">
+  <label class="agree-label" style="display: inline-flex; align-items: center;">
     <input type="checkbox" name="agree_privacy" required>
     I agree to the <a href="privacy_policy.php" target="_blank">Privacy Policy</a>
   </label>
   
-  <label class="agree-label">
+  <label class="agree-label" style="display: inline-flex; align-items: center;">
     <input type="checkbox" name="agree_terms" required>
     I agree to the <a href="terms_and_conditions.php" target="_blank">Terms and Conditions</a>
   </label>
@@ -325,7 +325,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 }
 
 .agree-label {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 8px;
   font-size: 14px;
