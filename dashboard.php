@@ -22,8 +22,8 @@ if (!isset($_SESSION["username"])) {
             --offline-color: #E53E3E;
             --online-color: #38A169;
             --fault-color: #DD6B20;
-            --light-gray: #F7FAFC;
             --bg-color: #0A1E3D;
+            --light-gray: #132644;
             --gray: #2C3F63;
             --dark-gray: #A0AEC0;
         }
@@ -36,7 +36,7 @@ if (!isset($_SESSION["username"])) {
         .status-card { background: var(--card-color); border-radius: 12px; padding: 24px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2); margin-bottom: 24px; display: flex; flex-direction: column; align-items: center; }
         .power-circle { width: 150px; height: 150px; border-radius: 50%; background: conic-gradient(var(--accent-color) calc(var(--percent, 0) * 1%), var(--gray) 0%); display: flex; align-items: center; justify-content: center; font-size: 2rem; font-weight: bold; color: #0A1E3D; margin-bottom: 24px; }
         .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; width: 100%; }
-        .stat-item { background: #132644; padding: 16px; border-radius: 8px; text-align: center; }
+        .stat-item { background: var(--light-gray); padding: 16px; border-radius: 8px; text-align: center; }
         .stat-label { font-size: 0.9rem; color: var(--dark-gray); margin-bottom: 8px; }
         .stat-value { font-size: 1.4rem; font-weight: bold; color: var(--text-color); }
         .chart-container { background: var(--card-color); border-radius: 12px; padding: 24px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2); margin-bottom: 24px; }
@@ -49,15 +49,16 @@ if (!isset($_SESSION["username"])) {
         .params-container { background: var(--card-color); border-radius: 12px; padding: 24px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2); }
         .params-title { font-size: 1.2rem; font-weight: 600; margin-bottom: 16px; color: var(--accent-color); }
         .params-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; }
-        .param-item { background: #132644; padding: 12px; border-radius: 8px; }
+        .param-item { background: var(--light-gray); padding: 12px; border-radius: 8px; }
         .param-label { font-size: 0.9rem; color: var(--dark-gray); margin-bottom: 4px; }
-        .param-value { font-size: 1.1rem; font-weight: 600; color: var(--text-color); }
+        .param-value { font-size: 1.1rem; font-weight: 600; }
+
         .fault-alert { color: var(--offline-color); font-weight: bold; }
         .blink { animation: blink-animation 1s steps(2, start) infinite; }
         @keyframes blink-animation { to { visibility: hidden; } }
         .status-badge { position: absolute; top: 20px; right: 20px; padding: 6px 12px; border-radius: 20px; font-weight: bold; font-size: 0.8rem; }
-        .status-online { background-color: var(--online-color); color: #FFFFFF; }
-        .status-offline { background-color: var(--offline-color); color: #FFFFFF; }
+        .status-online { background-color: var(--online-color); color: white; }
+        .status-offline { background-color: var(--offline-color); color: white; }
         @media (max-width: 768px) {
             .stats-grid { grid-template-columns: 1fr 1fr; }
             .params-grid { grid-template-columns: 1fr; }
@@ -124,40 +125,17 @@ if (!isset($_SESSION["username"])) {
         // Global chart references
         let dailyChart, monthlyChart, yearlyChart, totalChart;
 
-        // Robust parser copied to match phone.php behavior
-        function parseDeviceDate(entry){
-            const dRaw = entry.date || entry.Date || '';
-            let tRaw   = entry.time || entry.Time || '';
-            if(!dRaw) return new Date('Invalid');
-            let yyyy, mm, dd;
-            if(dRaw.includes('/')){ // dd/mm/yyyy
-                const [d,m,y] = dRaw.split('/');
-                dd = d; mm = m; yyyy = y;
-            }else{ // assume yyyy-mm-dd (or similar hyphenated)
-                [yyyy, mm, dd] = dRaw.split('-');
-            }
-            if(yyyy && String(yyyy).length === 2) yyyy = '20' + yyyy;
-            if(tRaw){
-                const p = tRaw.split(':');
-                const h = p[0] || '00';
-                const m = p[1] || '00';
-                const s = p[2] || '00';
-                tRaw = `${h}:${m}:${s}`;
-            }else{
-                tRaw = '00:00:00';
-            }
-            return new Date(`${yyyy}-${mm}-${dd}T${tRaw}`);
-        }
-
-        document.addEventListener('DOMContentLoaded', function() {
-            // Configure Chart.js to match dark theme
+        function applyChartTheme() {
             const styles = getComputedStyle(document.documentElement);
             const colorText = styles.getPropertyValue('--text-color').trim() || '#ffffff';
             const colorGrid = styles.getPropertyValue('--gray').trim() || '#2C3F63';
             Chart.defaults.color = colorText;
             Chart.defaults.borderColor = colorGrid;
             Chart.defaults.font.family = 'Segoe UI, -apple-system, BlinkMacSystemFont, sans-serif';
+        }
 
+        document.addEventListener('DOMContentLoaded', function() {
+            applyChartTheme();
             setDatePickerToToday();
             fetchData();
             loadGraphData();
@@ -236,12 +214,27 @@ if (!isset($_SESSION["username"])) {
                 document.getElementById("todayKwh").textContent = `${data.today || data.Today || 0} kWh`;
                 document.getElementById("totalKwh").textContent = `${data.total || data.Total || 0} kWh`;
 
-                // Online/offline from timestamp (≤5 min = online) — same logic as phone.php
+                // Online/offline from timestamp (≤5 min = online)
                 let status = "OFFLINE", statusClass = "status-offline";
-                const ts = parseDeviceDate(data);
-                if (!isNaN(ts.getTime())) {
-                    const diffMinutes = (Date.now() - ts.getTime()) / 60000;
-                    if (diffMinutes <= 5) { status = "ONLINE"; statusClass = "status-online"; }
+                if (data.date && data.time) {
+                    try {
+                        let yyyy, mm, dd;
+                        if (data.date.includes('/')) {
+                            [dd, mm, yyyy] = data.date.split('/');
+                        } else {
+                            const parts = data.date.split('-');
+                            if (parts[0].length === 4) [yyyy, mm, dd] = parts;
+                            else [dd, mm, yyyy] = parts;
+                        }
+                        if (String(yyyy).length === 2) yyyy = '20' + yyyy;
+                        let [hour, minute, second] = String(data.time).split(':');
+                        second = second || '00';
+                        const dataDate = new Date(yyyy, parseInt(mm) - 1, dd, hour, minute, second);
+                        if (!isNaN(dataDate.getTime())) {
+                            const diffMinutes = (Date.now() - dataDate.getTime()) / 60000;
+                            if (diffMinutes <= 5) { status = "ONLINE"; statusClass = "status-online"; }
+                        }
+                    } catch (e) { console.error("Date parsing error:", e); }
                 }
                 document.getElementById("systemStatus").textContent = status;
                 document.getElementById("systemStatus").className = `status-badge ${statusClass}`;
@@ -336,6 +329,10 @@ if (!isset($_SESSION["username"])) {
                     maxY = Math.ceil(maxVal / stepSize) * stepSize;
                 }
 
+                const styles = getComputedStyle(document.documentElement);
+                const colorText = styles.getPropertyValue('--text-color').trim() || '#ffffff';
+                const colorGrid = styles.getPropertyValue('--gray').trim() || '#2C3F63';
+
                 const data = {
                     labels,
                     datasets: [{ label: 'Production Power (W)', data: dataPoints, fill: true, tension: 0.4, borderColor: '#00C2FF', borderWidth: 2, backgroundColor: 'rgba(0,194,255,0.15)', pointRadius: 0, pointHitRadius: 15, pointHoverRadius: 5, pointHoverBackgroundColor: '#00C2FF' }]
@@ -361,7 +358,7 @@ if (!isset($_SESSION["username"])) {
                                 title: (items) => `Time: ${items[0]?.label || ''}`
                             }
                         },
-                        legend: { labels: { color: getComputedStyle(document.documentElement).getPropertyValue('--text-color').trim() || '#fff' } }
+                        legend: { labels: { color: colorText } }
                     },
                     scales: {
                         x: { title: { display: true, text: 'Time', color: colorText }, grid: { color: colorGrid }, ticks: { color: colorText, callback: function(v,i){ return i%24===0? this.getLabelForValue(v):''; } } },
@@ -413,14 +410,8 @@ if (!isset($_SESSION["username"])) {
                 }
 
                 const labels = Array.from({ length: daysInMonth }, (_, i) => `Day ${i + 1}`);
-                const data = { labels, datasets: [{ label: 'Daily kWh', data: dataPoints, backgroundColor: 'rgba(0,194,255,0.25)', borderColor: '#00C2FF', borderWidth: 2 }] };
-                const options = {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    interaction: { mode: 'index', intersect: false },
-                    plugins: { tooltip: { enabled: true }, legend: { labels: { color: getComputedStyle(document.documentElement).getPropertyValue('--text-color').trim() || '#fff' } } },
-                    scales: { y: { title: { display: true, text: 'kWh', color: getComputedStyle(document.documentElement).getPropertyValue('--text-color').trim() || '#fff' }, beginAtZero: true, grid: { color: getComputedStyle(document.documentElement).getPropertyValue('--gray').trim() || '#2C3F63' }, ticks: { color: getComputedStyle(document.documentElement).getPropertyValue('--text-color').trim() || '#fff' } }, x: { title: { display: true, text: 'Day of Month', color: getComputedStyle(document.documentElement).getPropertyValue('--text-color').trim() || '#fff' }, grid: { color: getComputedStyle(document.documentElement).getPropertyValue('--gray').trim() || '#2C3F63' }, ticks: { color: getComputedStyle(document.documentElement).getPropertyValue('--text-color').trim() || '#fff' } } }
-                };
+                const data = { labels, datasets: [{ label: 'Daily kWh', data: dataPoints, backgroundColor: 'rgba(0,123,255,0.5)', borderColor: 'blue', borderWidth: 1 }] };
+                const options = { responsive: true, maintainAspectRatio: false, scales: { y: { title: { display: true, text: 'kWh' }, beginAtZero: true }, x: { title: { display: true, text: 'Day of Month' } } } };
 
                 if (monthlyChart) monthlyChart.destroy();
                 const ctx = document.getElementById('monthlyChart').getContext('2d');
@@ -459,13 +450,8 @@ if (!isset($_SESSION["username"])) {
                 }
 
                 const labels = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-                const data = { labels, datasets: [{ label: 'Monthly kWh', data: dataPoints, backgroundColor: 'rgba(0,194,255,0.25)', borderColor: '#00C2FF', borderWidth: 2 }] };
-                const options = {
-                    responsive: true, maintainAspectRatio: false,
-                    interaction: { mode: 'index', intersect: false },
-                    plugins: { tooltip: { enabled: true }, legend: { labels: { color: getComputedStyle(document.documentElement).getPropertyValue('--text-color').trim() || '#fff' } } },
-                    scales: { y: { title: { display: true, text: 'kWh', color: getComputedStyle(document.documentElement).getPropertyValue('--text-color').trim() || '#fff' }, beginAtZero: true, grid: { color: getComputedStyle(document.documentElement).getPropertyValue('--gray').trim() || '#2C3F63' }, ticks: { color: getComputedStyle(document.documentElement).getPropertyValue('--text-color').trim() || '#fff' } }, x: { title: { display: true, text: 'Month', color: getComputedStyle(document.documentElement).getPropertyValue('--text-color').trim() || '#fff' }, grid: { color: getComputedStyle(document.documentElement).getPropertyValue('--gray').trim() || '#2C3F63' }, ticks: { color: getComputedStyle(document.documentElement).getPropertyValue('--text-color').trim() || '#fff' } } }
-                };
+                const data = { labels, datasets: [{ label: 'Monthly kWh', data: dataPoints, backgroundColor: 'rgba(255,165,0,0.5)', borderColor: 'orange', borderWidth: 1 }] };
+                const options = { responsive: true, maintainAspectRatio: false, scales: { y: { title: { display: true, text: 'kWh' }, beginAtZero: true }, x: { title: { display: true, text: 'Month' } } } };
 
                 if (yearlyChart) yearlyChart.destroy();
                 const ctx = document.getElementById('yearlyChart').getContext('2d');
@@ -504,13 +490,8 @@ if (!isset($_SESSION["username"])) {
                 while (dataPoints.length < 5) dataPoints.unshift(0);
 
                 const labels = Array.from({ length: 5 }, (_, i) => (startYear + i).toString());
-                const data = { labels, datasets: [{ label: 'Yearly kWh', data: dataPoints, backgroundColor: 'rgba(0,194,255,0.25)', borderColor: '#00C2FF', borderWidth: 2 }] };
-                const options = {
-                    responsive: true, maintainAspectRatio: false,
-                    interaction: { mode: 'index', intersect: false },
-                    plugins: { tooltip: { enabled: true }, legend: { labels: { color: getComputedStyle(document.documentElement).getPropertyValue('--text-color').trim() || '#fff' } } },
-                    scales: { y: { title: { display: true, text: 'kWh', color: getComputedStyle(document.documentElement).getPropertyValue('--text-color').trim() || '#fff' }, beginAtZero: true, grid: { color: getComputedStyle(document.documentElement).getPropertyValue('--gray').trim() || '#2C3F63' }, ticks: { color: getComputedStyle(document.documentElement).getPropertyValue('--text-color').trim() || '#fff' } }, x: { title: { display: true, text: 'Year', color: getComputedStyle(document.documentElement).getPropertyValue('--text-color').trim() || '#fff' }, grid: { color: getComputedStyle(document.documentElement).getPropertyValue('--gray').trim() || '#2C3F63' }, ticks: { color: getComputedStyle(document.documentElement).getPropertyValue('--text-color').trim() || '#fff' } } }
-                };
+                const data = { labels, datasets: [{ label: 'Yearly kWh', data: dataPoints, backgroundColor: 'rgba(0,200,83,0.6)', borderColor: 'green', borderWidth: 1 }] };
+                const options = { responsive: true, maintainAspectRatio: false, scales: { y: { title: { display: true, text: 'kWh' }, beginAtZero: true }, x: { title: { display: true, text: 'Year' } } } };
 
                 if (totalChart) totalChart.destroy();
                 const ctx = document.getElementById('totalChart').getContext('2d');
@@ -526,8 +507,8 @@ if (!isset($_SESSION["username"])) {
             const ctx = document.getElementById(canvasId).getContext('2d');
             new Chart(ctx, {
                 type: 'line',
-                data: { labels: ['No data available'], datasets: [{ label: title, data: [0], backgroundColor: 'rgba(0,194,255,0.15)', borderColor: '#00C2FF' }] },
-                options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, plugins: { tooltip: { enabled: true } }, scales: { y: { beginAtZero: true, grid: { color: getComputedStyle(document.documentElement).getPropertyValue('--gray').trim() || '#2C3F63' }, ticks: { color: getComputedStyle(document.documentElement).getPropertyValue('--text-color').trim() || '#fff' } }, x: { grid: { color: getComputedStyle(document.documentElement).getPropertyValue('--gray').trim() || '#2C3F63' }, ticks: { color: getComputedStyle(document.documentElement).getPropertyValue('--text-color').trim() || '#fff' } } } }
+                data: { labels: ['No data available'], datasets: [{ label: title, data: [0], backgroundColor: 'rgba(200,200,200,0.2)' }] },
+                options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
             });
         }
     </script>
