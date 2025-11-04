@@ -336,7 +336,6 @@ if (!isset($_SESSION["username"])) {
                 const data = {
                     labels,
                     datasets: [{ 
-                        label: 'Production Power (W)', 
                         data: dataPoints, 
                         fill: true, 
                         tension: 0.4, 
@@ -345,10 +344,10 @@ if (!isset($_SESSION["username"])) {
                         backgroundColor: 'rgba(0,194,255,0.15)', 
                         pointRadius: 0, 
                         pointHitRadius: 20, 
-                        pointHoverRadius: 6, 
+                        pointHoverRadius: 0, 
                         pointHoverBackgroundColor: '#00C2FF',
                         pointHoverBorderColor: '#ffffff',
-                        pointHoverBorderWidth: 2
+                        pointHoverBorderWidth: 0
                     }]
                 };
                 const options = {
@@ -455,8 +454,8 @@ if (!isset($_SESSION["username"])) {
                 }
 
                 const labels = Array.from({ length: daysInMonth }, (_, i) => `Day ${i + 1}`);
-                const data = { labels, datasets: [{ label: 'Daily kWh', data: dataPoints, backgroundColor: 'rgba(0,123,255,0.5)', borderColor: 'blue', borderWidth: 1 }] };
-                const options = { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { title: { display: true, text: 'kWh' }, beginAtZero: true }, x: { title: { display: true, text: 'Day of Month' } } } };
+                const data = { labels, datasets: [{ data: dataPoints, backgroundColor: 'rgba(0,123,255,0.5)', borderColor: 'blue', borderWidth: 1 }] };
+                const options = { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { enabled: true } }, scales: { y: { title: { display: true, text: 'kWh' }, beginAtZero: true }, x: { title: { display: true, text: 'Day of Month' } } } };
 
                 if (monthlyChart) monthlyChart.destroy();
                 const ctx = document.getElementById('monthlyChart').getContext('2d');
@@ -495,8 +494,8 @@ if (!isset($_SESSION["username"])) {
                 }
 
                 const labels = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-                const data = { labels, datasets: [{ label: 'Monthly kWh', data: dataPoints, backgroundColor: 'rgba(255,165,0,0.5)', borderColor: 'orange', borderWidth: 1 }] };
-                const options = { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { title: { display: true, text: 'kWh' }, beginAtZero: true }, x: { title: { display: true, text: 'Month' } } } };
+                const data = { labels, datasets: [{ data: dataPoints, backgroundColor: 'rgba(255,165,0,0.5)', borderColor: 'orange', borderWidth: 1 }] };
+                const options = { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { enabled: true } }, scales: { y: { title: { display: true, text: 'kWh' }, beginAtZero: true }, x: { title: { display: true, text: 'Month' } } } };
 
                 if (yearlyChart) yearlyChart.destroy();
                 const ctx = document.getElementById('yearlyChart').getContext('2d');
@@ -535,8 +534,8 @@ if (!isset($_SESSION["username"])) {
                 while (dataPoints.length < 5) dataPoints.unshift(0);
 
                 const labels = Array.from({ length: 5 }, (_, i) => (startYear + i).toString());
-                const data = { labels, datasets: [{ label: 'Yearly kWh', data: dataPoints, backgroundColor: 'rgba(0,200,83,0.6)', borderColor: 'green', borderWidth: 1 }] };
-                const options = { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { title: { display: true, text: 'kWh' }, beginAtZero: true }, x: { title: { display: true, text: 'Year' } } } };
+                const data = { labels, datasets: [{ data: dataPoints, backgroundColor: 'rgba(0,200,83,0.6)', borderColor: 'green', borderWidth: 1 }] };
+                const options = { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { enabled: true } }, scales: { y: { title: { display: true, text: 'kWh' }, beginAtZero: true }, x: { title: { display: true, text: 'Year' } } } };
 
                 if (totalChart) totalChart.destroy();
                 const ctx = document.getElementById('totalChart').getContext('2d');

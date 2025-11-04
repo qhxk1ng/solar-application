@@ -101,6 +101,31 @@
   const bySerial = e => String(e.serial||e.Serial||'');
   const getRawPhone = e => e.phone ?? e.Phone ?? e.mobile ?? e.Mobile ?? e.phoneno ?? e.phoneNo ?? '';
   const normalizePhone = (p) => { const d = String(p||'').replace(/\D/g,''); return d.length>=10 ? d.slice(-10) : d; };
+  
+  // Robust date parser from phone.php
+  function parseDeviceDate(entry){
+    const dRaw = entry.date || entry.Date || '';
+    let tRaw   = entry.time || entry.Time || '';
+    if(!dRaw) return new Date('Invalid');
+    let yyyy, mm, dd;
+    if(dRaw.includes('/')){ 
+      const [d,m,y] = dRaw.split('/');
+      dd = d; mm = m; yyyy = y;
+    }else{ 
+      [yyyy, mm, dd] = dRaw.split('-');
+    }
+    if(yyyy && yyyy.length === 2) yyyy = '20' + yyyy;
+    if(tRaw){
+      const p = tRaw.split(':');
+      const h = p[0] || '00';
+      const m = p[1] || '00';
+      const s = p[2] || '00';
+      tRaw = `${h}:${m}:${s}`;
+    }else{
+      tRaw = '00:00:00';
+    }
+    return new Date(`${yyyy}-${mm}-${dd}T${tRaw}`);
+  }
 
 
   // dealer name
@@ -131,12 +156,13 @@
 
       // group entries by NORMALIZED phone (to collapse 0/+91/space formats)
       const groups = {};
-      const now = Date.now();
-      let totalInverters = 0, online = 0, offline = 0;
+      const uniqueSerials = new Set();
+      let onlineCount = 0, offlineCount = 0;
 
       j.data.forEach(e=>{
         const rawPhone = getRawPhone(e);
         const key = normalizePhone(rawPhone) || '(missing)';
+        const serial = bySerial(e);
 
         if(!groups[key]) groups[key] = {
           key,
@@ -168,17 +194,24 @@
         if(rawPhone) g.rawPhones.add(rawPhone);
         if(!g.displayPhone && rawPhone) g.displayPhone = rawPhone;
 
-        const ds = (e.Date||e.date||'') + ' ' + (e.Time||e.time||'');
-        const ts = Date.parse(ds.replace(' ', 'T'));
-        if(Number.isFinite(ts) && (now - ts) <= 5*60*1000) online++; else offline++;
-        totalInverters++;
+        // Count unique serials for accurate inverter count
+        if(serial) uniqueSerials.add(serial);
+        
+        // Online/offline detection using robust date parser
+        const ts = parseDeviceDate(e);
+        const diffMins = (Date.now() - ts.getTime()) / 60000;
+        if(!isNaN(ts.getTime()) && diffMins <= 5) {
+          onlineCount++;
+        } else {
+          offlineCount++;
+        }
       });
 
       // metrics
       const customerKeys = Object.keys(groups).filter(k=>groups[k].count>0).sort();
       mCustomers.textContent = customerKeys.length;
-      mInverters.textContent = totalInverters;
-      mOnline.textContent = `${online} / ${offline}`;
+      mInverters.textContent = uniqueSerials.size;
+      mOnline.textContent = `${onlineCount} / ${offlineCount}`;
 
       // Fetch accurate cumulative data from phone API for each customer
       tbC.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:20px;"><div style="font-size:2rem;margin-bottom:10px;">⏳</div>Loading accurate data...</td></tr>';
