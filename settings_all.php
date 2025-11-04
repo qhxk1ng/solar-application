@@ -121,11 +121,19 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
   <div class="title">User Profile Editor</div>
 
   <div class="container">
-    <input type="text" id="searchPhone" placeholder="Enter Phone">
-    <input type="text" id="searchSerial" placeholder="Enter Serial">
-    <button onclick="searchUser()">Search</button>
+    <div style="margin-bottom:1rem;">
+      <label style="display:block;margin-bottom:0.5rem;font-weight:600;">Search by Phone Number</label>
+      <input type="text" id="searchPhone" placeholder="Enter phone number (e.g., 9876543210)" style="margin:0;">
+    </div>
+    
+    <div style="margin-bottom:1rem;">
+      <label style="display:block;margin-bottom:0.5rem;font-weight:600;">Or Search by Serial Number</label>
+      <input type="text" id="searchSerial" placeholder="Enter serial number" style="margin:0;">
+    </div>
+    
+    <button onclick="searchUser()" style="width:auto;padding:10px 24px;background:#007bff;color:white;border:none;border-radius:6px;font-weight:600;cursor:pointer;">🔍 Search Customer</button>
 
-    <div id="result"></div>
+    <div id="result" style="margin-top:2rem;"></div>
 
     <div class="back-button">
       <button onclick="window.location.href='manufacturer.php'">🔙 Back</button>
@@ -138,38 +146,62 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     async function searchUser() {
       const phone = document.getElementById("searchPhone").value.trim();
       const serial = document.getElementById("searchSerial").value.trim();
+      const resultDiv = document.getElementById("result");
 
       if (!phone && !serial) {
-        document.getElementById("result").innerHTML = "<p style='color:red;'>Please enter phone number or serial number</p>";
+        resultDiv.innerHTML = "<p style='color:red;'>⚠ Please enter phone number or serial number</p>";
         return;
       }
 
-      const url = new URL("https://indexinformatics.in/get_customer_data.php");
-      if (phone) url.searchParams.append("phone", phone);
-      if (serial) url.searchParams.append("serial", serial);
+      // Show loading state
+      resultDiv.innerHTML = `
+        <div style='text-align:center;padding:2rem;'>
+          <div style='font-size:2rem;'>⏳</div>
+          <p style='color:#666;margin-top:1rem;'>Searching for customer data...</p>
+        </div>`;
+
+      // Normalize phone number (remove non-digits)
+      const normalizePhone = (p) => String(p || '').replace(/\D/g, '');
+      const normalizedSearchPhone = normalizePhone(phone);
 
       try {
-        const response = await fetch(url.toString());
-        const result = await response.json();
+        let match = null;
 
-        if (!result || result.status !== 'success' || !result.data || result.data.length === 0) {
-          document.getElementById("result").innerHTML = "<p style='color:red;'>No matching records found</p>";
-          return;
+        // Search by serial first (most specific)
+        if (serial) {
+          const serialUrl = `https://indexinformatics.in/get_customer_data.php?serial=${encodeURIComponent(serial)}`;
+          const serialResponse = await fetch(serialUrl);
+          const serialResult = await serialResponse.json();
+          
+          if (serialResult && serialResult.status === 'success' && serialResult.data && serialResult.data.length > 0) {
+            // Find exact or partial match
+            match = serialResult.data.find(item => {
+              const itemSerial = (item.serial || item.Serial || '').toLowerCase();
+              return itemSerial === serial.toLowerCase() || itemSerial.includes(serial.toLowerCase());
+            }) || serialResult.data[0];
+          }
         }
 
-        // Find the best match
-        let match = result.data[0];
-        if (serial) {
-          const serialMatch = result.data.find(item => 
-            (item.serial || item.Serial || '').toLowerCase().includes(serial.toLowerCase())
-          );
-          if (serialMatch) match = serialMatch;
-        } else if (phone) {
-          const phoneMatch = result.data.find(item => {
-            const itemPhone = item.phone || item.Phone || '';
-            return itemPhone.includes(phone) || phone.includes(itemPhone);
-          });
-          if (phoneMatch) match = phoneMatch;
+        // Search by phone if no serial match
+        if (!match && normalizedSearchPhone) {
+          const phoneUrl = `https://indexinformatics.in/get_customer_data.php?phone=${encodeURIComponent(phone)}`;
+          const phoneResponse = await fetch(phoneUrl);
+          const phoneResult = await phoneResponse.json();
+          
+          if (phoneResult && phoneResult.status === 'success' && phoneResult.data && phoneResult.data.length > 0) {
+            // Find match with normalized phone comparison
+            match = phoneResult.data.find(item => {
+              const itemPhone = normalizePhone(item.phone || item.Phone || '');
+              const searchLast10 = normalizedSearchPhone.slice(-10);
+              const itemLast10 = itemPhone.slice(-10);
+              return searchLast10 && itemLast10 && searchLast10 === itemLast10;
+            }) || phoneResult.data[0];
+          }
+        }
+
+        if (!match) {
+          document.getElementById("result").innerHTML = "<p style='color:red;'>No matching records found. Try searching with full phone number or exact serial number.</p>";
+          return;
         }
 
         const container = document.getElementById("result");
@@ -179,20 +211,25 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         const isEditable = (match.echo === null || match.echo === "" || match.echo === undefined);
 
         let html = "<h3 style='margin:1rem 0;'>Customer Details</h3>";
+        html += `<p style='font-size:14px;color:#666;margin-bottom:1rem;'>Serial: <strong>${match.serial || match.Serial || 'N/A'}</strong></p>`;
         html += "<table><tbody>";
+        
+        // Define editable fields
+        const editableFields = ['phone', 'password', 'apppass'];
+        
         for (const [key, val] of Object.entries(match)) {
           if (key.toLowerCase() === "echo") continue;
 
           const displayVal = val !== null && val !== undefined ? val : '';
+          const isFieldEditable = editableFields.some(f => key.toLowerCase() === f);
+          
           html += "<tr><td><strong>" + key + "</strong></td><td>";
           
-          // Make phone and password fields editable
-          if (isEditable && (key.toLowerCase() === 'phone' || key.toLowerCase() === 'password' || key.toLowerCase() === 'apppass')) {
-            html += `<input id="edit_${key}" value="${displayVal}" style="width:100%;">`;
-          } else if (isEditable) {
-            html += `<input id="edit_${key}" value="${displayVal}" style="width:100%;" readonly>`;
+          // Make phone, password, and apppass fields editable
+          if (isEditable && isFieldEditable) {
+            html += `<input id="edit_${key}" value="${displayVal}" style="width:100%;padding:6px;border:1px solid #007bff;">`;
           } else {
-            html += `${displayVal}`;
+            html += `<input id="edit_${key}" value="${displayVal}" style="width:100%;padding:6px;" readonly>`;
           }
           html += "</td></tr>";
         }
@@ -200,14 +237,15 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
         if (isEditable) {
           html += `
-            <input type="text" id="captcha" placeholder="Enter captcha 1234" style="margin-top:1rem;">
-            <button onclick="submitUpdate()">Update</button>
+            <p style="margin-top:1rem;color:#28a745;font-size:14px;">✓ This record is available for editing. You can modify Phone, Password, or Apppass fields.</p>
+            <input type="text" id="captcha" placeholder="Enter captcha 1234" style="margin-top:1rem;padding:8px;border:1px solid #ccc;width:200px;">
+            <button onclick="submitUpdate()" style="margin-left:10px;padding:8px 16px;">Update</button>
           `;
         } else {
-          html += `<p style="color:red;margin-top:1rem;">Editing not allowed. Echo field is set. Try again later.</p>`;
+          html += `<p style="color:red;margin-top:1rem;">⚠ Editing not allowed. Echo field is set (value: "${match.echo}"). Device is processing changes. Try again in a few minutes.</p>`;
         }
 
-        html += `<div id="output"></div>`;
+        html += `<div id="output" style="margin-top:1rem;"></div>`;
         container.innerHTML = html;
 
       } catch (error) {
@@ -217,26 +255,30 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     }
 
     async function submitUpdate() {
-      const captcha = document.getElementById("captcha").value;
-      if (captcha !== "1234") {
-        alert("Invalid captcha");
+      const captcha = document.getElementById("captcha");
+      if (!captcha || captcha.value !== "1234") {
+        alert("Invalid captcha. Please enter 1234");
         return;
       }
 
       const changes = [];
       const fieldUpdates = {};
+      const editableFields = ['phone', 'password', 'apppass'];
 
       for (const key in originalData) {
         if (key.toLowerCase() === "echo") continue;
         const input = document.getElementById(`edit_${key}`);
         if (input && input.value !== String(originalData[key] || '')) {
-          changes.push(`<p>${key}=${input.value}</p>`);
-          fieldUpdates[key] = input.value;
+          // Only allow changes to editable fields
+          if (editableFields.some(f => key.toLowerCase() === f)) {
+            changes.push(`<p>${key}=${input.value}</p>`);
+            fieldUpdates[key] = input.value;
+          }
         }
       }
 
       if (Object.keys(fieldUpdates).length === 0) {
-        alert("No changes detected.");
+        alert("No changes detected in Phone, Password, or Apppass fields.");
         return;
       }
 
@@ -247,11 +289,15 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
       const serial = originalData.serial || originalData.Serial;
       if (!serial) {
-        alert("Serial number not found.");
+        alert("Serial number not found in record.");
         return;
       }
 
       const echoString = changes.join("");
+      
+      // Show loading
+      const outputDiv = document.getElementById("output");
+      if (outputDiv) outputDiv.innerHTML = `<p style='color:#007bff;'>⏳ Updating record...</p>`;
       
       try {
         const response = await fetch("settings_all.php", {
@@ -265,14 +311,41 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         });
 
         const text = await response.text();
+        console.log("Server response:", text);
+        
         if (text.includes('success')) {
-          document.getElementById("result").innerHTML = `<h4 style='color:green;'>${text}</h4><p>Changes will be reflected after the next device sync.</p>`;
+          if (outputDiv) {
+            outputDiv.innerHTML = `
+              <div style='background:#d4edda;border:1px solid #c3e6cb;padding:12px;border-radius:6px;color:#155724;'>
+                <strong>✓ Success!</strong><br>
+                ${text}<br>
+                Changes will be sent to the device on next sync (usually within 5 minutes).
+              </div>`;
+          }
+          // Clear the search inputs after successful update
+          setTimeout(() => {
+            document.getElementById("searchPhone").value = "";
+            document.getElementById("searchSerial").value = "";
+            document.getElementById("result").innerHTML = "<p style='color:green;'>Update completed successfully. You can search for another customer.</p>";
+          }, 3000);
         } else {
-          document.getElementById("result").innerHTML = `<h4 style='color:red;'>${text}</h4>`;
+          if (outputDiv) {
+            outputDiv.innerHTML = `
+              <div style='background:#f8d7da;border:1px solid #f5c6cb;padding:12px;border-radius:6px;color:#721c24;'>
+                <strong>⚠ Error</strong><br>
+                ${text}
+              </div>`;
+          }
         }
       } catch (error) {
         console.error('Update error:', error);
-        document.getElementById("result").innerHTML = `<h4 style='color:red;'>Error updating customer data</h4>`;
+        if (outputDiv) {
+          outputDiv.innerHTML = `
+            <div style='background:#f8d7da;border:1px solid #f5c6cb;padding:12px;border-radius:6px;color:#721c24;'>
+              <strong>⚠ Network Error</strong><br>
+              Failed to connect to server. Please check your connection and try again.
+            </div>`;
+        }
       }
     }
   </script>

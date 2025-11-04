@@ -321,11 +321,19 @@ if (!isset($_SESSION["username"])) {
 
         const dealerStatsCache = {};
 
+        let dealerDataLoaded = false;
+
         function showTab(tabId) {
             document.querySelectorAll('.nav-link').forEach(link => link.classList.remove('active'));
             document.querySelector(`.nav-link[onclick="showTab('${tabId}')"]`).classList.add('active');
             document.querySelectorAll('.table-container').forEach(tab => { tab.style.display = 'none'; });
             document.getElementById(tabId).style.display = 'block';
+            
+            // Lazy load dealer data table when switching to details tab
+            if (tabId === 'details' && !dealerDataLoaded) {
+                loadDealerDataTable();
+                dealerDataLoaded = true;
+            }
         }
 
         // ===== helpers (no UI changes) =====
@@ -601,8 +609,9 @@ if (!isset($_SESSION["username"])) {
         }
 
         window.onload = async () => {
-            // Load both panels in parallel (faster)
-            await Promise.all([loadDealerData(), loadDealerDataTable()]);
+            // Only load overview tab initially for faster load
+            await loadDealerData();
+            // Dealer data table will load lazily when user switches to that tab
         }
     </script>
     <script>

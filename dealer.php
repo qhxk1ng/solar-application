@@ -77,7 +77,6 @@
             <th>Capacity (KW)</th>
             <th>Faulted</th>
             <th>More</th>
-            <th>Inverters</th>
           </tr>
         </thead>
         <tbody></tbody>
@@ -121,10 +120,8 @@
     const mOnline = document.getElementById('mOnline');
 
     const tbC = document.querySelector('#tblCustomers tbody');
-    const tbI = document.querySelector('#tblInverters tbody');
 
     tbC.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:20px">Loading…</td></tr>`;
-    tbI.innerHTML = `<tr><td colspan="11" style="text-align:center;padding:20px">Loading…</td></tr>`;
 
     try{
       const r = await fetch(`https://indexinformatics.in/get_customer_data.php?appuser=${encodeURIComponent(dealerCode)}`);
@@ -182,41 +179,72 @@
       mInverters.textContent = totalInverters;
       mOnline.textContent = `${online} / ${offline}`;
 
-      // render Customers table (main rows + lazy dropdown per customer using PHONE API)
+      // Fetch accurate cumulative data from phone API for each customer
+      tbC.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:20px">Calculating accurate data...</td></tr>';
+      
+      await Promise.all(customerKeys.map(async key => {
+        const g = groups[key];
+        const variants = Array.from(g.rawPhones);
+        const resultsMap = new Map();
+        
+        try {
+          await Promise.all(variants.map(async rawPhone => {
+            const r = await fetch(`https://indexinformatics.in/get_customer_data.php?phone=${encodeURIComponent(rawPhone)}`);
+            const j = await r.json();
+            if(j && j.status==='success' && Array.isArray(j.data)) {
+              j.data.forEach(rec => {
+                const serial = bySerial(rec);
+                if(serial && !resultsMap.has(serial)) resultsMap.set(serial, rec);
+              });
+            }
+          }));
+          
+          // Calculate accurate cumulative data from unique serials
+          let sumCapacity = 0, sumToday = 0, sumTotal = 0, sumFaults = 0;
+          resultsMap.forEach(e => {
+            const capacity = parseNum(e.model || e.capacity || 0);
+            const today = parseNum(e.Today || e.today || 0);
+            const total = parseNum(e.Total || e.total || 0);
+            const fault = (e.Fault ?? e.fault ?? '').toString();
+            
+            sumCapacity += capacity;
+            sumToday += today;
+            sumTotal += total;
+            if(fault && fault !== '0') sumFaults++;
+          });
+          
+          // Update group with accurate data
+          g.count = resultsMap.size;
+          g.today = sumToday;
+          g.total = sumTotal;
+          g.capacity = sumCapacity;
+          g.faults = sumFaults;
+        } catch(err) {
+          console.error('Error fetching phone data for', key, err);
+        }
+      }));
+
+      // Render Customers table with accurate data
       tbC.innerHTML = '';
       let cNo = 1;
-      customerKeys.forEach(key=>{
+      customerKeys.forEach(key => {
         const g = groups[key];
         const phoneShown = g.displayPhone || key;
-        const targetId = keyId(key);
         const moreHref = `phone.php?phone=${encodeURIComponent(phoneShown)}&appuser=${encodeURIComponent(dealerCode)}`;
 
-        // main row
         const tr = document.createElement('tr');
         tr.innerHTML = `
           <td>${cNo++}</td>
           <td>${phoneShown}</td>
           <td>${g.apass || ''}</td>
-          <td><span class="count" data-key="${key}">${g.count}</span></td>
+          <td>${g.count}</td>
           <td>${fmt(g.today)}</td>
           <td>${fmt(g.total)}</td>
           <td>${fmt(g.capacity)}</td>
           <td>${g.faults}</td>
           <td><a class="btn" href="${moreHref}">Open</a></td>
-          <td><button class="toggle" data-target="${targetId}" data-key="${key}">Show</button></td>
         `;
         tbC.appendChild(tr);
-
-        // hidden subrow (to be filled when user clicks Show)
-        const sub = document.createElement('tr');
-        sub.className = 'subrow';
-        sub.id = targetId;
-        sub.style.display = 'none';
-        const td = document.createElement('td');
-        td.colSpan = 9;
-        td.innerHTML = `<div class="inv-meta">Press "Show" to load inverters…</div>`;
-        sub.appendChild(td);
-        tbC.appendChild(sub);
       });
 
       // totals row for Customers
@@ -224,120 +252,11 @@
       customerKeys.forEach(k=>{ cTotals.count += groups[k].count; cTotals.today += groups[k].today; cTotals.total += groups[k].total; cTotals.capacity += groups[k].capacity; });
       const trC = document.createElement('tr');
       trC.className = 'total';
-      trC.innerHTML = `<td>Total</td><td>-</td><td>-</td><td>${cTotals.count}</td><td>${fmt(cTotals.today)}</td><td>${fmt(cTotals.total)}</td><td>${fmt(cTotals.capacity)}</td><td>-</td><td>-</td><td>-</td>`;
+      trC.innerHTML = `<td>Total</td><td>-</td><td>-</td><td>${cTotals.count}</td><td>${fmt(cTotals.today)}</td><td>${fmt(cTotals.total)}</td><td>${fmt(cTotals.capacity)}</td><td>-</td><td>-</td>`;
       tbC.appendChild(trC);
-
-      // Toggle handling: when opening, fetch via PHONE API and render with cumulative data
-      tbC.addEventListener('click', async (ev)=>{
-        const btn = ev.target.closest('.toggle');
-        if(!btn) return;
-
-        const id  = btn.dataset.target;
-        const key = btn.dataset.key;
-        const row = document.getElementById(id);
-        const isOpen = row && row.style.display !== 'none';
-
-        if(!isOpen){
-          // first open → lazy load using phone API
-          const g = groups[key];
-          if(g && !g._loaded){
-            const container = row.querySelector('td');
-            container.innerHTML = `<div class="inv-meta">Loading from API…</div>`;
-
-            // Call phone API for *each raw phone variant* seen under this normalized key, then merge by serial
-            const variants = Array.from(g.rawPhones);
-            const resultsMap = new Map(); // serial -> record
-
-            try{
-              await Promise.all(variants.map(async rawPhone=>{
-                const r = await fetch(`https://indexinformatics.in/get_customer_data.php?phone=${encodeURIComponent(rawPhone)}`);
-                const j = await r.json();
-                if(j && j.status==='success' && Array.isArray(j.data)){
-                  j.data.forEach(rec=>{
-                    const serial = bySerial(rec);
-                    if(serial && !resultsMap.has(serial)) resultsMap.set(serial, rec);
-                  });
-                }
-              }));
-
-              // Build DOM list (safe)
-              const ul = document.createElement('ul'); ul.className='inv-list';
-              const list = Array.from(resultsMap.values()).sort((a,b)=>bySerial(a).localeCompare(bySerial(b)));
-
-              let sumCapacity = 0, sumToday = 0, sumTotal = 0, sumFaults = 0;
-              list.forEach(e=>{
-                const serial   = e.serial || e.Serial || '';
-                const customer = e.customer || e.Customer || '';
-                const capacity = parseNum(e.model || e.capacity || 0);
-                const today    = parseNum(e.Today || e.today || 0);
-                const total    = parseNum(e.Total || e.total || 0);
-                const fault    = (e.Fault ?? e.fault ?? '').toString();
-                
-                sumCapacity += capacity;
-                sumToday += today;
-                sumTotal += total;
-                if(fault && fault!=='0') sumFaults++;
-
-                const li = document.createElement('li'); li.className='inv-item';
-                const meta = document.createElement('div'); meta.className='inv-meta';
-                meta.textContent = `${serial} — ${customer || '—'} — ${capacity.toFixed(2)} kW — Today: ${today.toFixed(2)} kWh — Total: ${total.toFixed(2)} kWh`;
-
-                const actions = document.createElement('div'); actions.className='inv-actions';
-                const aDash = document.createElement('a'); aDash.className='btn btn-gray'; aDash.href=`dashboard.php?serial=${encodeURIComponent(serial)}`; aDash.textContent='Dashboard';
-                const aSet  = document.createElement('a'); aSet.className='btn'; aSet.href=`settings.php?serial=${encodeURIComponent(serial)}&customer=${encodeURIComponent(customer)}&appuser=${encodeURIComponent(dealerCode)}`; aSet.textContent='Parameters';
-                actions.appendChild(aDash); actions.appendChild(aSet);
-
-                li.appendChild(meta); li.appendChild(actions);
-                ul.appendChild(li);
-              });
-              
-              // Update cumulative data in the parent row
-              const parentRow = document.querySelector(`tr:has(.count[data-key="${key}"])`);
-              if(parentRow){
-                const cells = parentRow.querySelectorAll('td');
-                if(cells[4]) cells[4].textContent = fmt(sumToday);
-                if(cells[5]) cells[5].textContent = fmt(sumTotal);
-                if(cells[6]) cells[6].textContent = fmt(sumCapacity);
-                if(cells[7]) cells[7].textContent = sumFaults;
-              }
-
-              if(ul.children.length===0){
-                const empty = document.createElement('li'); empty.textContent='No inverters.'; ul.appendChild(empty);
-              }
-
-              container.innerHTML = '';
-              container.appendChild(ul);
-
-              // Update the count cell from API results (unique serials)
-              const countEl = tbC.querySelector(`.count[data-key="${key}"]`);
-              if(countEl) countEl.textContent = resultsMap.size;
-              
-              // Update group data with actual cumulative values
-              g.today = sumToday;
-              g.total = sumTotal;
-              g.capacity = sumCapacity;
-              g.faults = sumFaults;
-              g.count = resultsMap.size;
-
-              g._loaded = true;
-            }catch(err){
-              container.innerHTML = `<div class="inv-meta" style="color:#E53E3E">Error loading from phone API.</div>`;
-              console.error(err);
-            }
-          }
-        }
-
-        // toggle visibility
-        if(row){
-          row.style.display = isOpen ? 'none' : '';
-          btn.classList.toggle('open', !isOpen);
-          btn.textContent = isOpen ? 'Show' : 'Hide';
-        };
-      });
 
     }catch(err){
       tbC.innerHTML = `<tr><td colspan="9" style="color:#E53E3E;text-align:center;padding:24px">Error loading data.</td></tr>`;
-      tbI.innerHTML = `<tr><td colspan="11" style="color:#E53E3E;text-align:center;padding:24px">Error loading data.</td></tr>`;
       console.error(err);
     }
   })();

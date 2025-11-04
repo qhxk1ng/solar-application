@@ -305,7 +305,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 <?php if ($error): ?>
                     <div class="error"><?php echo htmlspecialchars($error); ?></div>
                 <?php endif; ?>
-<div class="form-group">
+<div class="form-group checkbox-container">
   <label class="agree-label">
     <input type="checkbox" name="agree_privacy" required>
     <span>
@@ -313,9 +313,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
       <a href="privacy_policy.php" target="_blank">Privacy Policy</a>
     </span>
   </label>
-</div>
-
-<div class="form-group">
+  
   <label class="agree-label">
     <input type="checkbox" name="agree_terms" required>
     <span>
@@ -326,17 +324,29 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 </div>
 
 <style>
+.checkbox-container {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
 .agree-label {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
   font-size: 14px;
   color: #333;
+  margin-bottom: 0;
 }
 
 .agree-label input[type="checkbox"] {
-  margin-top: 0;
+  margin-top: 2px;
   transform: scale(1.1);
+  flex-shrink: 0;
+}
+
+.agree-label span {
+  line-height: 1.4;
 }
 
 .agree-label a {

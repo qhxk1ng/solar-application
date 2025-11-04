@@ -125,12 +125,12 @@
         sumToday += today;
         sumTotal += total;
 
-        // ✅ Compute online/offline from timestamp (≤ 5 minutes = Online)
+        // Compute online/offline from timestamp (≤ 5 minutes = Online)
         const ts = parseDeviceDate(e);
         const diffMins = (Date.now() - ts.getTime()) / 60000;
         const isOnline = !isNaN(ts.getTime()) && diffMins <= 5;
 
-        const graphHref  = `dashboard.php?serial=${encodeURIComponent(serial)}`;
+        const dashboardHref = `dashboard.php?serial=${encodeURIComponent(serial)}`;
         const paramsHref = `settings.php?serial=${encodeURIComponent(serial)}&customer=${encodeURIComponent(customer)}&appuser=${encodeURIComponent(appuser)}`;
 
         const tr = document.createElement('tr');
@@ -146,7 +146,7 @@
             ${isOnline ? 'Online' : 'Offline'}
           </td>
           <td>
-            <a class="btn btn-gray" href="${graphHref}">Dashboard</a>
+            <a class="btn btn-gray" href="${dashboardHref}">Dashboard</a>
             <a class="btn" href="${paramsHref}">Parameters</a>
           </td>
         `;

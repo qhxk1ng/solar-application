@@ -335,12 +335,30 @@ if (!isset($_SESSION["username"])) {
 
                 const data = {
                     labels,
-                    datasets: [{ label: 'Production Power (W)', data: dataPoints, fill: true, tension: 0.4, borderColor: '#00C2FF', borderWidth: 2, backgroundColor: 'rgba(0,194,255,0.15)', pointRadius: 0, pointHitRadius: 15, pointHoverRadius: 5, pointHoverBackgroundColor: '#00C2FF' }]
+                    datasets: [{ 
+                        label: 'Production Power (W)', 
+                        data: dataPoints, 
+                        fill: true, 
+                        tension: 0.4, 
+                        borderColor: '#00C2FF', 
+                        borderWidth: 2, 
+                        backgroundColor: 'rgba(0,194,255,0.15)', 
+                        pointRadius: 0, 
+                        pointHitRadius: 20, 
+                        pointHoverRadius: 6, 
+                        pointHoverBackgroundColor: '#00C2FF',
+                        pointHoverBorderColor: '#ffffff',
+                        pointHoverBorderWidth: 2
+                    }]
                 };
                 const options = {
                     responsive: true,
                     maintainAspectRatio: false,
-                    interaction: { mode: 'index', intersect: false },
+                    interaction: { 
+                        mode: 'index', 
+                        intersect: false,
+                        axis: 'x'
+                    },
                     plugins: {
                         tooltip: {
                             enabled: true,
@@ -353,16 +371,46 @@ if (!isset($_SESSION["username"])) {
                             borderWidth: 1,
                             padding: 12,
                             displayColors: false,
+                            caretSize: 6,
+                            cornerRadius: 8,
                             callbacks: {
                                 label: (ctx) => ` Power: ${ctx.parsed.y.toFixed(0)} W (${(ctx.parsed.y/1000).toFixed(2)} kW)`,
                                 title: (items) => `Time: ${items[0]?.label || ''}`
                             }
                         },
-                        legend: { labels: { color: colorText } }
+                        legend: { 
+                            labels: { 
+                                color: colorText,
+                                font: { size: 12 }
+                            } 
+                        }
                     },
                     scales: {
-                        x: { title: { display: true, text: 'Time', color: colorText }, grid: { color: colorGrid }, ticks: { color: colorText, callback: function(v,i){ return i%24===0? this.getLabelForValue(v):''; } } },
-                        y: { title: { display: true, text: 'Power (W)', color: colorText }, ticks: { color: colorText, stepSize: stepSize, callback: val => val.toFixed(0) + ' W' }, min: 0, max: maxY, grid: { color: colorGrid } }
+                        x: { 
+                            title: { display: true, text: 'Time', color: colorText, font: { size: 14 } }, 
+                            grid: { color: colorGrid, drawOnChartArea: true }, 
+                            ticks: { 
+                                color: colorText, 
+                                maxRotation: 0,
+                                autoSkip: true,
+                                callback: function(v,i){ return i%24===0? this.getLabelForValue(v):''; } 
+                            } 
+                        },
+                        y: { 
+                            title: { display: true, text: 'Power (W)', color: colorText, font: { size: 14 } }, 
+                            ticks: { 
+                                color: colorText, 
+                                stepSize: stepSize, 
+                                callback: val => val.toFixed(0) + ' W' 
+                            }, 
+                            min: 0, 
+                            max: maxY, 
+                            grid: { color: colorGrid } 
+                        }
+                    },
+                    animation: {
+                        duration: 750,
+                        easing: 'easeInOutQuart'
                     }
                 };
 
