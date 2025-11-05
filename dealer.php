@@ -211,7 +211,7 @@
       const customerKeys = Object.keys(groups).filter(k=>groups[k].count>0).sort();
       mCustomers.textContent = customerKeys.length;
       mInverters.textContent = uniqueSerials.size;
-      mOnline.textContent = `${onlineCount} / ${offlineCount} (${((onlineCount / (onlineCount + offlineCount)) * 100).toFixed(1)}%)`;
+      mOnline.textContent = `${onlineCount} / ${offlineCount}`;
 
       // Update metrics after accurate data fetch
       const updateMetrics = () => {
@@ -226,7 +226,8 @@
           g.entries.forEach(e => {
             const ts = parseDeviceDate(e);
             const diffMins = (Date.now() - ts.getTime()) / 60000;
-            if(!isNaN(ts.getTime()) && diffMins <= 5) {
+            // Check if system is online (last update within 15 minutes)
+            if(!isNaN(ts.getTime()) && diffMins <= 15) {
               onlineInverters++;
             } else {
               offlineInverters++;
@@ -235,7 +236,7 @@
         });
         
         mInverters.textContent = totalInverters;
-        mOnline.textContent = `${onlineInverters} / ${offlineInverters} (${((onlineInverters / totalInverters) * 100).toFixed(1)}%)`;
+        mOnline.textContent = `${onlineInverters} / ${offlineInverters}`;
       };
 
       // Fetch accurate cumulative data from phone API for each customer
