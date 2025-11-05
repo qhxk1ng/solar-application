@@ -211,7 +211,32 @@
       const customerKeys = Object.keys(groups).filter(k=>groups[k].count>0).sort();
       mCustomers.textContent = customerKeys.length;
       mInverters.textContent = uniqueSerials.size;
-      mOnline.textContent = `${onlineCount} / ${offlineCount}`;
+      mOnline.textContent = `${onlineCount} / ${offlineCount} (${((onlineCount / (onlineCount + offlineCount)) * 100).toFixed(1)}%)`;
+
+      // Update metrics after accurate data fetch
+      const updateMetrics = () => {
+        let totalInverters = 0;
+        let onlineInverters = 0;
+        let offlineInverters = 0;
+        
+        customerKeys.forEach(key => {
+          const g = groups[key];
+          totalInverters += g.count;
+          
+          g.entries.forEach(e => {
+            const ts = parseDeviceDate(e);
+            const diffMins = (Date.now() - ts.getTime()) / 60000;
+            if(!isNaN(ts.getTime()) && diffMins <= 5) {
+              onlineInverters++;
+            } else {
+              offlineInverters++;
+            }
+          });
+        });
+        
+        mInverters.textContent = totalInverters;
+        mOnline.textContent = `${onlineInverters} / ${offlineInverters} (${((onlineInverters / totalInverters) * 100).toFixed(1)}%)`;
+      };
 
       // Fetch accurate cumulative data from phone API for each customer
       tbC.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:20px;"><div style="font-size:2rem;margin-bottom:10px;">⏳</div>Loading accurate data...</td></tr>';
@@ -280,6 +305,7 @@
       };
       
       await processBatch(customerKeys, 8); // Process 8 customers at a time
+      updateMetrics(); // Update metrics with accurate data
 
       // Render Customers table with accurate data
       tbC.innerHTML = '';

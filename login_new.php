@@ -308,12 +308,12 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 <div class="form-group checkbox-container">
   <label class="agree-label" style="display: inline-flex; align-items: center;">
     <input type="checkbox" name="agree_privacy" required>
-    I agree to the <a href="privacy_policy.php" target="_blank">Privacy Policy</a>
+    I agree to the <a href="privacy.html" target="_blank">Privacy Policy</a>
   </label>
   
   <label class="agree-label" style="display: inline-flex; align-items: center;">
     <input type="checkbox" name="agree_terms" required>
-    I agree to the <a href="terms_and_conditions.php" target="_blank">Terms and Conditions</a>
+    I agree to the <a href="terms.html" target="_blank">Terms and Conditions</a>
   </label>
 </div>
 
