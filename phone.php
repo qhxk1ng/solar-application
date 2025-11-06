@@ -142,7 +142,7 @@
         const diffMins = (Date.now() - ts.getTime()) / 60000;
         const isOnline = !isNaN(ts.getTime()) && diffMins <= 5;
 
-        const dashboardHref = `dashboard.php?serial=${encodeURIComponent(serial)}`;
+        const dashboardHref = `/dashboard?serial=${encodeURIComponent(serial)}`;
         const paramsHref = `settings.php?serial=${encodeURIComponent(serial)}&customer=${encodeURIComponent(customer)}&appuser=${encodeURIComponent(appuser)}`;
 
         const tr = document.createElement('tr');
