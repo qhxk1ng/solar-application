@@ -59,7 +59,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         if ($isPasswordCorrect) {
             $_SESSION['username'] = $row['username'];
             $_SESSION['role'] = $row['role'] ?? 'user';
-            header("Location: phone.php?phone=" . urlencode($row['username']));
+            header("Location: /phone?phone=" . urlencode($row['username']));
             exit();
         }
     }
@@ -74,7 +74,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             if ($firstEntry['Phone'] === $phone && $firstEntry['Apppass'] === $password) {
                 $_SESSION['username'] = $firstEntry['Customer'];
                 $_SESSION['role'] = "customer";
-                header("Location: phone.php?phone=" . urlencode($phone));
+                header("Location: /phone?phone=" . urlencode($phone));
                 exit();
             }
         }
