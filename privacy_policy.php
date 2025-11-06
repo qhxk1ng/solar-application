@@ -46,7 +46,7 @@
     <h3>3) The data we collect</h3>
     <h4>3.1 Account & profile</h4>
     <p><strong>Mandatory:</strong> phone number, email (for registration, authentication, and problem notifications)</p>
-    <p><strong>Optional:</strong> installerdealer.php.php code (to manage multiple sites), address & country/region, language</p>
+    <p><strong>Optional:</strong> installer/dealer code (to manage multiple sites), address & country/region, language</p>
     <p><strong>Identifiers created by us:</strong> app account ID</p>
 
     <h4>3.2 Device, app, and network</h4>
@@ -97,7 +97,7 @@
     <ul>
         <li>With your consent (e.g., if you choose to show plant location)</li>
         <li>For legal reasons (lawful requests, emergencies)</li>
-        <li>With service recipients you designate (e.g., your installerdealer.php.php if you invite them)</li>
+        <li>With service recipients you designate (e.g., your installer/dealer if you invite them)</li>
     </ul>
     <p>We do not use third-party SDKs for analytics, ads, push, or DNS at this time. If that changes, we'll update this Policy and list each SDK, purpose, and data types.</p>
 

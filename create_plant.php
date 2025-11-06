@@ -1,7 +1,7 @@
 <?php
 session_start();
 if (!isset($_SESSION['username'])) {
-    header("Location: /login");
+    header("Location: login_new.php");
     exit();
 }
 
@@ -25,7 +25,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $stmt->bind_param("sssssss", $plant_name, $address, $city, $postal_code, $country, $email, $company_code);
 
     if ($stmt->execute()) {
-        header("Location: ?phone=" . urlencode($email));
+        header("Location: phone.php?phone=" . urlencode($email));
     } else {
         echo "Error: " . $stmt->error;
     }

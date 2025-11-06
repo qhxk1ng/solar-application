@@ -15,44 +15,41 @@ if (!isset($_SESSION["username"])) {
     <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
     <style>
         :root {
-            --primary-color: #0A1E3D;
-            --accent-color: #00C2FF;
-            --card-color: #1A2D4D;
-            --text-color: #FFFFFF;
+            --primary-color: #6C63FF;
+            --primary-light: rgba(108, 99, 255, 0.1);
+            --text-color: #2D3748;
+            --light-gray: #F7FAFC;
+            --gray: #E2E8F0;
+            --dark-gray: #718096;
             --offline-color: #E53E3E;
             --online-color: #38A169;
             --fault-color: #DD6B20;
-            --bg-color: #0A1E3D;
-            --light-gray: #132644;
-            --gray: #2C3F63;
-            --dark-gray: #A0AEC0;
         }
         * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif; }
-        body { background-color: var(--bg-color); color: var(--text-color); min-height: 100vh; padding: 20px; }
+        body { background-color: var(--light-gray); color: var(--text-color); min-height: 100vh; padding: 20px; }
         .dashboard-container { max-width: 1200px; margin: 0 auto; }
-        .header { background: var(--accent-color); color: #0A1E3D; padding: 24px; border-radius: 12px; margin-bottom: 24px; text-align: center; position: relative; }
+        .header { background: var(--primary-color); color: white; padding: 24px; border-radius: 12px; margin-bottom: 24px; text-align: center; position: relative; }
         .header h1 { font-size: 24px; font-weight: 700; margin-bottom: 8px; }
         .header p { font-size: 16px; opacity: 0.9; }
-        .status-card { background: var(--card-color); border-radius: 12px; padding: 24px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2); margin-bottom: 24px; display: flex; flex-direction: column; align-items: center; }
-        .power-circle { width: 150px; height: 150px; border-radius: 50%; background: conic-gradient(var(--accent-color) calc(var(--percent, 0) * 1%), var(--gray) 0%); display: flex; align-items: center; justify-content: center; font-size: 2rem; font-weight: bold; color: #0A1E3D; margin-bottom: 24px; }
+        .status-card { background: white; border-radius: 12px; padding: 24px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05); margin-bottom: 24px; display: flex; flex-direction: column; align-items: center; }
+        .power-circle { width: 150px; height: 150px; border-radius: 50%; background: conic-gradient(var(--primary-color) calc(var(--percent, 0) * 1%), var(--gray) 0%); display: flex; align-items: center; justify-content: center; font-size: 2rem; font-weight: bold; color: white; margin-bottom: 24px; }
         .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; width: 100%; }
         .stat-item { background: var(--light-gray); padding: 16px; border-radius: 8px; text-align: center; }
         .stat-label { font-size: 0.9rem; color: var(--dark-gray); margin-bottom: 8px; }
-        .stat-value { font-size: 1.4rem; font-weight: bold; color: var(--text-color); }
-        .chart-container { background: var(--card-color); border-radius: 12px; padding: 24px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2); margin-bottom: 24px; }
-        .chart-title { font-size: 1.2rem; font-weight: 600; margin-bottom: 16px; color: var(--accent-color); }
+        .stat-value { font-size: 1.4rem; font-weight: bold; }
+        .chart-container { background: white; border-radius: 12px; padding: 24px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05); margin-bottom: 24px; }
+        .chart-title { font-size: 1.2rem; font-weight: 600; margin-bottom: 16px; color: var(--primary-color); }
         .chart-wrapper { width: 100%; height: 300px; }
         .date-navigation { display: flex; align-items: center; justify-content: center; gap: 16px; margin-bottom: 24px; }
-        .date-input { padding: 12px 16px; border: 1px solid var(--gray); border-radius: 8px; font-size: 1rem; background: #0F2240; color: var(--text-color); }
-        .nav-button { background: var(--accent-color); color: #0A1E3D; border: none; border-radius: 8px; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background 0.2s; }
-        .nav-button:hover { background: #00A3D8; }
-        .params-container { background: var(--card-color); border-radius: 12px; padding: 24px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2); }
-        .params-title { font-size: 1.2rem; font-weight: 600; margin-bottom: 16px; color: var(--accent-color); }
+        .date-input { padding: 12px 16px; border: 1px solid var(--gray); border-radius: 8px; font-size: 1rem; }
+        .nav-button { background: var(--primary-color); color: white; border: none; border-radius: 8px; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background 0.2s; }
+        .nav-button:hover { background: #5a52e0; }
+        .params-container { background: white; border-radius: 12px; padding: 24px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05); }
+        .params-title { font-size: 1.2rem; font-weight: 600; margin-bottom: 16px; color: var(--primary-color); }
         .params-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; }
         .param-item { background: var(--light-gray); padding: 12px; border-radius: 8px; }
         .param-label { font-size: 0.9rem; color: var(--dark-gray); margin-bottom: 4px; }
         .param-value { font-size: 1.1rem; font-weight: 600; }
-
         .fault-alert { color: var(--offline-color); font-weight: bold; }
         .blink { animation: blink-animation 1s steps(2, start) infinite; }
         @keyframes blink-animation { to { visibility: hidden; } }
@@ -125,17 +122,7 @@ if (!isset($_SESSION["username"])) {
         // Global chart references
         let dailyChart, monthlyChart, yearlyChart, totalChart;
 
-        function applyChartTheme() {
-            const styles = getComputedStyle(document.documentElement);
-            const colorText = styles.getPropertyValue('--text-color').trim() || '#ffffff';
-            const colorGrid = styles.getPropertyValue('--gray').trim() || '#2C3F63';
-            Chart.defaults.color = colorText;
-            Chart.defaults.borderColor = colorGrid;
-            Chart.defaults.font.family = 'Segoe UI, -apple-system, BlinkMacSystemFont, sans-serif';
-        }
-
         document.addEventListener('DOMContentLoaded', function() {
-            applyChartTheme();
             setDatePickerToToday();
             fetchData();
             loadGraphData();
@@ -191,7 +178,7 @@ if (!isset($_SESSION["username"])) {
                     throw new Error('No data available in response');
                 }
 
-                // If result is a list (appuserphone.php), pick row matching SERIAL
+                // If result is a list (appuser/phone), pick row matching SERIAL
                 let data = result.data[0];
                 if ((APPUSER || PHONE) && SERIAL) {
                     const found = result.data.find(r => (r.serial || r.Serial || '') === SERIAL);
@@ -312,101 +299,15 @@ if (!isset($_SESSION["username"])) {
                     return `${h}:${m}`;
                 });
 
-                // Calculate dynamic Y-axis based on max value
-                const maxVal = Math.max(...dataPoints, 0);
-                let stepSize, maxY;
-                if (maxVal <= 1000) {
-                    // 0-1kW: use 100W increments
-                    stepSize = 100;
-                    maxY = Math.ceil(maxVal / stepSize) * stepSize || 1000;
-                } else if (maxVal <= 3000) {
-                    // 1kW-3kW: use 500W increments
-                    stepSize = 500;
-                    maxY = Math.ceil(maxVal / stepSize) * stepSize;
-                } else {
-                    // >3kW: use 1000W increments
-                    stepSize = 1000;
-                    maxY = Math.ceil(maxVal / stepSize) * stepSize;
-                }
-
-                const styles = getComputedStyle(document.documentElement);
-                const colorText = styles.getPropertyValue('--text-color').trim() || '#ffffff';
-                const colorGrid = styles.getPropertyValue('--gray').trim() || '#2C3F63';
-
                 const data = {
                     labels,
-                    datasets: [{ 
-                        data: dataPoints, 
-                        fill: true, 
-                        tension: 0.4, 
-                        borderColor: '#00C2FF', 
-                        borderWidth: 2, 
-                        backgroundColor: 'rgba(0,194,255,0.15)', 
-                        pointRadius: 0, 
-                        pointHitRadius: 20, 
-                        pointHoverRadius: 0, 
-                        pointHoverBackgroundColor: '#00C2FF',
-                        pointHoverBorderColor: '#ffffff',
-                        pointHoverBorderWidth: 0
-                    }]
+                    datasets: [{ label: 'Production Power', data: dataPoints, fill: true, tension: 0.4, borderColor: 'orange', borderWidth: 1, backgroundColor: 'rgba(255,165,0,0.2)', pointRadius: 0 }]
                 };
                 const options = {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    interaction: { 
-                        mode: 'index', 
-                        intersect: false,
-                        axis: 'x'
-                    },
-                    plugins: {
-                        tooltip: {
-                            enabled: true,
-                            mode: 'index',
-                            intersect: false,
-                            backgroundColor: 'rgba(26, 45, 77, 0.95)',
-                            titleColor: '#00C2FF',
-                            bodyColor: '#ffffff',
-                            borderColor: '#00C2FF',
-                            borderWidth: 1,
-                            padding: 12,
-                            displayColors: false,
-                            caretSize: 6,
-                            cornerRadius: 8,
-                            callbacks: {
-                                label: (ctx) => ` Power: ${ctx.parsed.y.toFixed(0)} W (${(ctx.parsed.y/1000).toFixed(2)} kW)`,
-                                title: (items) => `Time: ${items[0]?.label || ''}`
-                            }
-                        },
-                        legend: { 
-                            display: false
-                        }
-                    },
+                    responsive: true, maintainAspectRatio: false,
                     scales: {
-                        x: { 
-                            title: { display: true, text: 'Time', color: colorText, font: { size: 14 } }, 
-                            grid: { color: colorGrid, drawOnChartArea: true }, 
-                            ticks: { 
-                                color: colorText, 
-                                maxRotation: 0,
-                                autoSkip: true,
-                                callback: function(v,i){ return i%24===0? this.getLabelForValue(v):''; } 
-                            } 
-                        },
-                        y: { 
-                            title: { display: true, text: 'Power (W)', color: colorText, font: { size: 14 } }, 
-                            ticks: { 
-                                color: colorText, 
-                                stepSize: stepSize, 
-                                callback: val => val.toFixed(0) + ' W' 
-                            }, 
-                            min: 0, 
-                            max: maxY, 
-                            grid: { color: colorGrid } 
-                        }
-                    },
-                    animation: {
-                        duration: 750,
-                        easing: 'easeInOutQuart'
+                        x: { title: { display: true, text: 'Time' }, grid: { display: false }, ticks: { callback: function(v,i){ return i%24===0? this.getLabelForValue(v):''; } } },
+                        y: { title: { display: true, text: 'kW' }, ticks: { callback: val => (val/1000).toFixed(1) }, min: 0, grid: { display: false } }
                     }
                 };
 
@@ -454,8 +355,8 @@ if (!isset($_SESSION["username"])) {
                 }
 
                 const labels = Array.from({ length: daysInMonth }, (_, i) => `Day ${i + 1}`);
-                const data = { labels, datasets: [{ data: dataPoints, backgroundColor: 'rgba(0,123,255,0.5)', borderColor: 'blue', borderWidth: 1 }] };
-                const options = { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { enabled: true } }, scales: { y: { title: { display: true, text: 'kWh' }, beginAtZero: true }, x: { title: { display: true, text: 'Day of Month' } } } };
+                const data = { labels, datasets: [{ label: 'Daily kWh', data: dataPoints, backgroundColor: 'rgba(0,123,255,0.5)', borderColor: 'blue', borderWidth: 1 }] };
+                const options = { responsive: true, maintainAspectRatio: false, scales: { y: { title: { display: true, text: 'kWh' }, beginAtZero: true }, x: { title: { display: true, text: 'Day of Month' } } } };
 
                 if (monthlyChart) monthlyChart.destroy();
                 const ctx = document.getElementById('monthlyChart').getContext('2d');
@@ -494,8 +395,8 @@ if (!isset($_SESSION["username"])) {
                 }
 
                 const labels = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-                const data = { labels, datasets: [{ data: dataPoints, backgroundColor: 'rgba(255,165,0,0.5)', borderColor: 'orange', borderWidth: 1 }] };
-                const options = { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { enabled: true } }, scales: { y: { title: { display: true, text: 'kWh' }, beginAtZero: true }, x: { title: { display: true, text: 'Month' } } } };
+                const data = { labels, datasets: [{ label: 'Monthly kWh', data: dataPoints, backgroundColor: 'rgba(255,165,0,0.5)', borderColor: 'orange', borderWidth: 1 }] };
+                const options = { responsive: true, maintainAspectRatio: false, scales: { y: { title: { display: true, text: 'kWh' }, beginAtZero: true }, x: { title: { display: true, text: 'Month' } } } };
 
                 if (yearlyChart) yearlyChart.destroy();
                 const ctx = document.getElementById('yearlyChart').getContext('2d');
@@ -534,8 +435,8 @@ if (!isset($_SESSION["username"])) {
                 while (dataPoints.length < 5) dataPoints.unshift(0);
 
                 const labels = Array.from({ length: 5 }, (_, i) => (startYear + i).toString());
-                const data = { labels, datasets: [{ data: dataPoints, backgroundColor: 'rgba(0,200,83,0.6)', borderColor: 'green', borderWidth: 1 }] };
-                const options = { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { enabled: true } }, scales: { y: { title: { display: true, text: 'kWh' }, beginAtZero: true }, x: { title: { display: true, text: 'Year' } } } };
+                const data = { labels, datasets: [{ label: 'Yearly kWh', data: dataPoints, backgroundColor: 'rgba(0,200,83,0.6)', borderColor: 'green', borderWidth: 1 }] };
+                const options = { responsive: true, maintainAspectRatio: false, scales: { y: { title: { display: true, text: 'kWh' }, beginAtZero: true }, x: { title: { display: true, text: 'Year' } } } };
 
                 if (totalChart) totalChart.destroy();
                 const ctx = document.getElementById('totalChart').getContext('2d');

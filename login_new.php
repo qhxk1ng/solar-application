@@ -10,7 +10,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     if ($phone === "9349299199" && $password === "!stm_solar_production!") {
         $_SESSION['username'] = $phone;
         $_SESSION['role'] = "manufacturer";
-        header("Location: /manufacturer");
+        header("Location: manufacturer.php");
         exit();
     }
 
@@ -36,14 +36,14 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         $row = $result->fetch_assoc();
         $_SESSION['username'] = $username;
         $_SESSION['role'] = 'dealer';
-        header("Location: dealer.php.php?appuser=" . urlencode($row['dealer_code']));
+        header("Location: dealer.php?appuser=" . urlencode($row['dealer_code']));
         exit();
     }
 
     // 2. App user login from users table
     $sql = "SELECT * FROM users WHERE username='$username'";
     $result = $conn->query($sql);
-    if ($result->num_rows === 1) {s
+    if ($result->num_rows === 1) {
         $row = $result->fetch_assoc();
 
         $storedPassword = $row['password'];
@@ -305,113 +305,43 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 <?php if ($error): ?>
                     <div class="error"><?php echo htmlspecialchars($error); ?></div>
                 <?php endif; ?>
-<div class="form-group checkbox-container">
+<div class="form-group">
   <label class="agree-label">
-    <div class="checkbox-wrapper">
-      <input type="checkbox" name="agree_privacy" required>
-      <span class="checkbox-custom"></span>
-    </div>
-    I agree to the <a href="privacy.html" target="_blank">Privacy Policy</a>
+    <input type="checkbox" name="agree_privacy" required>
+    <span>
+      I agree to the
+      <a href="privacy_policy.php" target="_blank">Privacy Policy</a>
+    </span>
   </label>
-  
+</div>
+
+<div class="form-group">
   <label class="agree-label">
-    <div class="checkbox-wrapper">
-      <input type="checkbox" name="agree_terms" required>
-      <span class="checkbox-custom"></span>
-    </div>
-    I agree to the <a href="terms.html" target="_blank">Terms and Conditions</a>
+    <input type="checkbox" name="agree_terms" required>
+    <span>
+      I agree to the
+      <a href="terms_and_conditions.php" target="_blank">Terms and Conditions</a>
+    </span>
   </label>
 </div>
 
 <style>
-.checkbox-container {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  background: #E8F0FE;
-  padding: 16px;
-  border-radius: 8px;
-  margin: 16px 0;
-}
-
 .agree-label {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   font-size: 14px;
-  color: #2C5282;
-  margin: 0;
-  line-height: 1.5;
-  cursor: pointer;
-}
-
-.checkbox-wrapper {
-  position: relative;
-  width: 20px;
-  height: 20px;
-  flex-shrink: 0;
+  color: #333;
 }
 
 .agree-label input[type="checkbox"] {
-  position: absolute;
-  opacity: 0;
-  cursor: pointer;
-  height: 0;
-  width: 0;
-}
-
-.checkbox-custom {
-  position: absolute;
-  top: 0;
-  left: 0;
-  height: 20px;
-  width: 20px;
-  background-color: white;
-  border: 2px solid #4299E1;
-  border-radius: 4px;
-  transition: all 0.2s;
-}
-
-.agree-label:hover input ~ .checkbox-custom {
-  background-color: #EBF8FF;
-}
-
-.agree-label input:checked ~ .checkbox-custom {
-  background-color: #4299E1;
-  border-color: #4299E1;
-}
-
-.checkbox-custom:after {
-  content: "";
-  position: absolute;
-  display: none;
-  left: 6px;
-  top: 2px;
-  width: 4px;
-  height: 10px;
-  border: solid white;
-  border-width: 0 2px 2px 0;
-  transform: rotate(45deg);
-}
-
-.agree-label input:checked ~ .checkbox-custom:after {
-  display: block;
-}
-
-.agree-label a {
-  color: #4299E1;
-  text-decoration: none;
-  font-weight: 500;
-}
-
-.agree-label a:hover {
-  text-decoration: underline;
+  margin-top: 0;
+  transform: scale(1.1);
 }
 
 .agree-label a {
   color: var(--primary-color);
   text-decoration: none;
-  white-space: nowrap;
 }
 
 .agree-label a:hover {
