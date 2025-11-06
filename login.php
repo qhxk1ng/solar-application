@@ -10,7 +10,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     if ($phone === "9349299199" && $password === "!stm_solar_production!") {
         $_SESSION['username'] = $phone;
         $_SESSION['role'] = "manufacturer";
-        header("Location: manufacturer.php");
+        header("Location: /manufacturer");
         exit();
     }
 
@@ -36,7 +36,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         $row = $result->fetch_assoc();
         $_SESSION['username'] = $username;
         $_SESSION['role'] = 'dealer';
-        header("Location: dealer.php?appuser=" . urlencode($row['dealer_code']));
+        header("Location: /dealer?appuser=" . urlencode($row['dealer_code']));
         exit();
     }
 

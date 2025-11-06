@@ -136,7 +136,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     <div id="result" style="margin-top:2rem;"></div>
 
     <div class="back-button">
-      <button onclick="window.location.href='manufacturer.php'">🔙 Back</button>
+      <button onclick="window.location.href='/manufacturer'">🔙 Back</button>
     </div>
   </div>
 

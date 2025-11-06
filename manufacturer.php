@@ -517,7 +517,7 @@ if (!isset($_SESSION["username"])) {
         }
 
         function viewDealer(code) {
-            window.location.href = `dealer.php?appuser=${encodeURIComponent(code)}`;
+            window.location.href = `/dealer?appuser=${encodeURIComponent(code)}`;
         }
 
         async function loadDealerDataTable() {
@@ -656,7 +656,7 @@ if (!isset($_SESSION["username"])) {
                 formData.append('email', email);
                 formData.append('password', password);
 
-                const response = await fetch("create_dealer.php", { method: "POST", body: formData });
+                const response = await fetch("create_/dealer", { method: "POST", body: formData });
                 const result = await response.json();
 
                 if (result.success) {
