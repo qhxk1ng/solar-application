@@ -20,7 +20,7 @@
         e.preventDefault();
         
         const formData = new FormData(this);
-        const response = await fetch('create_/dealer', {
+        const response = await fetch('create_/dealer.php', {
             method: 'POST',
             body: formData
         });

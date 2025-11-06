@@ -36,7 +36,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         $row = $result->fetch_assoc();
         $_SESSION['username'] = $username;
         $_SESSION['role'] = 'dealer';
-        header("Location: /dealer?appuser=" . urlencode($row['dealer_code']));
+        header("Location: /dealer.php?appuser=" . urlencode($row['dealer_code']));
         exit();
     }
 
