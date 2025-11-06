@@ -102,7 +102,7 @@
   const getRawPhone = e => e.phone ?? e.Phone ?? e.mobile ?? e.Mobile ?? e.phoneno ?? e.phoneNo ?? '';
   const normalizePhone = (p) => { const d = String(p||'').replace(/\D/g,''); return d.length>=10 ? d.slice(-10) : d; };
   
-  // Robust date parser from /phone
+  // Robust date parser from phone.php
   function parseDeviceDate(entry){
     const dRaw = entry.date || entry.Date || '';
     let tRaw   = entry.time || entry.Time || '';
@@ -314,7 +314,7 @@
       customerKeys.forEach(key => {
         const g = groups[key];
         const phoneShown = g.displayPhone || key;
-        const moreHref = `/phone?phone=${encodeURIComponent(phoneShown)}&appuser=${encodeURIComponent(dealerCode)}`;
+        const moreHref = `phone.php?phone=${encodeURIComponent(phoneShown)}&appuser=${encodeURIComponent(dealerCode)}`;
 
         const tr = document.createElement('tr');
         tr.innerHTML = `

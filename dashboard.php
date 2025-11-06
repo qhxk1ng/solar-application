@@ -191,7 +191,7 @@ if (!isset($_SESSION["username"])) {
                     throw new Error('No data available in response');
                 }
 
-                // If result is a list (appuser/phone), pick row matching SERIAL
+                // If result is a list (appuserphone.php), pick row matching SERIAL
                 let data = result.data[0];
                 if ((APPUSER || PHONE) && SERIAL) {
                     const found = result.data.find(r => (r.serial || r.Serial || '') === SERIAL);

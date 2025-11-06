@@ -36,14 +36,14 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         $row = $result->fetch_assoc();
         $_SESSION['username'] = $username;
         $_SESSION['role'] = 'dealer';
-        header("Location: /dealer.php?appuser=" . urlencode($row['dealer_code']));
+        header("Location: dealer.php.php?appuser=" . urlencode($row['dealer_code']));
         exit();
     }
 
     // 2. App user login from users table
     $sql = "SELECT * FROM users WHERE username='$username'";
     $result = $conn->query($sql);
-    if ($result->num_rows === 1) {
+    if ($result->num_rows === 1) {s
         $row = $result->fetch_assoc();
 
         $storedPassword = $row['password'];
@@ -59,7 +59,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         if ($isPasswordCorrect) {
             $_SESSION['username'] = $row['username'];
             $_SESSION['role'] = $row['role'] ?? 'user';
-            header("Location: /phone?phone=" . urlencode($row['username']));
+            header("Location: phone.php?phone=" . urlencode($row['username']));
             exit();
         }
     }
@@ -74,7 +74,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             if ($firstEntry['Phone'] === $phone && $firstEntry['Apppass'] === $password) {
                 $_SESSION['username'] = $firstEntry['Customer'];
                 $_SESSION['role'] = "customer";
-                header("Location: /phone?phone=" . urlencode($phone));
+                header("Location: phone.php?phone=" . urlencode($phone));
                 exit();
             }
         }
