@@ -1,7 +1,7 @@
 <?php
 // Check if 'serial' parameter is provided in the URL
 if (!isset($_GET['serial'])) {
-    echo "Usage: https://yourdomain.com/view_serial_web?serial=SN12345678";
+    echo "Usage: https://yourdomain.com/view_serial_web.php?serial=SN12345678";
     exit;
 }
 

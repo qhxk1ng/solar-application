@@ -1,7 +1,7 @@
 <?php
-// /settings — UI-only page to send selected settings to write_toinverter
+// /settings — UI-only page to send selected settings to write_toinverter.php
 // Same-origin endpoint avoids mixed-content/CORS issues.
-$WRITE_ENDPOINT = '/write_toinverter';
+$WRITE_ENDPOINT = '/write_toinverter.php';
 
 // Optional: prefill serial from ?serial=INVJSON1 (will be shown, but not editable)
 $prefillSerial = isset($_GET['serial']) ? htmlspecialchars($_GET['serial'], ENT_QUOTES, 'UTF-8') : '';

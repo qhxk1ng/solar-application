@@ -109,7 +109,7 @@
     const tbody = document.querySelector('#tbl tbody');
 
     try{
-      const r = await fetch(`https://indexinformatics.in/get_customer_data?phone=${encodeURIComponent(phone)}`);
+      const r = await fetch(`https://indexinformatics.in/get_customer_data.php?phone=${encodeURIComponent(phone)}`);
       const j = await r.json();
       if(j.status!=='success' || !Array.isArray(j.data)) throw new Error('No data');
 

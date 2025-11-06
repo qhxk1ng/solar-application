@@ -3,7 +3,7 @@ ini_set('display_errors', 1);
 ini_set('display_startup_errors', 1);
 error_reporting(E_ALL);
 
-require 'vendor/autoload';
+require 'vendor/autoload.php';
 use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\Exception;
 
@@ -79,7 +79,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             unset($_SESSION['registration_company']);
             unset($_SESSION['dealer_code']);
 
-            echo "<script>alert('Registration successful!'); window.location.href='login';</script>";
+            echo "<script>alert('Registration successful!'); window.location.href='login.php';</script>";
             exit;
         } else {
             $otp_error = "Invalid OTP. Please try again.";

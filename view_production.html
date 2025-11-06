@@ -172,7 +172,7 @@
   <script>
     async function fetchData() {
       try {
-        const response = await fetch('http://www.indexsolar.co.in/view_serial_web?serial=0');
+        const response = await fetch('http://www.indexsolar.co.in/view_serial_web.php?serial=0');
         const data = await response.json();
 
         document.getElementById("customerName").innerText = data.Customer;

@@ -1,6 +1,6 @@
 <?php
 session_start();
-require 'vendor/autoload';
+require 'vendor/autoload.php';
 
 $conn = new mysqli(
     "database-1.cnq840u8mfa7.us-east-2.rds.amazonaws.com",
@@ -89,7 +89,7 @@ if (isset($_GET['token'])) {
             <?php echo htmlspecialchars($message); ?>
         </p>
         <?php if (strpos($message, 'successfully') !== false): ?>
-            <p><a href="login">Click here to login</a></p>
+            <p><a href="login.php">Click here to login</a></p>
         <?php endif; ?>
     </div>
 </body>
