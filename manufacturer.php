@@ -264,7 +264,12 @@ if (!isset($_SESSION["username"])) {
                 
                 <!-- Dealer Overview -->
                 <div id="overview" class="table-container">
-                    <table class="table table-dark table-hover" id="dealerTable">
+                    <div id="loadingIndicator" style="text-align:center;padding:40px;display:block;">
+                        <div style="font-size:3rem;margin-bottom:16px;">⏳</div>
+                        <div style="font-size:1.2rem;color:var(--accent-color);">Loading dealer data...</div>
+                        <div style="font-size:0.9rem;color:var(--dark-gray);margin-top:8px;">This may take a moment</div>
+                    </div>
+                    <table class="table table-dark table-hover" id="dealerTable" style="display:none;">
                         <thead>
                             <tr>
                                 <th>No</th>
@@ -321,11 +326,19 @@ if (!isset($_SESSION["username"])) {
 
         const dealerStatsCache = {};
 
+        let dealerDataLoaded = false;
+
         function showTab(tabId) {
             document.querySelectorAll('.nav-link').forEach(link => link.classList.remove('active'));
             document.querySelector(`.nav-link[onclick="showTab('${tabId}')"]`).classList.add('active');
             document.querySelectorAll('.table-container').forEach(tab => { tab.style.display = 'none'; });
             document.getElementById(tabId).style.display = 'block';
+            
+            // Lazy load dealer data table when switching to details tab
+            if (tabId === 'details' && !dealerDataLoaded) {
+                loadDealerDataTable();
+                dealerDataLoaded = true;
+            }
         }
 
         // ===== helpers (no UI changes) =====
@@ -399,7 +412,7 @@ if (!isset($_SESSION["username"])) {
                     const bySerial = new Map();
                     const rawPhones = [...new Set(Object.values(phoneGroups).flatMap(set => [...set]))];
 
-                    await runWithConcurrency(rawPhones, 8, async (raw) => {
+                    await runWithConcurrency(rawPhones, 15, async (raw) => {
                         try {
                             let pj = phoneCache.get(raw);
                             if (!pj) {
@@ -437,8 +450,8 @@ if (!isset($_SESSION["username"])) {
                     return [code, stats];
                 }
 
-                // Run all dealers with a safe concurrency limit
-                const CONCURRENCY = 5;
+                // Run all dealers with optimized concurrency limit
+                const CONCURRENCY = 10;
                 const pairs = await runWithConcurrency(dealerList, CONCURRENCY, processDealer);
 
                 // Aggregate + cache
@@ -454,6 +467,10 @@ if (!isset($_SESSION["username"])) {
                     totals.today   += stats.today;
                     totals.total   += stats.total;
                 }
+
+                // Hide loading indicator and show table
+                document.getElementById('loadingIndicator').style.display = 'none';
+                document.getElementById('dealerTable').style.display = 'table';
 
                 // Render table (unchanged)
                 const tableBody = document.querySelector("#dealerTable tbody");
@@ -601,8 +618,9 @@ if (!isset($_SESSION["username"])) {
         }
 
         window.onload = async () => {
-            // Load both panels in parallel (faster)
-            await Promise.all([loadDealerData(), loadDealerDataTable()]);
+            // Only load overview tab initially for faster load
+            await loadDealerData();
+            // Dealer data table will load lazily when user switches to that tab
         }
     </script>
     <script>

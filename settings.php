@@ -11,17 +11,17 @@ $prefillSerial = isset($_GET['serial']) ? htmlspecialchars($_GET['serial'], ENT_
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Inverter Settings</title>
+<title>Inverter Parameters</title>
 <style>
   :root {
-    --bg: #061e34;
-    --card: #0c2a46;
-    --text: #e8f0ff;
-    --muted: rgba(255,255,255,.58);   /* faint labels */
+    --bg: #0A1E3D;
+    --card: #1A2D4D;
+    --text: #FFFFFF;
+    --muted: rgba(255,255,255,.58);
     --line: rgba(255,255,255,.25);
-    --accent: #6C63FF;
-    --ok: #10b981;
-    --err: #ef4444;
+    --accent: #00C2FF;
+    --ok: #38A169;
+    --err: #E53E3E;
   }
   * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
   body { margin: 0; background: var(--bg); color: var(--text); }
@@ -66,7 +66,7 @@ $prefillSerial = isset($_GET['serial']) ? htmlspecialchars($_GET['serial'], ENT_
 <body>
   <div class="wrap">
     <div class="header">
-      <h1>Inverter Settings</h1>
+      <h1>Inverter Parameters</h1>
       <div id="serialPill" class="pill mono">Serial: —</div>
     </div>
 
