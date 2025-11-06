@@ -79,7 +79,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             unset($_SESSION['registration_company']);
             unset($_SESSION['dealer_code']);
 
-            echo "<script>alert('Registration successful!'); window.location.href='login.php';</script>";
+            echo "<script>alert('Registration successful!'); window.location.href='login_new.php';</script>";
             exit;
         } else {
             $otp_error = "Invalid OTP. Please try again.";

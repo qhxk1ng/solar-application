@@ -1,7 +1,7 @@
 <?php
 session_start();
 if (!isset($_SESSION["username"])) {
-    header("Location: login.php");
+    header("Location: login_new.php");
     exit();
 }
 ?>
@@ -286,7 +286,7 @@ if (!isset($_SESSION["username"])) {
                         <tbody></tbody>
                     </table>
                     <div style="text-align: center; margin-top: 24px;">
-                        <button class="btn btn-back" onclick="window.location.href='login.php'">Back</button>
+                        <button class="btn btn-back" onclick="window.location.href='login_new.php'">Back</button>
                     </div>
                 </div>
                 

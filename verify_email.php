@@ -89,7 +89,7 @@ if (isset($_GET['token'])) {
             <?php echo htmlspecialchars($message); ?>
         </p>
         <?php if (strpos($message, 'successfully') !== false): ?>
-            <p><a href="login.php">Click here to login</a></p>
+            <p><a href="login_new.php">Click here to login</a></p>
         <?php endif; ?>
     </div>
 </body>
