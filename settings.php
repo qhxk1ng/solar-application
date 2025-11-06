@@ -1,5 +1,5 @@
 <?php
-// settings.php — UI-only page to send selected settings to write_toinverter.php
+// /settings — UI-only page to send selected settings to write_toinverter.php
 // Same-origin endpoint avoids mixed-content/CORS issues.
 $WRITE_ENDPOINT = '/write_toinverter.php';
 
