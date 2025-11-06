@@ -11,5 +11,5 @@ if (strpos($user_agent, 'ELB-HealthChecker') !== false) {
     exit();
 }
 
-header("Location: login_new.php");
+header("Location: login.php");
 exit();
