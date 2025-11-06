@@ -1,5 +1,5 @@
 <?php
-// Redirect to login.php
+// Redirect to login
 header("Location: /login");
 exit();
 ?>

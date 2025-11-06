@@ -1,7 +1,7 @@
 <?php
 session_start();
 if (!isset($_SESSION["username"])) {
-    header("Location: login.php");
+    header("Location: login");
     exit();
 }
 ?>
@@ -242,12 +242,12 @@ if (!isset($_SESSION["username"])) {
                             </a>
                         </li>
                         <li class="nav-item">
-                            <a href="settings_all.php" class="nav-link">
+                            <a href="settings_all" class="nav-link">
                                 <i class="bi bi-person-gear me-2"></i> User Profile Editor
                             </a>
                         </li>
                         <li class="nav-item">
-                            <a href="logout.php" class="nav-link">
+                            <a href="logout" class="nav-link">
                                 <i class="bi bi-box-arrow-right me-2"></i> Logout
                             </a>
                         </li>
@@ -286,7 +286,7 @@ if (!isset($_SESSION["username"])) {
                         <tbody></tbody>
                     </table>
                     <div style="text-align: center; margin-top: 24px;">
-                        <button class="btn btn-back" onclick="window.location.href='login.php'">Back</button>
+                        <button class="btn btn-back" onclick="window.location.href='login'">Back</button>
                     </div>
                 </div>
                 
@@ -381,7 +381,7 @@ if (!isset($_SESSION["username"])) {
 
         async function loadDealerData() {
             try {
-                const dealerRes = await fetch("get_dealer_data.php");
+                const dealerRes = await fetch("get_dealer_data");
                 const dealerList = await dealerRes.json();
 
                 const dealers = {};
@@ -394,7 +394,7 @@ if (!isset($_SESSION["username"])) {
                     // 1) appuser (cached)
                     let result = appuserCache.get(code);
                     if (!result) {
-                        result = await fetchJSON(`get_customer_data.php?appuser=${encodeURIComponent(code)}`);
+                        result = await fetchJSON(`get_customer_data?appuser=${encodeURIComponent(code)}`);
                         appuserCache.set(code, result);
                     }
                     if (result.status !== "success" || !Array.isArray(result.data)) return [code, null];
@@ -416,7 +416,7 @@ if (!isset($_SESSION["username"])) {
                         try {
                             let pj = phoneCache.get(raw);
                             if (!pj) {
-                                pj = await fetchJSON(`get_customer_data.php?phone=${encodeURIComponent(raw)}`);
+                                pj = await fetchJSON(`get_customer_data?phone=${encodeURIComponent(raw)}`);
                                 phoneCache.set(raw, pj);
                             }
                             if (pj?.status === 'success' && Array.isArray(pj.data)) {
@@ -522,7 +522,7 @@ if (!isset($_SESSION["username"])) {
 
         async function loadDealerDataTable() {
             try {
-                const response = await fetch('get_dealer_data.php');
+                const response = await fetch('get_dealer_data');
                 const result = await response.json();
 
                 const tbody = document.getElementById("dealerDataBody");
@@ -566,7 +566,7 @@ if (!isset($_SESSION["username"])) {
                     return;
                 }
 
-                const response = await fetch('update_dealer_data.php', {
+                const response = await fetch('update_dealer_data', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ dealer_code: code, phone, name, password })

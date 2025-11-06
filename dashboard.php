@@ -1,7 +1,7 @@
 <?php
 session_start();
 if (!isset($_SESSION["username"])) {
-    header("Location: login.php");
+    header("Location: login");
     exit();
 }
 ?>
@@ -166,7 +166,7 @@ if (!isset($_SESSION["username"])) {
 
         // Build the correct list URL: prefer serial; else appuser; else phone
         function buildListUrl() {
-            const base = 'https://indexinformatics.in/get_customer_data.php';
+            const base = 'https://indexinformatics.in/get_customer_data';
             if (SERIAL)  return `${base}?serial=${encodeURIComponent(SERIAL)}`;
             if (APPUSER) return `${base}?appuser=${encodeURIComponent(APPUSER)}`;
             if (PHONE)   return `${base}?phone=${encodeURIComponent(PHONE)}`;
@@ -291,7 +291,7 @@ if (!isset($_SESSION["username"])) {
             const key = `${SERIAL}_${yyyy.slice(-2)}${mm}${dd}`;
 
             try {
-                const response = await fetch(`https://indexinformatics.in/get_graph_data_day.php?serial_yymmdd=${key}`);
+                const response = await fetch(`https://indexinformatics.in/get_graph_data_day?serial_yymmdd=${key}`);
                 const result = await response.json();
 
                 let dataPoints = new Array(288).fill(0);
@@ -435,7 +435,7 @@ if (!isset($_SESSION["username"])) {
             const key = `${SERIAL}_${yyyy.slice(-2)}${mm}`;
 
             try {
-                const response = await fetch(`https://indexinformatics.in/get_graph_data_month.php?serial_yymm=${key}`);
+                const response = await fetch(`https://indexinformatics.in/get_graph_data_month?serial_yymm=${key}`);
                 const result = await response.json();
 
                 console.log("Monthly Graph API Response:", result);
@@ -476,7 +476,7 @@ if (!isset($_SESSION["username"])) {
             const key = `${SERIAL}_${year}`;
 
             try {
-                const response = await fetch(`https://indexinformatics.in/get_graph_data_year.php?serial_yy=${key}`);
+                const response = await fetch(`https://indexinformatics.in/get_graph_data_year?serial_yy=${key}`);
                 const result = await response.json();
 
                 console.log("Yearly Graph API Response:", result);
@@ -511,7 +511,7 @@ if (!isset($_SESSION["username"])) {
         async function loadTotalChartData() {
             if (!SERIAL) return;
             try {
-                const response = await fetch(`https://indexinformatics.in/get_graph_data_total.php?serial=${encodeURIComponent(SERIAL)}`);
+                const response = await fetch(`https://indexinformatics.in/get_graph_data_total?serial=${encodeURIComponent(SERIAL)}`);
                 const result = await response.json();
 
                 console.log("Total Graph API Response:", result);

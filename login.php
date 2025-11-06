@@ -65,7 +65,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     }
 
     // 3. Customer login from external JSON API
-    $url = "https://indexinformatics.in/get_customer_data.php?phone=" . urlencode($phone);
+    $url = "https://indexinformatics.in/get_customer_data?phone=" . urlencode($phone);
     $json = @file_get_contents($url);
     if ($json !== false) {
         $data = json_decode($json, true);
@@ -424,7 +424,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
                 <div class="divider">Or</div>
 
-                <a href="register.php" class="btn btn-secondary">Create account</a>
+                <a href="register" class="btn btn-secondary">Create account</a>
             </form>
 
             <div class="footer">

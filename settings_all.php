@@ -169,7 +169,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
         // Search by serial first (most specific)
         if (serial) {
-          const serialUrl = `https://indexinformatics.in/get_customer_data.php?serial=${encodeURIComponent(serial)}`;
+          const serialUrl = `https://indexinformatics.in/get_customer_data?serial=${encodeURIComponent(serial)}`;
           const serialResponse = await fetch(serialUrl);
           const serialResult = await serialResponse.json();
           
@@ -184,7 +184,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
         // Search by phone if no serial match
         if (!match && normalizedSearchPhone) {
-          const phoneUrl = `https://indexinformatics.in/get_customer_data.php?phone=${encodeURIComponent(phone)}`;
+          const phoneUrl = `https://indexinformatics.in/get_customer_data?phone=${encodeURIComponent(phone)}`;
           const phoneResponse = await fetch(phoneUrl);
           const phoneResult = await phoneResponse.json();
           
@@ -300,7 +300,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
       if (outputDiv) outputDiv.innerHTML = `<p style='color:#007bff;'>⏳ Updating record...</p>`;
       
       try {
-        const response = await fetch("settings_all.php", {
+        const response = await fetch("settings_all", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({

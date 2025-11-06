@@ -1,5 +1,5 @@
 <?php
-// update_echo_field.php
+// update_echo_field
 
 header("Access-Control-Allow-Origin: *");
 header("Content-Type: application/json; charset=UTF-8");

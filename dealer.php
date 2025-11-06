@@ -131,7 +131,7 @@
   // dealer name
   (async()=>{
     try{
-      const r = await fetch(`get_dealer_name.php?dealer_code=${encodeURIComponent(dealerCode)}`);
+      const r = await fetch(`get_dealer_name?dealer_code=${encodeURIComponent(dealerCode)}`);
       const j = await r.json();
       infoEl.innerHTML = `<strong>Dealer Code:</strong> ${dealerCode} | <strong>Name:</strong> ${j.status==='success' ? (j.name||'—') : 'Not Found'}`;
     }catch{
@@ -150,7 +150,7 @@
     tbC.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:20px">Loading…</td></tr>`;
 
     try{
-      const r = await fetch(`https://indexinformatics.in/get_customer_data.php?appuser=${encodeURIComponent(dealerCode)}`);
+      const r = await fetch(`https://indexinformatics.in/get_customer_data?appuser=${encodeURIComponent(dealerCode)}`);
       const j = await r.json();
       if(j.status!=='success' || !Array.isArray(j.data)) throw new Error('No data');
 
@@ -258,7 +258,7 @@
                 const timeoutId = setTimeout(() => controller.abort(), 8000); // 8 second timeout
                 
                 try {
-                  const r = await fetch(`https://indexinformatics.in/get_customer_data.php?phone=${encodeURIComponent(rawPhone)}`, {
+                  const r = await fetch(`https://indexinformatics.in/get_customer_data?phone=${encodeURIComponent(rawPhone)}`, {
                     signal: controller.signal
                   });
                   clearTimeout(timeoutId);
