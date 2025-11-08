@@ -1,6 +1,8 @@
 <?php
+error_reporting(E_ALL);
+ini_set('display_errors', 1);
 session_start();
-$error = '';
+// ... rest of your code
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $phone = $_POST['username'];
