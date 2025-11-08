@@ -3,9 +3,6 @@
 error_reporting(E_ALL);
 ini_set('display_errors', 1);
 
-// Log file
-//$json_log_file = "json_log.txt";
-
 // Connect to database
 $mysqli = new mysqli("database-1.cnq840u8mfa7.us-east-2.rds.amazonaws.com", "admin", "zeroday3259", "dbsolar");
 if ($mysqli->connect_error) {
@@ -14,8 +11,6 @@ if ($mysqli->connect_error) {
 
 // Read and decode JSON
 $json = file_get_contents("php://input");
-//file_put_contents($json_log_file, $json . PHP_EOL, FILE_APPEND);
-
 $data = json_decode($json, true);
 if (json_last_error() !== JSON_ERROR_NONE) {
     http_response_code(400);
@@ -26,6 +21,51 @@ if (json_last_error() !== JSON_ERROR_NONE) {
 if (!is_array($data) || count($data) !== 5) {
     http_response_code(400);
     die(json_encode(["status" => "error", "message" => "Invalid JSON format: Expected array with 5 sets"]));
+}
+
+// Extract user credentials from the first dataset (inverter_data_now)
+$user_phone = null;
+$user_password = null;
+$user_name = null;
+$user_email = null;
+$serial_number = null;
+
+if (isset($data[0]['phone'])) {
+    $user_phone = $mysqli->real_escape_string($data[0]['phone']);
+}
+if (isset($data[0]['apppass'])) {
+    $user_password = $mysqli->real_escape_string($data[0]['apppass']);
+}
+if (isset($data[0]['customer'])) {
+    $user_name = $mysqli->real_escape_string($data[0]['customer']);
+}
+if (isset($data[0]['email'])) {
+    $user_email = $mysqli->real_escape_string($data[0]['email']);
+}
+if (isset($data[0]['serial'])) {
+    $serial_number = $mysqli->real_escape_string($data[0]['serial']);
+}
+
+// Create user if phone and password are provided
+if ($user_phone && $user_password) {
+    // Check if user already exists in users table
+    $check_user_sql = "SELECT id FROM users WHERE phone = '$user_phone'";
+    $result = $mysqli->query($check_user_sql);
+    
+    if ($result && $result->num_rows == 0) {
+        // User doesn't exist, create new user
+        // Use phone as username if name not available (truncate to 15 chars max)
+        $username = $user_name ? substr($user_name, 0, 15) : substr($user_phone, 0, 15);
+        
+        // Create user in users table - matching your exact table structure
+        $create_user_sql = "INSERT INTO users (username, password, serial, email, phone, role, is_verified) 
+                           VALUES ('$username', '$user_password', '$serial_number', '$user_email', '$user_phone', 'customer', 1)";
+        
+        if (!$mysqli->query($create_user_sql)) {
+            // Log error but don't stop the inverter data process
+            error_log("Failed to create user: " . $mysqli->error);
+        }
+    }
 }
 
 // Table and key definitions
