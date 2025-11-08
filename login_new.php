@@ -60,11 +60,12 @@ if ($result && $result->num_rows === 1) {
     }
 
     if ($isPasswordCorrect) {
-        $_SESSION['username'] = $row['username'];
-        $_SESSION['role'] = $row['role'] ?? 'user';
-        header("Location: phone.php?phone=" . urlencode($row['username']));
-        exit();
-    }
+    $_SESSION['username'] = $row['username'];
+    $_SESSION['role'] = $row['role'] ?? 'user';
+    // Use the actual login credential for the redirect, not the username from database
+    header("Location: phone.php?phone=" . urlencode($username));
+    exit();
+}
 }
     // 3. Customer login from external JSON API
     $url = "https://indexinformatics.in/get_customer_data.php?phone=" . urlencode($phone);
