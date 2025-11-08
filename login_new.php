@@ -42,30 +42,30 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         exit();
     }
 
-    // 2. App user login from users table
-    $sql = "SELECT * FROM users WHERE username='$username' OR phone='$username";
-    $result = $conn->query($sql);
-    if ($result->num_rows === 1) {
-        $row = $result->fetch_assoc();
+  // 2. App user login from users table - UPDATED
+$escaped_username = $conn->real_escape_string($username);
+$sql = "SELECT * FROM users WHERE username='$escaped_username' OR phone='$escaped_username' LIMIT 1";
+$result = $conn->query($sql);
+if ($result && $result->num_rows === 1) {
+    $row = $result->fetch_assoc();
 
-        $storedPassword = $row['password'];
-        $isPasswordCorrect = false;
+    $storedPassword = $row['password'];
+    $isPasswordCorrect = false;
 
-        // Check if password is hashed
-        if (strpos($storedPassword, '$2y$') === 0) {
-            $isPasswordCorrect = password_verify($passwordInput, $storedPassword);
-        } else {
-            $isPasswordCorrect = ($passwordInput === $storedPassword);
-        }
-
-        if ($isPasswordCorrect) {
-            $_SESSION['username'] = $row['username'];
-            $_SESSION['role'] = $row['role'] ?? 'user';
-            header("Location: phone.php?phone=" . urlencode($row['username']));
-            exit();
-        }
+    // Check if password is hashed
+    if (strpos($storedPassword, '$2y$') === 0) {
+        $isPasswordCorrect = password_verify($passwordInput, $storedPassword);
+    } else {
+        $isPasswordCorrect = ($passwordInput === $storedPassword);
     }
 
+    if ($isPasswordCorrect) {
+        $_SESSION['username'] = $row['username'];
+        $_SESSION['role'] = $row['role'] ?? 'user';
+        header("Location: phone.php?phone=" . urlencode($row['username']));
+        exit();
+    }
+}
     // 3. Customer login from external JSON API
     $url = "https://indexinformatics.in/get_customer_data.php?phone=" . urlencode($phone);
     $json = @file_get_contents($url);
