@@ -1,7 +1,8 @@
 <?php
-// Enable error reporting
-error_reporting(E_ALL);
-ini_set('display_errors', 1);
+// TEMPORARY DEBUG - Log raw JSON input
+$raw_input = file_get_contents("php://input");
+file_put_contents('/tmp/debug_json.log', "[" . date('Y-m-d H:i:s') . "] RAW JSON:\n" . $raw_input . "\n" . str_repeat("=", 50) . "\n", FILE_APPEND);
+
 
 // Connect to database
 $mysqli = new mysqli("database-1.cnq840u8mfa7.us-east-2.rds.amazonaws.com", "admin", "zeroday3259", "dbsolar");
@@ -112,6 +113,9 @@ foreach ($tables as $i => $info) {
         die(json_encode(["status" => "error", "message" => "SQL Error on {$info["table"]}: " . $mysqli->error]));
     }
 }
+
+error_reporting(E_ALL);
+ini_set('display_errors', 1);
 
 // Output basic response
 echo "<p>Done</p>";
