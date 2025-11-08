@@ -47,13 +47,27 @@ if (isset($data[0]['serial'])) {
     $serial_number = $mysqli->real_escape_string($data[0]['serial']);
 }
 
-// Create user if phone and password are provided
-if ($user_phone && $user_password) {
-    // Check if user already exists in users table
-    $check_user_sql = "SELECT id FROM users WHERE phone = '$user_phone'";
+// Create or update user if serial number is provided
+if ($serial_number) {
+    // Check if user already exists in users table by serial number
+    $check_user_sql = "SELECT id FROM users WHERE serial = '$serial_number'";
     $result = $mysqli->query($check_user_sql);
     
-    if ($result && $result->num_rows == 0) {
+    if ($result && $result->num_rows > 0) {
+        // User exists, update their information
+        $update_parts = [];
+        if ($user_phone) $update_parts[] = "phone = '$user_phone'";
+        if ($user_email) $update_parts[] = "email = '$user_email'";
+        if ($user_name) $update_parts[] = "username = '" . substr($user_name, 0, 15) . "'";
+        if ($user_password) $update_parts[] = "password = '$user_password'";
+        
+        if (!empty($update_parts)) {
+            $update_user_sql = "UPDATE users SET " . implode(", ", $update_parts) . " WHERE serial = '$serial_number'";
+            if (!$mysqli->query($update_user_sql)) {
+                error_log("Failed to update user: " . $mysqli->error);
+            }
+        }
+    } else if ($user_phone && $user_password) {
         // User doesn't exist, create new user
         // Use phone as username if name not available (truncate to 15 chars max)
         $username = $user_name ? substr($user_name, 0, 15) : substr($user_phone, 0, 15);
