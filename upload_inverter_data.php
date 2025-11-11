@@ -5,7 +5,7 @@ file_put_contents('/tmp/debug_json.log', "[" . date('Y-m-d H:i:s') . "] RAW JSON
 
 
 // Connect to database
-$mysqli = new mysqli("database-1.cnq840u8mfa7.us-east-2.rds.amazonaws.com", "admin", "zeroday3259", "dbsolar");
+$mysqli = new mysqli("index-db.cr8ms204oxq1.ap-south-1.rds.amazonaws.com", "admin", "zeroday3259", "dbsolar");
 if ($mysqli->connect_error) {
     die("Connection failed");
 }

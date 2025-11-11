@@ -9,7 +9,7 @@ try {
         throw new Exception("Phone number is required");
     }
 
-    $conn = new mysqli("database-1.cnq840u8mfa7.us-east-2.rds.amazonaws.com", "admin", "zeroday3259", "dbsolar");
+    $conn = new mysqli("index-db.cr8ms204oxq1.ap-south-1.rds.amazonaws.com", "admin", "zeroday3259", "dbsolar");
     
     if ($conn->connect_error) {
         throw new Exception("DB connection failed: " . $conn->connect_error);
