@@ -108,34 +108,12 @@ if ($result && $result->num_rows === 1) {
         }
 
         body {
-            background: #0a0e1a;
-            color: #FFFFFF;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #2D3748;
             display: flex;
             min-height: 100vh;
             overflow-x: hidden;
             position: relative;
-        }
-        /* Video Background */
-        .video-bg{
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            z-index: 0;
-            overflow: hidden;
-        }
-        .video-bg video{
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            min-width: 100%;
-            min-height: 100%;
-            width: auto;
-            height: auto;
-            transform: translate(-50%, -50%);
-            object-fit: cover;
-            opacity: 0.3;
         }
 
         .image-section {
@@ -152,18 +130,16 @@ if ($result && $result->num_rows === 1) {
             justify-content: center;
             align-items: center;
             padding: 40px;
-            position: relative;
-            z-index: 10;
         }
 
         .login-container {
-            background: rgba(26,45,77,0.4);
+            background: rgba(255,255,255,0.25);
             backdrop-filter: blur(20px);
             -webkit-backdrop-filter: blur(20px);
-            border: 1px solid rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.3);
             border-radius: 16px;
             padding: 32px;
-            box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
             width: 100%;
             max-width: 420px;
             text-align: center;
@@ -176,12 +152,12 @@ if ($result && $result->num_rows === 1) {
         .login-header h1 {
             font-size: 24px;
             font-weight: 700;
-            color: #00C2FF;
+            color: #4A5568;
             margin-bottom: 8px;
         }
 
         .login-header p {
-            color: rgba(255,255,255,0.8);
+            color: #718096;
             font-size: 16px;
         }
 
@@ -199,29 +175,29 @@ if ($result && $result->num_rows === 1) {
             display: block;
             margin-bottom: 8px;
             font-weight: 500;
-            color: #FFFFFF;
+            color: #4A5568;
         }
 
         .form-group input {
             width: 100%;
             padding: 12px 16px;
-            border: 1px solid rgba(255,255,255,0.2);
+            border: 1px solid rgba(255,255,255,0.4);
             border-radius: 8px;
             font-size: 16px;
-            background: rgba(10,35,61,0.6);
+            background: rgba(255,255,255,0.3);
             backdrop-filter: blur(10px);
             -webkit-backdrop-filter: blur(10px);
-            color: #FFFFFF;
+            color: #2D3748;
             transition: all 0.3s ease;
         }
         .form-group input::placeholder {
-            color: rgba(255,255,255,0.5);
+            color: rgba(45,55,72,0.6);
         }
 
         .form-group input:focus {
             outline: none;
-            border-color: rgba(0,194,255,0.6);
-            box-shadow: 0 0 0 2px rgba(0,194,255,0.2);
+            border-color: rgba(102,126,234,0.6);
+            box-shadow: 0 0 0 2px rgba(102,126,234,0.2);
         }
 
         .form-options {
@@ -232,7 +208,7 @@ if ($result && $result->num_rows === 1) {
         }
 
         .forgot-password {
-            color: #00C2FF;
+            color: #667eea;
             text-decoration: none;
             font-size: 14px;
         }
@@ -241,14 +217,14 @@ if ($result && $result->num_rows === 1) {
             display: flex;
             align-items: center;
             margin: 20px 0;
-            color: rgba(255,255,255,0.6);
+            color: rgba(45,55,72,0.6);
             font-size: 14px;
         }
 
         .divider::before, .divider::after {
             content: "";
             flex: 1;
-            border-bottom: 1px solid rgba(255,255,255,0.2);
+            border-bottom: 1px solid rgba(45,55,72,0.3);
         }
 
         .divider::before {
@@ -270,41 +246,41 @@ if ($result && $result->num_rows === 1) {
         }
 
         .btn-primary {
-            background: rgba(0,194,255,0.2);
+            background: rgba(102,126,234,0.8);
             backdrop-filter: blur(10px);
             -webkit-backdrop-filter: blur(10px);
-            border: 1px solid rgba(0,194,255,0.4);
+            border: 1px solid rgba(102,126,234,0.9);
             color: #FFFFFF;
         }
 
         .btn-primary:hover {
-            background: rgba(0,194,255,0.3);
-            border-color: rgba(0,194,255,0.6);
+            background: rgba(102,126,234,0.9);
+            border-color: rgba(102,126,234,1);
             transform: translateY(-2px);
         }
 
         .btn-secondary {
-            background: rgba(44,63,99,0.4);
+            background: rgba(255,255,255,0.3);
             backdrop-filter: blur(10px);
             -webkit-backdrop-filter: blur(10px);
-            color: #FFFFFF;
-            border: 1px solid rgba(255,255,255,0.2);
+            color: #4A5568;
+            border: 1px solid rgba(255,255,255,0.4);
         }
 
         .btn-secondary:hover {
-            background: rgba(44,63,99,0.6);
-            border-color: rgba(255,255,255,0.3);
+            background: rgba(255,255,255,0.4);
+            border-color: rgba(255,255,255,0.6);
             transform: translateY(-2px);
         }
 
         .signup-link {
             margin-top: 20px;
             font-size: 14px;
-            color: rgba(255,255,255,0.6);
+            color: rgba(45,55,72,0.7);
         }
 
         .signup-link a {
-            color: #00C2FF;
+            color: #667eea;
             text-decoration: none;
             font-weight: 500;
         }
@@ -319,7 +295,7 @@ if ($result && $result->num_rows === 1) {
         .footer {
             margin-top: 40px;
             font-size: 12px;
-            color: rgba(255,255,255,0.6);
+            color: rgba(45,55,72,0.6);
         }
 
         @media (min-width: 768px) {
@@ -341,13 +317,6 @@ if ($result && $result->num_rows === 1) {
     </style>
 </head>
 <body>
-    <!-- Video Background -->
-    <div class="video-bg">
-        <video autoplay muted loop playsinline preload="auto" onloadeddata="this.play()" onended="this.play()">
-            <source src="1851190-uhd_3840_2160_25fps.mp4" type="video/mp4">
-            Your browser does not support the video tag.
-        </video>
-    </div>
     <div class="image-section"></div>
     <div class="login-section">
         <div class="login-container">
