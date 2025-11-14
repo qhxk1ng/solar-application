@@ -108,10 +108,25 @@ if ($result && $result->num_rows === 1) {
         }
 
         body {
-            background-color: white;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
             color: var(--text-color);
             display: flex;
             min-height: 100vh;
+            animation: fadeIn 0.6s ease-in;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        
+        @keyframes fadeOut {
+            from { opacity: 1; }
+            to { opacity: 0; }
+        }
+        
+        body.fade-out {
+            animation: fadeOut 0.4s ease-out forwards;
         }
 
         .image-section {
@@ -131,7 +146,13 @@ if ($result && $result->num_rows === 1) {
         }
 
         .login-container {
-            background: white;
+            background: rgba(255, 255, 255, 0.25);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.4);
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 8px 32px rgba(31, 38, 135, 0.15);
             width: 100%;
             max-width: 420px;
             text-align: center;
@@ -173,15 +194,20 @@ if ($result && $result->num_rows === 1) {
         .form-group input {
             width: 100%;
             padding: 12px 16px;
-            border: 1px solid var(--gray);
-            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 10px;
             font-size: 16px;
-            transition: border-color 0.2s;
+            background: rgba(255, 255, 255, 0.4);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            transition: all 0.3s ease;
         }
 
         .form-group input:focus {
             outline: none;
             border-color: var(--primary-color);
+            background: rgba(255, 255, 255, 0.5);
+            box-shadow: 0 4px 12px rgba(108, 99, 255, 0.15);
         }
 
         .form-options {
@@ -223,11 +249,13 @@ if ($result && $result->num_rows === 1) {
             width: 100%;
             padding: 14px;
             border: none;
-            border-radius: 8px;
+            border-radius: 10px;
             font-size: 16px;
             font-weight: 600;
             cursor: pointer;
-            transition: background-color 0.2s;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
         }
 
         .btn-primary {
@@ -237,16 +265,20 @@ if ($result && $result->num_rows === 1) {
 
         .btn-primary:hover {
             background-color: #5a52e0;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(108, 99, 255, 0.3);
         }
 
         .btn-secondary {
-            background-color: white;
+            background: rgba(255, 255, 255, 0.3);
             color: var(--primary-color);
-            border: 1px solid var(--primary-color);
+            border: 1px solid rgba(108, 99, 255, 0.3);
         }
 
         .btn-secondary:hover {
-            background-color: var(--light-gray);
+            background: rgba(255, 255, 255, 0.5);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(108, 99, 255, 0.15);
         }
 
         .signup-link {
@@ -277,6 +309,17 @@ if ($result && $result->num_rows === 1) {
         @media (min-width: 768px) {
             .image-section {
                 display: block;
+            }
+        }
+        @media (max-width: 480px) {
+            .login-section {
+                padding: 20px;
+            }
+            .login-container {
+                padding: 24px;
+            }
+            .login-header h1 {
+                font-size: 20px;
             }
         }
     </style>
