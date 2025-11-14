@@ -32,6 +32,28 @@ $prefillSerial = isset($_GET['serial']) ? htmlspecialchars($_GET['serial'], ENT_
     position: relative;
     min-height: 100vh;
   }
+  /* Video Background */
+  .video-bg{
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    overflow: hidden;
+  }
+  .video-bg video{
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    min-width: 100%;
+    min-height: 100%;
+    width: auto;
+    height: auto;
+    transform: translate(-50%, -50%);
+    object-fit: cover;
+    opacity: 0.3;
+  }
   .wrap { max-width: 880px; margin: 0 auto; padding: 20px; position: relative; z-index: 10; }
   .header { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
   h1 { margin: 0; font-size: 22px; }
@@ -134,6 +156,13 @@ $prefillSerial = isset($_GET['serial']) ? htmlspecialchars($_GET['serial'], ENT_
 </style>
 </head>
 <body>
+  <!-- Video Background -->
+  <div class="video-bg">
+    <video autoplay muted loop playsinline preload="auto" onloadeddata="this.play()" onended="this.play()">
+      <source src="1851190-uhd_3840_2160_25fps.mp4" type="video/mp4">
+      Your browser does not support the video tag.
+    </video>
+  </div>
   <div class="wrap">
     <div class="header">
       <h1>Inverter Parameters</h1>

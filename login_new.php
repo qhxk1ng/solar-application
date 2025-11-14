@@ -115,6 +115,28 @@ if ($result && $result->num_rows === 1) {
             overflow-x: hidden;
             position: relative;
         }
+        /* Video Background */
+        .video-bg{
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            overflow: hidden;
+        }
+        .video-bg video{
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            min-width: 100%;
+            min-height: 100%;
+            width: auto;
+            height: auto;
+            transform: translate(-50%, -50%);
+            object-fit: cover;
+            opacity: 0.3;
+        }
 
         .image-section {
             flex: 1;
@@ -130,6 +152,8 @@ if ($result && $result->num_rows === 1) {
             justify-content: center;
             align-items: center;
             padding: 40px;
+            position: relative;
+            z-index: 10;
         }
 
         .login-container {
@@ -317,6 +341,13 @@ if ($result && $result->num_rows === 1) {
     </style>
 </head>
 <body>
+    <!-- Video Background -->
+    <div class="video-bg">
+        <video autoplay muted loop playsinline preload="auto" onloadeddata="this.play()" onended="this.play()">
+            <source src="1851190-uhd_3840_2160_25fps.mp4" type="video/mp4">
+            Your browser does not support the video tag.
+        </video>
+    </div>
     <div class="image-section"></div>
     <div class="login-section">
         <div class="login-container">

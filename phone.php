@@ -185,8 +185,9 @@
 </div>
 <!-- Video Background -->
 <div class="video-bg">
-  <video autoplay muted loop playsinline>
+  <video autoplay muted loop playsinline preload="auto" onloadeddata="this.play()" onended="this.play()">
     <source src="1851190-uhd_3840_2160_25fps.mp4" type="video/mp4">
+    Your browser does not support the video tag.
   </video>
 </div>
 <div class="wrap">
