@@ -24,43 +24,113 @@ $prefillSerial = isset($_GET['serial']) ? htmlspecialchars($_GET['serial'], ENT_
     --err: #E53E3E;
   }
   * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
-  body { margin: 0; background: var(--bg); color: var(--text); }
-  .wrap { max-width: 880px; margin: 0 auto; padding: 20px; }
+  body { 
+    margin: 0; 
+    background: #0a0e1a; 
+    color: var(--text);
+    overflow-x: hidden;
+    position: relative;
+    min-height: 100vh;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 20px; position: relative; z-index: 10; }
   .header { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
   h1 { margin: 0; font-size: 22px; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  .card { 
+    background: rgba(26,45,77,0.4);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 16px;
+    padding: 16px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+  }
   .grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
   @media (max-width: 820px){ .grid{ grid-template-columns: 1fr; } }
   label { font-weight: 500; font-size: 13px; color: var(--muted); display:block; margin-bottom:6px; }
   input {
-    width: 100%; padding: 11px 12px; border-radius: 8px; border: 1px solid var(--line);
-    background: #0a233d; color: var(--text);
+    width: 100%; 
+    padding: 11px 12px; 
+    border-radius: 8px; 
+    border: 1px solid rgba(255,255,255,0.2);
+    background: rgba(10,35,61,0.6);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    color: var(--text);
+    transition: all 0.3s ease;
+  }
+  input:focus {
+    border-color: rgba(0,194,255,0.6);
+    box-shadow: 0 0 0 2px rgba(0,194,255,0.2);
+    outline: none;
   }
   input::placeholder { color: rgba(255,255,255,.32); }
   .locked {
-    background: #091f34 !important;
+    background: rgba(9,31,52,0.6) !important;
+    backdrop-filter: blur(10px) !important;
+    -webkit-backdrop-filter: blur(10px) !important;
     color: rgba(255,255,255,.7) !important;
     border-color: rgba(255,255,255,.25) !important;
-    pointer-events: none;               /* non-selectable */
+    pointer-events: none;
     user-select: none;
   }
   .row { margin-bottom: 10px; }
   .full { grid-column: 1 / -1; }
   .actions { display:flex; gap:10px; flex-wrap:wrap; margin-top: 6px; }
   button {
-    padding: 12px 16px; border: 1px solid var(--accent); background: var(--accent);
-    color: white; font-weight: 700; border-radius: 8px; cursor: pointer;
+    padding: 12px 16px;
+    border: 1px solid rgba(0,194,255,0.4);
+    background: rgba(0,194,255,0.2);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    color: var(--text);
+    font-weight: 700;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+  }
+  button:hover:not(.disabled) {
+    background: rgba(0,194,255,0.3);
+    border-color: rgba(0,194,255,0.6);
+    transform: translateY(-2px);
   }
   button.disabled {
-    opacity: .55; cursor: not-allowed;
-    background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.35); color: rgba(255,255,255,.85);
+    opacity: .55; 
+    cursor: not-allowed;
+    background: rgba(255,255,255,.08);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-color: rgba(255,255,255,.35);
+    color: rgba(255,255,255,.85);
+    transform: none;
   }
   .status { margin-top:10px; min-height: 22px; font-weight: 700; }
   .ok { color: var(--ok); }
   .err { color: var(--err); }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-  .pill { background:#071b2d; border:1px solid var(--line); border-radius: 999px; padding: 6px 10px; }
+  .pill { 
+    background: rgba(7,27,45,0.6);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 999px;
+    padding: 6px 10px;
+  }
   .helper { color: rgba(255,255,255,.7); font-size: 12px; margin-top: 8px; }
+  
+  @media (max-width: 768px) {
+    .wrap { padding: 12px; }
+    .grid { grid-template-columns: 1fr; }
+    h1 { font-size: 20px; }
+    .card { padding: 12px; }
+  }
+  
+  @media (max-width: 480px) {
+    .wrap { padding: 8px; }
+    h1 { font-size: 18px; }
+    .card { padding: 10px; }
+    input { padding: 10px; }
+    button { padding: 10px 14px; }
+  }
 </style>
 </head>
 <body>

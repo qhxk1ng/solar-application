@@ -555,6 +555,26 @@ if (!isset($_SESSION["username"])) {
                 options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
             });
         }
+        
+        // Smooth video looping
+        const bgVideo = document.getElementById('bgVideo');
+        if (bgVideo) {
+            bgVideo.addEventListener('loadeddata', function() {
+                this.currentTime = 0.1; // Start slightly after beginning to avoid black frame
+            });
+            
+            bgVideo.addEventListener('timeupdate', function() {
+                // Loop seamlessly by restarting before the end
+                if (this.currentTime >= this.duration - 0.1) {
+                    this.currentTime = 0.1;
+                }
+            });
+            
+            // Ensure video plays smoothly
+            bgVideo.addEventListener('canplaythrough', function() {
+                this.play().catch(e => console.log('Video autoplay prevented'));
+            });
+        }
     </script>
 </body>
 </html>

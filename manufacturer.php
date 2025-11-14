@@ -30,14 +30,20 @@ if (!isset($_SESSION["username"])) {
         }
         
         body {
-            background-color: var(--primary-color);
+            background: #0a0e1a;
             color: var(--text-color);
             min-height: 100vh;
+            overflow-x: hidden;
+            position: relative;
         }
         
         .sidebar {
-            background-color: var(--card-color);
+            background: rgba(26,45,77,0.4);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255,255,255,0.1);
             min-height: 100vh;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.3);
         }
         
         .nav-link {
@@ -46,19 +52,27 @@ if (!isset($_SESSION["username"])) {
         }
         
         .nav-link:hover, .nav-link.active {
-            background-color: var(--accent-color);
-            color: var(--primary-color);
+            background: rgba(0,194,255,0.2);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(0,194,255,0.4);
+            color: var(--text-color);
+            border-radius: 8px;
         }
         
         .card {
-            background-color: var(--card-color);
-            border: none;
-            border-radius: 10px;
-            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            background: rgba(26,45,77,0.4);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 16px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.3);
         }
         
         .table-dark {
-            background-color: var(--card-color);
+            background: rgba(26,45,77,0.4);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
         }
         
         .status-badge {
@@ -69,13 +83,21 @@ if (!isset($_SESSION["username"])) {
         }
         
         .status-online {
-            background-color: var(--online-color);
-            color: white;
+            background: rgba(72,187,120,0.2);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(72,187,120,0.4);
+            color: #48bb78;
+            text-shadow: 0 0 10px rgba(72,187,120,0.5);
         }
         
         .status-offline {
-            background-color: var(--offline-color);
-            color: white;
+            background: rgba(252,129,129,0.2);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(252,129,129,0.4);
+            color: #fc8181;
+            text-shadow: 0 0 10px rgba(252,129,129,0.5);
         }
         
         .fault-alert {
@@ -92,25 +114,33 @@ if (!isset($_SESSION["username"])) {
         }
         
         .header {
-            background: var(--accent-color);
-            color: white;
+            background: rgba(0,194,255,0.15);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(0,194,255,0.3);
+            color: var(--text-color);
             padding: 24px;
-            border-radius: 12px;
+            border-radius: 16px;
             margin-bottom: 24px;
             text-align: center;
+            box-shadow: 0 8px 32px rgba(0,194,255,0.1);
         }
         
         .header h1 {
             font-size: 24px;
             font-weight: 700;
             margin-bottom: 8px;
+            color: #00C2FF;
         }
         
         .table-container {
-            background: var(--card-color);
-            border-radius: 12px;
+            background: rgba(26,45,77,0.4);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 16px;
             padding: 24px;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            box-shadow: 0 8px 32px rgba(0,0,0,0.3);
             margin-bottom: 24px;
             overflow-x: auto;
         }
