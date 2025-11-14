@@ -40,18 +40,7 @@
       height:auto;
       transform:translate(-50%,-50%);
       object-fit:cover;
-      opacity:0.25;
-    }
-    .video-bg::after{
-      content:'';
-      position:absolute;
-      top:0;
-      left:50%;
-      transform:translateX(-50%);
-      width:70%;
-      height:100%;
-      background:linear-gradient(to right,#0a0e1a 0%,rgba(10,14,26,0.95) 15%,rgba(10,14,26,0.95) 85%,#0a0e1a 100%);
-      z-index:1;
+      opacity:0.3;
     }
     .wrap{
       max-width:1100px;
@@ -134,7 +123,24 @@
     }
     .status-online{color:#48bb78;font-weight:600;text-shadow:0 0 10px rgba(72,187,120,0.5)}
     .status-offline{color:#fc8181;font-weight:600;text-shadow:0 0 10px rgba(252,129,129,0.5)}
-    @media(max-width:768px){th,td{padding:8px;font-size:14px}}
+    @media(max-width:768px){
+      body{padding:12px}
+      .header h1{font-size:18px}
+      .header{padding:16px}
+      .card{padding:12px;overflow-x:auto}
+      table{font-size:13px}
+      th,td{padding:8px;font-size:13px;white-space:nowrap}
+      .btn{padding:6px 10px;font-size:12px;margin:2px}
+      .wrap{max-width:100%}
+    }
+    @media(max-width:480px){
+      body{padding:8px}
+      .header h1{font-size:16px}
+      .header{padding:12px}
+      table{font-size:12px}
+      th,td{padding:6px;font-size:12px}
+      .btn{padding:5px 8px;font-size:11px}
+    }
   </style>
 </head>
 <body>
