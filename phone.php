@@ -141,9 +141,48 @@
       th,td{padding:6px;font-size:12px}
       .btn{padding:5px 8px;font-size:11px}
     }
+    /* Page Transition Effects */
+    .page-transition {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(45deg, #0a0e1a, #1a2d4d);
+      z-index: 9999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      visibility: hidden;
+      transition: all 0.5s ease;
+    }
+    .page-transition.active {
+      opacity: 1;
+      visibility: visible;
+    }
+    .transition-loader {
+      width: 50px;
+      height: 50px;
+      border: 3px solid rgba(0,194,255,0.3);
+      border-top: 3px solid #00C2FF;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    body.transitioning {
+      overflow: hidden;
+    }
   </style>
 </head>
 <body>
+<!-- Page Transition Overlay -->
+<div class="page-transition" id="pageTransition">
+  <div class="transition-loader"></div>
+</div>
 <!-- Video Background -->
 <div class="video-bg">
   <video autoplay muted loop playsinline>
