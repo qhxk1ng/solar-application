@@ -24,7 +24,23 @@ $prefillSerial = isset($_GET['serial']) ? htmlspecialchars($_GET['serial'], ENT_
     --err: #E53E3E;
   }
   * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
-  body { margin: 0; background: var(--bg); color: var(--text); }
+  body { 
+    margin: 0; 
+    background: var(--bg); 
+    color: var(--text);
+    animation: fadeIn 0.6s ease-in;
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes fadeOut {
+    from { opacity: 1; }
+    to { opacity: 0; }
+  }
+  body.fade-out {
+    animation: fadeOut 0.4s ease-out forwards;
+  }
   .wrap { max-width: 880px; margin: 0 auto; padding: 20px; }
   .header { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
   h1 { margin: 0; font-size: 22px; }

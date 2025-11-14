@@ -35,6 +35,18 @@ if (!isset($_SESSION["username"])) {
             min-height: 100vh;
             overflow-x: hidden;
             position: relative;
+            animation: fadeIn 0.6s ease-in;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        @keyframes fadeOut {
+            from { opacity: 1; }
+            to { opacity: 0; }
+        }
+        body.fade-out {
+            animation: fadeOut 0.4s ease-out forwards;
         }
         /* Video Background */
         .video-bg{

@@ -476,5 +476,32 @@ if ($result && $result->num_rows === 1) {
             </div>
         </div>
     </div>
+    <script>
+        // Smooth page transition on form submit
+        const form = document.querySelector('.login-form');
+        if (form) {
+            form.addEventListener('submit', function(e) {
+                const submitBtn = form.querySelector('button[type="submit"]');
+                if (submitBtn) {
+                    submitBtn.disabled = true;
+                }
+                // Don't prevent default - let form submit naturally after animation
+                document.body.classList.add('fade-out');
+            });
+        }
+
+        // Smooth transition for register link
+        const registerLink = document.querySelector('a[href="register.php"]');
+        if (registerLink) {
+            registerLink.addEventListener('click', function(e) {
+                e.preventDefault();
+                const href = this.href;
+                document.body.classList.add('fade-out');
+                setTimeout(() => {
+                    window.location.href = href;
+                }, 400);
+            });
+        }
+    </script>
 </body>
 </html>
