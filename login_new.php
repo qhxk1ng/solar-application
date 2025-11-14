@@ -108,12 +108,10 @@ if ($result && $result->num_rows === 1) {
         }
 
         body {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: #2D3748;
+            background-color: white;
+            color: var(--text-color);
             display: flex;
             min-height: 100vh;
-            overflow-x: hidden;
-            position: relative;
         }
 
         .image-section {
@@ -133,13 +131,7 @@ if ($result && $result->num_rows === 1) {
         }
 
         .login-container {
-            background: rgba(255,255,255,0.25);
-            backdrop-filter: blur(20px);
-            -webkit-backdrop-filter: blur(20px);
-            border: 1px solid rgba(255,255,255,0.3);
-            border-radius: 16px;
-            padding: 32px;
-            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+            background: white;
             width: 100%;
             max-width: 420px;
             text-align: center;
@@ -152,12 +144,12 @@ if ($result && $result->num_rows === 1) {
         .login-header h1 {
             font-size: 24px;
             font-weight: 700;
-            color: #4A5568;
+            color: var(--primary-color);
             margin-bottom: 8px;
         }
 
         .login-header p {
-            color: #718096;
+            color: var(--dark-gray);
             font-size: 16px;
         }
 
@@ -175,29 +167,21 @@ if ($result && $result->num_rows === 1) {
             display: block;
             margin-bottom: 8px;
             font-weight: 500;
-            color: #4A5568;
+            color: var(--text-color);
         }
 
         .form-group input {
             width: 100%;
             padding: 12px 16px;
-            border: 1px solid rgba(255,255,255,0.4);
+            border: 1px solid var(--gray);
             border-radius: 8px;
             font-size: 16px;
-            background: rgba(255,255,255,0.3);
-            backdrop-filter: blur(10px);
-            -webkit-backdrop-filter: blur(10px);
-            color: #2D3748;
-            transition: all 0.3s ease;
-        }
-        .form-group input::placeholder {
-            color: rgba(45,55,72,0.6);
+            transition: border-color 0.2s;
         }
 
         .form-group input:focus {
             outline: none;
-            border-color: rgba(102,126,234,0.6);
-            box-shadow: 0 0 0 2px rgba(102,126,234,0.2);
+            border-color: var(--primary-color);
         }
 
         .form-options {
@@ -208,7 +192,7 @@ if ($result && $result->num_rows === 1) {
         }
 
         .forgot-password {
-            color: #667eea;
+            color: var(--primary-color);
             text-decoration: none;
             font-size: 14px;
         }
@@ -217,14 +201,14 @@ if ($result && $result->num_rows === 1) {
             display: flex;
             align-items: center;
             margin: 20px 0;
-            color: rgba(45,55,72,0.6);
+            color: var(--dark-gray);
             font-size: 14px;
         }
 
         .divider::before, .divider::after {
             content: "";
             flex: 1;
-            border-bottom: 1px solid rgba(45,55,72,0.3);
+            border-bottom: 1px solid var(--gray);
         }
 
         .divider::before {
@@ -238,49 +222,41 @@ if ($result && $result->num_rows === 1) {
         .btn {
             width: 100%;
             padding: 14px;
+            border: none;
             border-radius: 8px;
             font-size: 16px;
             font-weight: 600;
             cursor: pointer;
-            transition: all 0.3s ease;
+            transition: background-color 0.2s;
         }
 
         .btn-primary {
-            background: rgba(102,126,234,0.8);
-            backdrop-filter: blur(10px);
-            -webkit-backdrop-filter: blur(10px);
-            border: 1px solid rgba(102,126,234,0.9);
-            color: #FFFFFF;
+            background-color: var(--primary-color);
+            color: white;
         }
 
         .btn-primary:hover {
-            background: rgba(102,126,234,0.9);
-            border-color: rgba(102,126,234,1);
-            transform: translateY(-2px);
+            background-color: #5a52e0;
         }
 
         .btn-secondary {
-            background: rgba(255,255,255,0.3);
-            backdrop-filter: blur(10px);
-            -webkit-backdrop-filter: blur(10px);
-            color: #4A5568;
-            border: 1px solid rgba(255,255,255,0.4);
+            background-color: white;
+            color: var(--primary-color);
+            border: 1px solid var(--primary-color);
         }
 
         .btn-secondary:hover {
-            background: rgba(255,255,255,0.4);
-            border-color: rgba(255,255,255,0.6);
-            transform: translateY(-2px);
+            background-color: var(--light-gray);
         }
 
         .signup-link {
             margin-top: 20px;
             font-size: 14px;
-            color: rgba(45,55,72,0.7);
+            color: var(--dark-gray);
         }
 
         .signup-link a {
-            color: #667eea;
+            color: var(--primary-color);
             text-decoration: none;
             font-weight: 500;
         }
@@ -295,23 +271,12 @@ if ($result && $result->num_rows === 1) {
         .footer {
             margin-top: 40px;
             font-size: 12px;
-            color: rgba(45,55,72,0.6);
+            color: var(--dark-gray);
         }
 
         @media (min-width: 768px) {
             .image-section {
                 display: block;
-            }
-        }
-        @media (max-width: 480px) {
-            .login-section {
-                padding: 20px;
-            }
-            .login-container {
-                padding: 24px;
-            }
-            .login-header h1 {
-                font-size: 20px;
             }
         }
     </style>

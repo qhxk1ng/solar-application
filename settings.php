@@ -24,145 +24,46 @@ $prefillSerial = isset($_GET['serial']) ? htmlspecialchars($_GET['serial'], ENT_
     --err: #E53E3E;
   }
   * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
-  body { 
-    margin: 0; 
-    background: #0a0e1a; 
-    color: var(--text);
-    overflow-x: hidden;
-    position: relative;
-    min-height: 100vh;
-  }
-  /* Video Background */
-  .video-bg{
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    z-index: 0;
-    overflow: hidden;
-  }
-  .video-bg video{
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    min-width: 100%;
-    min-height: 100%;
-    width: auto;
-    height: auto;
-    transform: translate(-50%, -50%);
-    object-fit: cover;
-    opacity: 0.3;
-  }
-  .wrap { max-width: 880px; margin: 0 auto; padding: 20px; position: relative; z-index: 10; }
+  body { margin: 0; background: var(--bg); color: var(--text); }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 20px; }
   .header { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
   h1 { margin: 0; font-size: 22px; }
-  .card { 
-    background: rgba(26,45,77,0.4);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
-    border: 1px solid rgba(255,255,255,0.1);
-    border-radius: 16px;
-    padding: 16px;
-    box-shadow: 0 8px 32px rgba(0,0,0,0.3);
-  }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
   .grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
   @media (max-width: 820px){ .grid{ grid-template-columns: 1fr; } }
   label { font-weight: 500; font-size: 13px; color: var(--muted); display:block; margin-bottom:6px; }
   input {
-    width: 100%; 
-    padding: 11px 12px; 
-    border-radius: 8px; 
-    border: 1px solid rgba(255,255,255,0.2);
-    background: rgba(10,35,61,0.6);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    color: var(--text);
-    transition: all 0.3s ease;
-  }
-  input:focus {
-    border-color: rgba(0,194,255,0.6);
-    box-shadow: 0 0 0 2px rgba(0,194,255,0.2);
-    outline: none;
+    width: 100%; padding: 11px 12px; border-radius: 8px; border: 1px solid var(--line);
+    background: #0a233d; color: var(--text);
   }
   input::placeholder { color: rgba(255,255,255,.32); }
   .locked {
-    background: rgba(9,31,52,0.6) !important;
-    backdrop-filter: blur(10px) !important;
-    -webkit-backdrop-filter: blur(10px) !important;
+    background: #091f34 !important;
     color: rgba(255,255,255,.7) !important;
     border-color: rgba(255,255,255,.25) !important;
-    pointer-events: none;
+    pointer-events: none;               /* non-selectable */
     user-select: none;
   }
   .row { margin-bottom: 10px; }
   .full { grid-column: 1 / -1; }
   .actions { display:flex; gap:10px; flex-wrap:wrap; margin-top: 6px; }
   button {
-    padding: 12px 16px;
-    border: 1px solid rgba(0,194,255,0.4);
-    background: rgba(0,194,255,0.2);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    color: var(--text);
-    font-weight: 700;
-    border-radius: 8px;
-    cursor: pointer;
-    transition: all 0.3s ease;
-  }
-  button:hover:not(.disabled) {
-    background: rgba(0,194,255,0.3);
-    border-color: rgba(0,194,255,0.6);
-    transform: translateY(-2px);
+    padding: 12px 16px; border: 1px solid var(--accent); background: var(--accent);
+    color: white; font-weight: 700; border-radius: 8px; cursor: pointer;
   }
   button.disabled {
-    opacity: .55; 
-    cursor: not-allowed;
-    background: rgba(255,255,255,.08);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    border-color: rgba(255,255,255,.35);
-    color: rgba(255,255,255,.85);
-    transform: none;
+    opacity: .55; cursor: not-allowed;
+    background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.35); color: rgba(255,255,255,.85);
   }
   .status { margin-top:10px; min-height: 22px; font-weight: 700; }
   .ok { color: var(--ok); }
   .err { color: var(--err); }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-  .pill { 
-    background: rgba(7,27,45,0.6);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    border: 1px solid rgba(255,255,255,0.2);
-    border-radius: 999px;
-    padding: 6px 10px;
-  }
+  .pill { background:#071b2d; border:1px solid var(--line); border-radius: 999px; padding: 6px 10px; }
   .helper { color: rgba(255,255,255,.7); font-size: 12px; margin-top: 8px; }
-  
-  @media (max-width: 768px) {
-    .wrap { padding: 12px; }
-    .grid { grid-template-columns: 1fr; }
-    h1 { font-size: 20px; }
-    .card { padding: 12px; }
-  }
-  
-  @media (max-width: 480px) {
-    .wrap { padding: 8px; }
-    h1 { font-size: 18px; }
-    .card { padding: 10px; }
-    input { padding: 10px; }
-    button { padding: 10px 14px; }
-  }
 </style>
 </head>
 <body>
-  <!-- Video Background -->
-  <div class="video-bg">
-    <video autoplay muted loop playsinline preload="auto" onloadeddata="this.play()" onended="this.play()">
-      <source src="1851190-uhd_3840_2160_25fps.mp4" type="video/mp4">
-      Your browser does not support the video tag.
-    </video>
-  </div>
   <div class="wrap">
     <div class="header">
       <h1>Inverter Parameters</h1>
