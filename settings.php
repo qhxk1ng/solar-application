@@ -26,9 +26,10 @@ $prefillSerial = isset($_GET['serial']) ? htmlspecialchars($_GET['serial'], ENT_
   * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
   body { 
     margin: 0; 
-    background: var(--bg); 
+    background: linear-gradient(135deg, #0a1e3d 0%, #1a3a5c 50%, #0a1e3d 100%); 
     color: var(--text);
     animation: fadeIn 0.6s ease-in;
+    min-height: 100vh;
   }
   @keyframes fadeIn {
     from { opacity: 0; }

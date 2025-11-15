@@ -29,7 +29,7 @@ if (!isset($_SESSION["username"])) {
         }
         * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif; }
         body { 
-            background: #0a0e1a; 
+            background: linear-gradient(135deg, #0a1e3d 0%, #1a3a5c 50%, #0a1e3d 100%); 
             color: var(--text-color); 
             min-height: 100vh; 
             padding: 20px;
@@ -47,28 +47,6 @@ if (!isset($_SESSION["username"])) {
         }
         body.fade-out {
             animation: fadeOut 0.4s ease-out forwards;
-        }
-        /* Video Background */
-        .video-bg{
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            z-index: 0;
-            overflow: hidden;
-        }
-        .video-bg video{
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            min-width: 100%;
-            min-height: 100%;
-            width: auto;
-            height: auto;
-            transform: translate(-50%, -50%);
-            object-fit: cover;
-            opacity: 0.3;
         }
         .dashboard-container { max-width: 1200px; margin: 0 auto; position: relative; z-index: 10; }
         .header { 
