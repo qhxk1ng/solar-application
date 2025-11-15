@@ -13,7 +13,7 @@
     *{box-sizing:border-box;font-family:'Segoe UI',-apple-system,BlinkMacSystemFont,sans-serif}
     body{
       margin:0;
-      background:#0a0e1a;
+      background:linear-gradient(135deg, #0a1e3d 0%, #1a3a5c 50%, #0a1e3d 100%);
       color:var(--text);
       padding:20px;
       overflow-x:hidden;
@@ -31,28 +31,6 @@
     }
     body.fade-out{
       animation:fadeOut 0.4s ease-out forwards;
-    }
-    /* Video Background */
-    .video-bg{
-      position:fixed;
-      top:0;
-      left:0;
-      width:100%;
-      height:100%;
-      z-index:0;
-      overflow:hidden;
-    }
-    .video-bg video{
-      position:absolute;
-      top:50%;
-      left:50%;
-      min-width:100%;
-      min-height:100%;
-      width:auto;
-      height:auto;
-      transform:translate(-50%,-50%);
-      object-fit:cover;
-      opacity:0.3;
     }
     .wrap{
       max-width:1100px;
@@ -194,13 +172,6 @@
 <!-- Page Transition Overlay -->
 <div class="page-transition" id="pageTransition">
   <div class="transition-loader"></div>
-</div>
-<!-- Video Background -->
-<div class="video-bg">
-  <video autoplay muted loop playsinline preload="auto" onloadeddata="this.play()" onended="this.play()">
-    <source src="1851190-uhd_3840_2160_25fps.mp4" type="video/mp4">
-    Your browser does not support the video tag.
-  </video>
 </div>
 <div class="wrap">
   <div class="header">
