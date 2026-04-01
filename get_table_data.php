@@ -4,7 +4,7 @@ mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
 // Database credentials
 
-$host = 'index-db.cr8ms204oxq1.ap-south-1.rds.amazonaws.com';
+$host = '192.168.1.10';
 $user = 'admin';
 $password = 'zeroday3259';
 $database = 'dbsolar';

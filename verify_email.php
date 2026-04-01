@@ -3,7 +3,7 @@ session_start();
 require 'vendor/autoload.php';
 
 $conn = new mysqli(
-    "index-db.cr8ms204oxq1.ap-south-1.rds.amazonaws.com",
+    "192.168.1.10",
     "admin",
     "zeroday3259",
     "dbsolar"

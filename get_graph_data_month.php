@@ -7,7 +7,7 @@ header("Access-Control-Allow-Headers: Content-Type");
 error_reporting(E_ALL);
 ini_set('display_errors', 1);
 
-$host = 'index-db.cr8ms204oxq1.ap-south-1.rds.amazonaws.com';
+$host = '192.168.1.10';
 $user = 'admin';
 $password = 'zeroday3259';
 $dbname = 'dbsolar';

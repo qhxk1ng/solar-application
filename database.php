@@ -1,6 +1,6 @@
 <?php
 $db = mysqli_connect(
-    'index-db.cr8ms204oxq1.ap-south-1.rds.amazonaws.com', // RDS endpoint
+    '192.168.1.10', // RDS endpoint
     'admin',             // Your RDS username
     'zeroday3259',// Your RDS password
     'dbsolar'        // Your database name in RDS

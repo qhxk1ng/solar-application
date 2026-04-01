@@ -1,5 +1,5 @@
 <?php
-$conn = new mysqli("index-db.cr8ms204oxq1.ap-south-1.rds.amazonaws.com", "admin", "zeroday3259", "dbsolar");
+$conn = new mysqli("192.168.1.10", "admin", "zeroday3259", "dbsolar");
 if ($conn->connect_error) {
     die("[]");
 }

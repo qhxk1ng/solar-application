@@ -7,7 +7,7 @@ ini_set('display_errors', 1);
 header('Content-Type: application/json');
 
 // Database credentials
-$servername = "index-db.cr8ms204oxq1.ap-south-1.rds.amazonaws.com";
+$servername = "192.168.1.10";
 $username = "admin";
 $password = "zeroday3259";
 $dbname = "dbsolar";

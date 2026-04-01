@@ -5,7 +5,7 @@ $currentTime = date("H:i:s");
 $currentDate = date("Y-m-d");
 
 // Database configuration
-$servername = "index-db.cr8ms204oxq1.ap-south-1.rds.amazonaws.com
+$servername = "192.168.1.10
 ";
 $username = "admin";
 $password = "zeroday3259";

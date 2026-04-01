@@ -8,7 +8,7 @@ ini_set('display_startup_errors', 1);
 echo "SCRIPT STARTED\n";
 
 // Test database connection
-$servername = "index-db.cr8ms204oxq1.ap-south-1.rds.amazonaws.com";
+$servername = "192.168.1.10";
 $username = "admin";
 $password = "zeroday3259";
 $dbname = "dbsolar";

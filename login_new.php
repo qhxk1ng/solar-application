@@ -16,7 +16,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     // Connect to DB
     $conn = new mysqli(
-        "index-db.cr8ms204oxq1.ap-south-1.rds.amazonaws.com",
+        "192.168.1.10",
         "admin",
         "zeroday3259",
         "dbsolar"
