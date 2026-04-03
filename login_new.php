@@ -306,6 +306,19 @@ if ($result && $result->num_rows === 1) {
             color: var(--dark-gray);
         }
 
+        .delete-account-link {
+            color: #E53E3E;
+            text-decoration: none;
+            font-size: 13px;
+            font-weight: 500;
+            display: inline-block;
+            margin-bottom: 8px;
+        }
+
+        .delete-account-link:hover {
+            text-decoration: underline;
+        }
+
         @media (min-width: 768px) {
             .image-section {
                 display: block;
@@ -472,7 +485,9 @@ if ($result && $result->num_rows === 1) {
             </form>
 
             <div class="footer">
-                © 2023 Index Informatics. All rights reserved.
+                <a href="account_deletion.php" class="delete-account-link">Delete Account</a>
+                <br>
+                &copy; 2023 Index Informatics. All rights reserved.
             </div>
         </div>
     </div>
