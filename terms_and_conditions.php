@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Terms and Conditions - Index Informatics</title>
+    <title>Terms and Conditions - Index Cloud</title>
     <style>
         body {
             font-family: Arial, sans-serif;

@@ -368,7 +368,7 @@ if ($result && $result->num_rows === 1) {
       <input type="checkbox" name="agree_privacy" required>
       <span class="checkbox-custom"></span>
     </div>
-    I agree to the <a href="privacy.html" target="_blank">Privacy Policy</a>
+    I agree to the <a href="privacy_policy.php" target="_blank">Privacy Policy</a>
   </label>
   
   <label class="agree-label">
@@ -376,7 +376,7 @@ if ($result && $result->num_rows === 1) {
       <input type="checkbox" name="agree_terms" required>
       <span class="checkbox-custom"></span>
     </div>
-    I agree to the <a href="terms.html" target="_blank">Terms and Conditions</a>
+    I agree to the <a href="terms_and_conditions.php" target="_blank">Terms and Conditions</a>
   </label>
 </div>
 
