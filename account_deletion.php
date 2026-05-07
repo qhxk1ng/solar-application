@@ -3,15 +3,38 @@ session_start();
 $success = '';
 $error = '';
 
+// ── JSON API mode ────────────────────────────────────────────────
+$isJson = false;
+$inputData = [];
+if ($_SERVER["REQUEST_METHOD"] == "POST") {
+    $contentType = $_SERVER['CONTENT_TYPE'] ?? '';
+    if (strpos($contentType, 'application/json') !== false) {
+        $isJson = true;
+        $raw = file_get_contents('php://input');
+        $inputData = json_decode($raw, true) ?? [];
+    }
+}
+
+// Merge JSON input into POST so the same logic works for both
+if ($isJson && !empty($inputData)) {
+    $_POST = array_merge($_POST, $inputData);
+}
+
+// Pre-fill from GET parameters when coming from an app WebView
+$prefillEmail = isset($_GET['email']) ? trim($_GET['email']) : '';
+$prefillPhone = isset($_GET['phone']) ? trim($_GET['phone']) : '';
+$prefillDealerCode = isset($_GET['dealer_code']) ? trim($_GET['dealer_code']) : '';
+
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $email = trim($_POST['email'] ?? '');
     $phone = trim($_POST['phone'] ?? '');
     $reason = trim($_POST['reason'] ?? '');
     $confirm = isset($_POST['confirm_delete']);
+    $dealerCode = trim($_POST['dealer_code'] ?? '');
 
-    if (empty($email) && empty($phone)) {
-        $error = "Please provide your registered email or phone number.";
-    } elseif (!$confirm) {
+    if (empty($email) && empty($phone) && empty($dealerCode)) {
+        $error = "Please provide your registered email, phone number, or dealer code.";
+    } elseif (!$confirm && !$isJson) {
         $error = "You must confirm that you understand the deletion is permanent.";
     } else {
         $conn = new mysqli(
@@ -25,8 +48,10 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             $error = "Service temporarily unavailable. Please try again later or email info.indexinformatics@gmail.com.";
         } else {
             $found = false;
+            $resolvedEmail = '';
+            $resolvedPhone = '';
 
-            // Check users table
+            // Check users table by email
             if (!empty($email)) {
                 $stmt = $conn->prepare("SELECT id, username, email FROM users WHERE email = ? LIMIT 1");
                 $stmt->bind_param("s", $email);
@@ -34,10 +59,13 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 $result = $stmt->get_result();
                 if ($result->num_rows > 0) {
                     $found = true;
+                    $row = $result->fetch_assoc();
+                    $resolvedEmail = $row['email'] ?? $email;
                 }
                 $stmt->close();
             }
 
+            // Check users table by phone
             if (!$found && !empty($phone)) {
                 $stmt = $conn->prepare("SELECT id, username, phone FROM users WHERE phone = ? OR username = ? LIMIT 1");
                 $stmt->bind_param("ss", $phone, $phone);
@@ -45,29 +73,53 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 $result = $stmt->get_result();
                 if ($result->num_rows > 0) {
                     $found = true;
+                    $row = $result->fetch_assoc();
+                    $resolvedPhone = $row['phone'] ?? $phone;
                 }
                 $stmt->close();
             }
 
-            // Check dealer_data table
+            // Check dealer_data by dealer_code first (for installer/manufacturer lookups)
+            if (!$found && !empty($dealerCode)) {
+                $stmt = $conn->prepare("SELECT dealer_code, email, phone FROM dealer_data WHERE dealer_code = ? LIMIT 1");
+                $stmt->bind_param("s", $dealerCode);
+                $stmt->execute();
+                $result = $stmt->get_result();
+                if ($result->num_rows > 0) {
+                    $found = true;
+                    $row = $result->fetch_assoc();
+                    $resolvedEmail = $row['email'] ?? '';
+                    $resolvedPhone = $row['phone'] ?? '';
+                }
+                $stmt->close();
+            }
+
+            // Check dealer_data by email
             if (!$found && !empty($email)) {
-                $stmt = $conn->prepare("SELECT dealer_code, email FROM dealer_data WHERE email = ? LIMIT 1");
+                $stmt = $conn->prepare("SELECT dealer_code, email, phone FROM dealer_data WHERE email = ? LIMIT 1");
                 $stmt->bind_param("s", $email);
                 $stmt->execute();
                 $result = $stmt->get_result();
                 if ($result->num_rows > 0) {
                     $found = true;
+                    $row = $result->fetch_assoc();
+                    $resolvedEmail = $row['email'] ?? $email;
+                    $resolvedPhone = $row['phone'] ?? '';
                 }
                 $stmt->close();
             }
 
+            // Check dealer_data by phone
             if (!$found && !empty($phone)) {
-                $stmt = $conn->prepare("SELECT dealer_code, phone FROM dealer_data WHERE phone = ? LIMIT 1");
+                $stmt = $conn->prepare("SELECT dealer_code, email, phone FROM dealer_data WHERE phone = ? LIMIT 1");
                 $stmt->bind_param("s", $phone);
                 $stmt->execute();
                 $result = $stmt->get_result();
                 if ($result->num_rows > 0) {
                     $found = true;
+                    $row = $result->fetch_assoc();
+                    $resolvedEmail = $row['email'] ?? '';
+                    $resolvedPhone = $row['phone'] ?? $phone;
                 }
                 $stmt->close();
             }
@@ -78,14 +130,17 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                     `id` int NOT NULL AUTO_INCREMENT,
                     `email` varchar(100) DEFAULT NULL,
                     `phone` varchar(20) DEFAULT NULL,
+                    `dealer_code` varchar(50) DEFAULT NULL,
                     `reason` text DEFAULT NULL,
                     `status` varchar(20) NOT NULL DEFAULT 'pending',
                     `requested_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
                     PRIMARY KEY (`id`)
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-                $stmt = $conn->prepare("INSERT INTO deletion_requests (email, phone, reason) VALUES (?, ?, ?)");
-                $stmt->bind_param("sss", $email, $phone, $reason);
+                $logEmail = $resolvedEmail ?: $email;
+                $logPhone = $resolvedPhone ?: $phone;
+                $stmt = $conn->prepare("INSERT INTO deletion_requests (email, phone, dealer_code, reason) VALUES (?, ?, ?, ?)");
+                $stmt->bind_param("ssss", $logEmail, $logPhone, $dealerCode, $reason);
                 $stmt->execute();
                 $stmt->close();
 
@@ -104,27 +159,44 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 }
 
                 // Delete from dealer_data table
-                if (!empty($email)) {
-                    $stmt = $conn->prepare("DELETE FROM dealer_data WHERE email = ?");
-                    $stmt->bind_param("s", $email);
+                if (!empty($dealerCode)) {
+                    $stmt = $conn->prepare("DELETE FROM dealer_data WHERE dealer_code = ?");
+                    $stmt->bind_param("s", $dealerCode);
                     $stmt->execute();
                     $stmt->close();
                 }
-                if (!empty($phone)) {
+                if (!empty($resolvedEmail)) {
+                    $stmt = $conn->prepare("DELETE FROM dealer_data WHERE email = ?");
+                    $stmt->bind_param("s", $resolvedEmail);
+                    $stmt->execute();
+                    $stmt->close();
+                }
+                if (!empty($resolvedPhone)) {
                     $stmt = $conn->prepare("DELETE FROM dealer_data WHERE phone = ?");
-                    $stmt->bind_param("s", $phone);
+                    $stmt->bind_param("s", $resolvedPhone);
                     $stmt->execute();
                     $stmt->close();
                 }
 
                 $success = "Your account deletion request has been processed. Your account and associated data have been deleted. This may take up to 30 days to fully propagate across all systems.";
             } else {
-                $error = "No account found with the provided email or phone number. If you believe this is an error, please contact info.indexinformatics@gmail.com.";
+                $error = "No account found with the provided email, phone number, or dealer code. If you believe this is an error, please contact info.indexinformatics@gmail.com.";
             }
 
             $conn->close();
         }
     }
+}
+
+// ── JSON response for API calls ──────────────────────────────────
+if ($isJson) {
+    header('Content-Type: application/json');
+    if (!empty($success)) {
+        echo json_encode(['success' => true, 'message' => $success]);
+    } else {
+        echo json_encode(['success' => false, 'error' => $error]);
+    }
+    exit;
 }
 ?>
 <!DOCTYPE html>
@@ -132,7 +204,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Delete Account - Index Cloud</title>
+    <title>Account Deletion</title>
     <style>
         :root {
             --primary-color: #6C63FF;
@@ -411,8 +483,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 <body>
     <div class="container">
         <div class="header">
-            <h1>Index Cloud - Account Deletion</h1>
-            <p>Request deletion of your Index Cloud account and associated data</p>
+            <h1>Account Deletion</h1>
+            <p>Request deletion of your account and associated data</p>
         </div>
 
         <?php if (!empty($success)): ?>
@@ -424,6 +496,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 <p>If you have any further questions, contact us at<br>
                 <a href="mailto:info.indexinformatics@gmail.com">info.indexinformatics@gmail.com</a></p>
                 <a href="login_new.php" class="back-link">Back to Login</a>
+                <br>
+                <a href="privacy_policy_unified.php" class="privacy-link">Privacy Policy & Terms</a>
             </div>
         <?php else: ?>
 
@@ -447,20 +521,24 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 energy monitoring data, inverter settings, and any associated dealer/customer records.
             </div>
 
-            <form method="POST" id="deletionForm">
+            <form method="POST" id="deletionForm" action="">
                 <div class="form-group">
                     <label for="email">Registered Email Address</label>
                     <input type="email" id="email" name="email" placeholder="Enter your registered email"
-                           value="<?php echo htmlspecialchars($_POST['email'] ?? ''); ?>">
-                    <p class="hint">The email address you used to create your Index Cloud account</p>
+                           value="<?php echo htmlspecialchars($_POST['email'] ?? $prefillEmail); ?>">
+                    <p class="hint">The email address you used to create your account</p>
                 </div>
 
                 <div class="form-group">
                     <label for="phone">Or Registered Phone Number</label>
                     <input type="text" id="phone" name="phone" placeholder="Enter your registered phone number"
-                           value="<?php echo htmlspecialchars($_POST['phone'] ?? ''); ?>">
+                           value="<?php echo htmlspecialchars($_POST['phone'] ?? $prefillPhone); ?>">
                     <p class="hint">The phone number associated with your account</p>
                 </div>
+
+                <?php if (!empty($prefillDealerCode)): ?>
+                <input type="hidden" name="dealer_code" value="<?php echo htmlspecialchars($prefillDealerCode); ?>">
+                <?php endif; ?>
 
                 <div class="form-group">
                     <label for="reason">Reason for deletion (optional)</label>

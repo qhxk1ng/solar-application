@@ -474,6 +474,19 @@ if ($result && $result->num_rows === 1) {
 .agree-label a:hover {
   text-decoration: underline;
 }
+
+.delete-account-link, .privacy-link {
+  color: var(--dark-gray);
+  text-decoration: none;
+  font-size: 14px;
+  margin: 4px 0;
+  transition: color 0.2s;
+}
+
+.delete-account-link:hover, .privacy-link:hover {
+  color: var(--primary-color);
+  text-decoration: underline;
+}
 </style>
 
 
@@ -486,6 +499,8 @@ if ($result && $result->num_rows === 1) {
 
             <div class="footer">
                 <a href="account_deletion.php" class="delete-account-link">Delete Account</a>
+                <br>
+                <a href="privacy_policy_unified.php" class="privacy-link">Privacy Policy & Terms</a>
                 <br>
                 &copy; 2023 Index Informatics. All rights reserved.
             </div>
