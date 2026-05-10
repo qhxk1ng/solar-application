@@ -117,7 +117,12 @@
     <p>We may update this section from time to time. Users are advised to review it periodically.</p>
 
     <h2>10. Contact</h2>
+    <p><strong>Index Informatics Systems Pvt. Ltd.</strong><br>
+    HIG-25, Panampilly Nagar, Ernakulam, Kerala, India — 682036<br>
+    Email: <a href="mailto:support@indexinformatics.com">support@indexinformatics.com</a><br>
+    Phone: <a href="tel:+918086688188">+91-8086688188</a><br>
+    Website: <a href="https://indexinformatics.in">indexinformatics.in</a></p>
 
-    <p>For any privacy-related concerns, contact Index Informatics Systems Pvt. Ltd. through official communication channels listed on this website.</p>
+    <p><strong>Effective Date:</strong> May 10, 2026</p>
 </body>
 </html>

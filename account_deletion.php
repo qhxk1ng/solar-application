@@ -1,202 +1,218 @@
 <?php
 session_start();
+
+// ── Config ───────────────────────────────────────────────────────
+define('TWO_FACTOR_API_KEY', '52672d8c-26ec-11f1-bcb0-0200cd936042');
+define('BACKEND_API_URL',    'https://api.indexinformatics.in');
+define('SERVICE_DELETE_KEY', 'idx-svc-del-7f3a9b2e5c1d0f4g');
+define('OTP_EXPIRY_SECONDS', 600); // 10 minutes
+
+$step    = $_SESSION['deletion_step'] ?? 'enter_phone';
 $success = '';
-$error = '';
+$error   = '';
 
-// ── JSON API mode ────────────────────────────────────────────────
-$isJson = false;
-$inputData = [];
-if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    $contentType = $_SERVER['CONTENT_TYPE'] ?? '';
-    if (strpos($contentType, 'application/json') !== false) {
-        $isJson = true;
-        $raw = file_get_contents('php://input');
-        $inputData = json_decode($raw, true) ?? [];
+// ── Helpers ──────────────────────────────────────────────────────
+function normalisePhone(string $phone): string {
+    $digits = preg_replace('/[^0-9]/', '', $phone);
+    if (strlen($digits) === 10) $digits = '91' . $digits;
+    return $digits;
+}
+
+function sendOtp(string $phone): array {
+    $cleanPhone = normalisePhone($phone);
+    $apiKey     = TWO_FACTOR_API_KEY;
+    $template   = 'Forgot%20OTP';
+    $url        = "https://2factor.in/API/V1/{$apiKey}/SMS/{$cleanPhone}/AUTOGEN2/{$template}";
+    $ctx        = stream_context_create(['http' => ['timeout' => 10]]);
+    $raw        = @file_get_contents($url, false, $ctx);
+    if ($raw === false) return ['ok' => false, 'error' => 'OTP service unavailable. Please try again.'];
+    $data = json_decode($raw, true);
+    if (($data['Status'] ?? '') !== 'Success') {
+        return ['ok' => false, 'error' => 'Failed to send OTP. Check your phone number and try again.'];
     }
+    return ['ok' => true, 'otp' => $data['OTP']];
 }
 
-// Merge JSON input into POST so the same logic works for both
-if ($isJson && !empty($inputData)) {
-    $_POST = array_merge($_POST, $inputData);
+function deleteFromMysql(string $phone, string $email, string $dealerCode, string $reason): void {
+    $conn = new mysqli('192.168.1.10', 'admin', 'zeroday3259', 'dbsolar');
+    if ($conn->connect_error) return;
+
+    // Ensure audit table exists
+    $conn->query("CREATE TABLE IF NOT EXISTS `deletion_requests` (
+        `id` INT AUTO_INCREMENT PRIMARY KEY,
+        `email` VARCHAR(100), `phone` VARCHAR(20), `dealer_code` VARCHAR(50),
+        `reason` TEXT, `status` VARCHAR(20) NOT NULL DEFAULT 'done',
+        `requested_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+    $stmt = $conn->prepare("INSERT INTO deletion_requests (email, phone, dealer_code, reason) VALUES (?,?,?,?)");
+    $stmt->bind_param("ssss", $email, $phone, $dealerCode, $reason);
+    $stmt->execute(); $stmt->close();
+
+    if (!empty($phone)) {
+        $stmt = $conn->prepare("DELETE FROM users WHERE phone = ? OR username = ?");
+        $stmt->bind_param("ss", $phone, $phone); $stmt->execute(); $stmt->close();
+        $stmt = $conn->prepare("DELETE FROM dealer_data WHERE phone = ?");
+        $stmt->bind_param("s", $phone); $stmt->execute(); $stmt->close();
+    }
+    if (!empty($email)) {
+        $stmt = $conn->prepare("DELETE FROM users WHERE email = ?");
+        $stmt->bind_param("s", $email); $stmt->execute(); $stmt->close();
+        $stmt = $conn->prepare("DELETE FROM dealer_data WHERE email = ?");
+        $stmt->bind_param("s", $email); $stmt->execute(); $stmt->close();
+    }
+    if (!empty($dealerCode)) {
+        $stmt = $conn->prepare("DELETE FROM dealer_data WHERE dealer_code = ?");
+        $stmt->bind_param("s", $dealerCode); $stmt->execute(); $stmt->close();
+    }
+    $conn->close();
 }
 
-// Pre-fill from GET parameters when coming from an app WebView
-$prefillEmail = isset($_GET['email']) ? trim($_GET['email']) : '';
-$prefillPhone = isset($_GET['phone']) ? trim($_GET['phone']) : '';
+function deleteFromBackend(string $phone): void {
+    if (empty($phone)) return;
+    $url  = BACKEND_API_URL . '/api/users/account-by-phone';
+    $body = json_encode(['phone' => $phone]);
+    $opts = [
+        'http' => [
+            'method'  => 'DELETE',
+            'header'  => "Content-Type: application/json\r\nX-Service-Key: " . SERVICE_DELETE_KEY . "\r\n",
+            'content' => $body,
+            'timeout' => 10,
+            'ignore_errors' => true,
+        ]
+    ];
+    @file_get_contents($url, false, stream_context_create($opts));
+}
+
+// ── Pre-fill from URL params (app WebView) ────────────────────────
+$prefillPhone      = isset($_GET['phone'])       ? trim($_GET['phone'])       : '';
+$prefillEmail      = isset($_GET['email'])       ? trim($_GET['email'])       : '';
 $prefillDealerCode = isset($_GET['dealer_code']) ? trim($_GET['dealer_code']) : '';
 
-if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    $email = trim($_POST['email'] ?? '');
-    $phone = trim($_POST['phone'] ?? '');
-    $reason = trim($_POST['reason'] ?? '');
-    $confirm = isset($_POST['confirm_delete']);
-    $dealerCode = trim($_POST['dealer_code'] ?? '');
+// ── POST handling ────────────────────────────────────────────────
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $action = trim($_POST['action'] ?? '');
 
-    if (empty($email) && empty($phone) && empty($dealerCode)) {
-        $error = "Please provide your registered email, phone number, or dealer code.";
-    } elseif (!$confirm && !$isJson) {
-        $error = "You must confirm that you understand the deletion is permanent.";
-    } else {
-        $conn = new mysqli(
-            "192.168.1.10",
-            "admin",
-            "zeroday3259",
-            "dbsolar"
-        );
+    // ── STEP 1: Send OTP ─────────────────────────────────────────
+    if ($action === 'send_otp') {
+        $phone      = trim($_POST['phone'] ?? '');
+        $email      = trim($_POST['email'] ?? '');
+        $dealerCode = trim($_POST['dealer_code'] ?? '');
+        $reason     = trim($_POST['reason'] ?? '');
 
-        if ($conn->connect_error) {
-            $error = "Service temporarily unavailable. Please try again later or email info.indexinformatics@gmail.com.";
+        if (empty($phone) && empty($email)) {
+            $error = 'Please enter your registered phone number or email address.';
         } else {
-            $found = false;
-            $resolvedEmail = '';
-            $resolvedPhone = '';
+            // Determine a phone number to send OTP to
+            $sendToPhone = $phone;
 
-            // Check users table by email
-            if (!empty($email)) {
-                $stmt = $conn->prepare("SELECT id, username, email FROM users WHERE email = ? LIMIT 1");
-                $stmt->bind_param("s", $email);
-                $stmt->execute();
-                $result = $stmt->get_result();
-                if ($result->num_rows > 0) {
-                    $found = true;
-                    $row = $result->fetch_assoc();
-                    $resolvedEmail = $row['email'] ?? $email;
-                }
-                $stmt->close();
-            }
-
-            // Check users table by phone
-            if (!$found && !empty($phone)) {
-                $stmt = $conn->prepare("SELECT id, username, phone FROM users WHERE phone = ? OR username = ? LIMIT 1");
-                $stmt->bind_param("ss", $phone, $phone);
-                $stmt->execute();
-                $result = $stmt->get_result();
-                if ($result->num_rows > 0) {
-                    $found = true;
-                    $row = $result->fetch_assoc();
-                    $resolvedPhone = $row['phone'] ?? $phone;
-                }
-                $stmt->close();
-            }
-
-            // Check dealer_data by dealer_code first (for installer/manufacturer lookups)
-            if (!$found && !empty($dealerCode)) {
-                $stmt = $conn->prepare("SELECT dealer_code, email, phone FROM dealer_data WHERE dealer_code = ? LIMIT 1");
-                $stmt->bind_param("s", $dealerCode);
-                $stmt->execute();
-                $result = $stmt->get_result();
-                if ($result->num_rows > 0) {
-                    $found = true;
-                    $row = $result->fetch_assoc();
-                    $resolvedEmail = $row['email'] ?? '';
-                    $resolvedPhone = $row['phone'] ?? '';
-                }
-                $stmt->close();
-            }
-
-            // Check dealer_data by email
-            if (!$found && !empty($email)) {
-                $stmt = $conn->prepare("SELECT dealer_code, email, phone FROM dealer_data WHERE email = ? LIMIT 1");
-                $stmt->bind_param("s", $email);
-                $stmt->execute();
-                $result = $stmt->get_result();
-                if ($result->num_rows > 0) {
-                    $found = true;
-                    $row = $result->fetch_assoc();
-                    $resolvedEmail = $row['email'] ?? $email;
-                    $resolvedPhone = $row['phone'] ?? '';
-                }
-                $stmt->close();
-            }
-
-            // Check dealer_data by phone
-            if (!$found && !empty($phone)) {
-                $stmt = $conn->prepare("SELECT dealer_code, email, phone FROM dealer_data WHERE phone = ? LIMIT 1");
-                $stmt->bind_param("s", $phone);
-                $stmt->execute();
-                $result = $stmt->get_result();
-                if ($result->num_rows > 0) {
-                    $found = true;
-                    $row = $result->fetch_assoc();
-                    $resolvedEmail = $row['email'] ?? '';
-                    $resolvedPhone = $row['phone'] ?? $phone;
-                }
-                $stmt->close();
-            }
-
-            if ($found) {
-                // Log the deletion request
-                $conn->query("CREATE TABLE IF NOT EXISTS `deletion_requests` (
-                    `id` int NOT NULL AUTO_INCREMENT,
-                    `email` varchar(100) DEFAULT NULL,
-                    `phone` varchar(20) DEFAULT NULL,
-                    `dealer_code` varchar(50) DEFAULT NULL,
-                    `reason` text DEFAULT NULL,
-                    `status` varchar(20) NOT NULL DEFAULT 'pending',
-                    `requested_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                    PRIMARY KEY (`id`)
-                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
-
-                $logEmail = $resolvedEmail ?: $email;
-                $logPhone = $resolvedPhone ?: $phone;
-                $stmt = $conn->prepare("INSERT INTO deletion_requests (email, phone, dealer_code, reason) VALUES (?, ?, ?, ?)");
-                $stmt->bind_param("ssss", $logEmail, $logPhone, $dealerCode, $reason);
-                $stmt->execute();
-                $stmt->close();
-
-                // Delete from users table
-                if (!empty($email)) {
-                    $stmt = $conn->prepare("DELETE FROM users WHERE email = ?");
+            // If only email provided, try to look up phone from DB
+            if (empty($sendToPhone) && !empty($email)) {
+                $conn = new mysqli('192.168.1.10', 'admin', 'zeroday3259', 'dbsolar');
+                if (!$conn->connect_error) {
+                    $stmt = $conn->prepare("SELECT phone FROM users WHERE email = ? LIMIT 1");
                     $stmt->bind_param("s", $email);
                     $stmt->execute();
+                    $row = $stmt->get_result()->fetch_assoc();
+                    if ($row) $sendToPhone = $row['phone'] ?? '';
                     $stmt->close();
+                    if (empty($sendToPhone)) {
+                        $stmt = $conn->prepare("SELECT phone FROM dealer_data WHERE email = ? LIMIT 1");
+                        $stmt->bind_param("s", $email);
+                        $stmt->execute();
+                        $row = $stmt->get_result()->fetch_assoc();
+                        if ($row) $sendToPhone = $row['phone'] ?? '';
+                        $stmt->close();
+                    }
+                    $conn->close();
                 }
-                if (!empty($phone)) {
-                    $stmt = $conn->prepare("DELETE FROM users WHERE phone = ? OR username = ?");
-                    $stmt->bind_param("ss", $phone, $phone);
-                    $stmt->execute();
-                    $stmt->close();
-                }
-
-                // Delete from dealer_data table
-                if (!empty($dealerCode)) {
-                    $stmt = $conn->prepare("DELETE FROM dealer_data WHERE dealer_code = ?");
-                    $stmt->bind_param("s", $dealerCode);
-                    $stmt->execute();
-                    $stmt->close();
-                }
-                if (!empty($resolvedEmail)) {
-                    $stmt = $conn->prepare("DELETE FROM dealer_data WHERE email = ?");
-                    $stmt->bind_param("s", $resolvedEmail);
-                    $stmt->execute();
-                    $stmt->close();
-                }
-                if (!empty($resolvedPhone)) {
-                    $stmt = $conn->prepare("DELETE FROM dealer_data WHERE phone = ?");
-                    $stmt->bind_param("s", $resolvedPhone);
-                    $stmt->execute();
-                    $stmt->close();
-                }
-
-                $success = "Your account deletion request has been processed. Your account and associated data have been deleted. This may take up to 30 days to fully propagate across all systems.";
-            } else {
-                $error = "No account found with the provided email, phone number, or dealer code. If you believe this is an error, please contact info.indexinformatics@gmail.com.";
             }
 
-            $conn->close();
+            if (empty($sendToPhone)) {
+                $error = 'No phone number found for this account. Please enter your registered phone number directly.';
+            } else {
+                $result = sendOtp($sendToPhone);
+                if (!$result['ok']) {
+                    $error = $result['error'];
+                } else {
+                    $_SESSION['deletion_step']       = 'verify_otp';
+                    $_SESSION['deletion_otp']        = $result['otp'];
+                    $_SESSION['deletion_otp_time']   = time();
+                    $_SESSION['deletion_phone']      = $phone;
+                    $_SESSION['deletion_email']      = $email;
+                    $_SESSION['deletion_dealer']     = $dealerCode;
+                    $_SESSION['deletion_reason']     = $reason;
+                    $_SESSION['deletion_send_phone'] = $sendToPhone;
+                    $step = 'verify_otp';
+                }
+            }
         }
     }
-}
 
-// ── JSON response for API calls ──────────────────────────────────
-if ($isJson) {
-    header('Content-Type: application/json');
-    if (!empty($success)) {
-        echo json_encode(['success' => true, 'message' => $success]);
-    } else {
-        echo json_encode(['success' => false, 'error' => $error]);
+    // ── STEP 2: Verify OTP ───────────────────────────────────────
+    elseif ($action === 'verify_otp') {
+        $enteredOtp = trim($_POST['otp'] ?? '');
+
+        if (empty($enteredOtp)) {
+            $error = 'Please enter the OTP sent to your phone.';
+            $step  = 'verify_otp';
+        } elseif (empty($_SESSION['deletion_otp'])) {
+            $error = 'Session expired. Please start again.';
+            $step  = 'enter_phone';
+            session_unset();
+        } elseif (time() - ($_SESSION['deletion_otp_time'] ?? 0) > OTP_EXPIRY_SECONDS) {
+            $error = 'OTP has expired (10 min). Please request a new one.';
+            $step  = 'enter_phone';
+            session_unset();
+        } elseif ($enteredOtp !== (string)$_SESSION['deletion_otp']) {
+            $error = 'Incorrect OTP. Please try again.';
+            $step  = 'verify_otp';
+        } else {
+            // OTP verified — perform deletion
+            $phone      = $_SESSION['deletion_phone']  ?? '';
+            $email      = $_SESSION['deletion_email']  ?? '';
+            $dealerCode = $_SESSION['deletion_dealer'] ?? '';
+            $reason     = $_SESSION['deletion_reason'] ?? '';
+
+            deleteFromMysql($phone, $email, $dealerCode, $reason);
+            deleteFromBackend($phone);
+
+            session_unset();
+            session_destroy();
+            $success = 'Your account has been successfully deleted. All personal data, plant history, and settings have been permanently removed.';
+            $step    = 'done';
+        }
     }
-    exit;
+
+    // ── Resend OTP ───────────────────────────────────────────────
+    elseif ($action === 'resend_otp') {
+        $sendToPhone = $_SESSION['deletion_send_phone'] ?? '';
+        if (empty($sendToPhone)) {
+            $error = 'Session expired. Please start again.';
+            $step  = 'enter_phone';
+            session_unset();
+        } else {
+            $result = sendOtp($sendToPhone);
+            if (!$result['ok']) {
+                $error = $result['error'];
+                $step  = 'verify_otp';
+            } else {
+                $_SESSION['deletion_otp']      = $result['otp'];
+                $_SESSION['deletion_otp_time'] = time();
+                $step = 'verify_otp';
+                $error = ''; // will show info below
+            }
+        }
+    }
+} else {
+    // GET: reset session if starting fresh (but keep step if already in flow)
+    if (!empty($prefillPhone) || !empty($prefillEmail)) {
+        // App launched page — reset any stale session
+        if (!in_array($step, ['verify_otp'])) {
+            session_unset();
+            $step = 'enter_phone';
+        }
+    }
 }
 ?>
 <!DOCTYPE html>
@@ -204,400 +220,319 @@ if ($isJson) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Account Deletion</title>
+    <title>Delete Account — Index</title>
     <style>
-        :root {
-            --primary-color: #6C63FF;
-            --text-color: #2D3748;
-            --light-gray: #F7FAFC;
-            --gray: #E2E8F0;
-            --dark-gray: #718096;
-            --error-color: #E53E3E;
-            --success-color: #38A169;
-            --warning-color: #DD6B20;
-        }
-
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-            font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
-        }
-
+        *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
         body {
-            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
-            color: var(--text-color);
+            font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, #f0f4ff 0%, #dce6f5 100%);
             min-height: 100vh;
             display: flex;
             justify-content: center;
             align-items: center;
             padding: 20px;
-            animation: fadeIn 0.6s ease-in;
         }
-
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(10px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-
-        .container {
-            background: rgba(255, 255, 255, 0.85);
-            backdrop-filter: blur(20px);
-            -webkit-backdrop-filter: blur(20px);
-            border: 1px solid rgba(255, 255, 255, 0.4);
+        .card {
+            background: #fff;
             border-radius: 20px;
-            padding: 40px;
-            box-shadow: 0 8px 32px rgba(31, 38, 135, 0.15);
+            box-shadow: 0 8px 40px rgba(0,0,0,.1);
             width: 100%;
-            max-width: 540px;
+            max-width: 480px;
+            overflow: hidden;
+            animation: rise .4s ease;
         }
+        @keyframes rise { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:none} }
 
-        .header {
-            text-align: center;
-            margin-bottom: 32px;
+        /* Step indicator */
+        .steps {
+            display: flex;
+            background: #f8fafc;
+            border-bottom: 1px solid #eef0f4;
+            padding: 14px 24px;
+            gap: 8px;
+            align-items: center;
         }
-
-        .header h1 {
-            font-size: 24px;
-            font-weight: 700;
-            color: var(--primary-color);
-            margin-bottom: 8px;
+        .step {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            color: #94a3b8;
         }
+        .step.active { color: #e53e3e; }
+        .step.done   { color: #38a169; }
+        .step-dot {
+            width: 22px; height: 22px;
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 11px; font-weight: 700;
+            background: #e2e8f0; color: #94a3b8;
+        }
+        .step.active .step-dot { background: #e53e3e; color: #fff; }
+        .step.done   .step-dot { background: #38a169; color: #fff; }
+        .step-sep { flex: 1; height: 2px; background: #e2e8f0; border-radius: 2px; }
+        .step.done + .step-sep { background: #38a169; }
 
-        .header p {
-            color: var(--dark-gray);
-            font-size: 15px;
+        /* Body */
+        .body { padding: 28px 28px 24px; }
+        h2 { font-size: 20px; font-weight: 700; color: #1a202c; margin-bottom: 6px; }
+        .subtitle { font-size: 13px; color: #718096; margin-bottom: 20px; line-height: 1.5; }
+
+        /* Alerts */
+        .alert {
+            border-radius: 10px;
+            padding: 13px 16px;
+            font-size: 13px;
+            margin-bottom: 18px;
             line-height: 1.5;
         }
+        .alert-error   { background:#fff5f5; border:1px solid #fed7d7; color:#742a2a; border-left:4px solid #e53e3e; }
+        .alert-warning { background:#fffbeb; border:1px solid #fde68a; color:#713f12; border-left:4px solid #f59e0b; }
+        .alert-success { background:#f0fff4; border:1px solid #c6f6d5; color:#22543d; border-left:4px solid #38a169; text-align:center; }
+        .alert-info    { background:#ebf8ff; border:1px solid #bee3f8; color:#2a4365; border-left:4px solid #3182ce; }
 
-        .warning-box {
-            background: #FFF5F5;
-            border: 1px solid #FED7D7;
-            border-left: 4px solid var(--error-color);
-            border-radius: 8px;
-            padding: 16px;
-            margin-bottom: 24px;
-        }
-
-        .warning-box h3 {
-            color: var(--error-color);
-            font-size: 14px;
-            margin-bottom: 8px;
-        }
-
-        .warning-box ul {
-            margin: 0;
-            padding-left: 20px;
-            font-size: 13px;
-            color: #742A2A;
-            line-height: 1.8;
-        }
-
-        .info-box {
-            background: #EBF8FF;
-            border: 1px solid #BEE3F8;
-            border-left: 4px solid #3182CE;
-            border-radius: 8px;
-            padding: 16px;
-            margin-bottom: 24px;
-            font-size: 13px;
-            color: #2A4365;
-            line-height: 1.6;
-        }
-
-        .form-group {
-            margin-bottom: 20px;
-        }
-
-        .form-group label {
-            display: block;
-            font-weight: 600;
-            margin-bottom: 8px;
-            font-size: 14px;
-        }
-
-        .form-group input,
-        .form-group textarea,
-        .form-group select {
+        /* Form elements */
+        .field { margin-bottom: 16px; }
+        .field label { display:block; font-size:13px; font-weight:600; color:#374151; margin-bottom:6px; }
+        .field input, .field textarea {
             width: 100%;
-            padding: 12px 16px;
-            border: 1px solid var(--gray);
+            padding: 11px 14px;
+            border: 1.5px solid #e2e8f0;
             border-radius: 10px;
             font-size: 15px;
-            background: rgba(255, 255, 255, 0.6);
-            transition: all 0.3s ease;
-        }
-
-        .form-group input:focus,
-        .form-group textarea:focus {
+            color: #1a202c;
+            background: #f8fafc;
+            transition: border-color .2s;
             outline: none;
-            border-color: var(--primary-color);
-            box-shadow: 0 0 0 3px rgba(108, 99, 255, 0.1);
         }
-
-        .form-group textarea {
-            resize: vertical;
-            min-height: 80px;
+        .field input:focus, .field textarea:focus {
+            border-color: #667eea;
+            background: #fff;
+            box-shadow: 0 0 0 3px rgba(102,126,234,.1);
         }
+        .field textarea { resize:vertical; min-height:72px; }
+        .field .hint { font-size:11.5px; color:#94a3b8; margin-top:4px; }
 
-        .form-group .hint {
-            font-size: 12px;
-            color: var(--dark-gray);
-            margin-top: 4px;
-        }
-
-        .checkbox-group {
-            display: flex;
-            align-items: flex-start;
-            gap: 10px;
-            margin-bottom: 24px;
-            padding: 14px;
-            background: #FFFAF0;
-            border: 1px solid #FEEBC8;
-            border-radius: 8px;
-        }
-
-        .checkbox-group input[type="checkbox"] {
-            margin-top: 3px;
-            width: 18px;
-            height: 18px;
-            flex-shrink: 0;
-            accent-color: var(--error-color);
-        }
-
-        .checkbox-group label {
-            font-size: 13px;
-            color: #744210;
-            line-height: 1.5;
-            cursor: pointer;
-        }
-
-        .btn-delete {
+        /* OTP big input */
+        .otp-input {
             width: 100%;
-            padding: 14px;
-            background-color: var(--error-color);
-            color: white;
+            padding: 16px;
+            border: 2px solid #e2e8f0;
+            border-radius: 12px;
+            font-size: 28px;
+            font-weight: 700;
+            letter-spacing: 12px;
+            text-align: center;
+            color: #1a202c;
+            background: #f8fafc;
+            outline: none;
+            transition: border-color .2s;
+        }
+        .otp-input:focus { border-color: #e53e3e; background:#fff; box-shadow: 0 0 0 3px rgba(229,62,62,.1); }
+
+        /* Buttons */
+        .btn {
+            width: 100%;
+            padding: 13px;
             border: none;
             border-radius: 10px;
-            font-size: 16px;
+            font-size: 15px;
             font-weight: 600;
             cursor: pointer;
-            transition: all 0.3s ease;
+            transition: all .2s;
+            margin-top: 4px;
         }
-
-        .btn-delete:hover {
-            background-color: #C53030;
-            transform: translateY(-1px);
-            box-shadow: 0 4px 12px rgba(229, 62, 62, 0.3);
+        .btn-primary { background: #e53e3e; color: #fff; }
+        .btn-primary:hover { background: #c53030; box-shadow: 0 4px 12px rgba(229,62,62,.35); transform: translateY(-1px); }
+        .btn-primary:active { transform: none; }
+        .btn-ghost {
+            background: none;
+            color: #667eea;
+            font-size: 13px;
+            padding: 8px;
+            margin-top: 10px;
+            width: auto;
         }
+        .btn-ghost:hover { text-decoration: underline; }
 
-        .btn-delete:disabled {
-            opacity: 0.5;
-            cursor: not-allowed;
-            transform: none;
-            box-shadow: none;
-        }
-
-        .success-message {
-            background: #F0FFF4;
-            border: 1px solid #C6F6D5;
-            border-left: 4px solid var(--success-color);
-            border-radius: 8px;
-            padding: 20px;
-            margin-bottom: 20px;
+        /* OTP sent info */
+        .otp-info {
+            background: #f0fff4;
+            border-radius: 10px;
+            padding: 12px 16px;
+            font-size: 13px;
+            color: #276749;
+            margin-bottom: 18px;
             text-align: center;
         }
 
-        .success-message h3 {
-            color: var(--success-color);
-            margin-bottom: 8px;
+        /* Success icon */
+        .success-icon {
+            text-align: center;
+            margin-bottom: 14px;
+            font-size: 52px;
+            line-height: 1;
         }
 
-        .success-message p {
-            font-size: 14px;
-            color: #276749;
-            line-height: 1.6;
-        }
-
-        .error-message {
-            background: #FFF5F5;
-            border: 1px solid #FED7D7;
-            border-left: 4px solid var(--error-color);
-            border-radius: 8px;
-            padding: 16px;
-            margin-bottom: 20px;
-            font-size: 14px;
-            color: #742A2A;
-        }
-
+        /* Footer */
         .footer {
             text-align: center;
-            margin-top: 24px;
-            font-size: 13px;
-            color: var(--dark-gray);
-            line-height: 1.6;
-        }
-
-        .footer a {
-            color: var(--primary-color);
-            text-decoration: none;
-        }
-
-        .footer a:hover {
-            text-decoration: underline;
-        }
-
-        .back-link {
-            display: inline-block;
-            margin-top: 16px;
-            color: var(--primary-color);
-            text-decoration: none;
-            font-size: 14px;
-            font-weight: 500;
-        }
-
-        .back-link:hover {
-            text-decoration: underline;
-        }
-
-        .company-info {
-            text-align: center;
-            margin-top: 20px;
-            padding-top: 20px;
-            border-top: 1px solid var(--gray);
+            padding: 16px 28px 20px;
+            border-top: 1px solid #f0f4f8;
             font-size: 12px;
-            color: var(--dark-gray);
+            color: #94a3b8;
             line-height: 1.8;
         }
+        .footer a { color: #667eea; text-decoration: none; }
+        .footer a:hover { text-decoration: underline; }
 
         @media (max-width: 480px) {
-            .container {
-                padding: 24px;
-            }
-            .header h1 {
-                font-size: 20px;
-            }
+            .body { padding: 20px; }
+            .otp-input { font-size: 22px; letter-spacing: 8px; }
         }
     </style>
 </head>
 <body>
-    <div class="container">
-        <div class="header">
-            <h1>Account Deletion</h1>
-            <p>Request deletion of your account and associated data</p>
-        </div>
+<div class="card">
 
-        <?php if (!empty($success)): ?>
-            <div class="success-message">
-                <h3>Account Deleted Successfully</h3>
-                <p><?php echo htmlspecialchars($success); ?></p>
-            </div>
-            <div class="footer">
-                <p>If you have any further questions, contact us at<br>
-                <a href="mailto:info.indexinformatics@gmail.com">info.indexinformatics@gmail.com</a></p>
-                <a href="login_new.php" class="back-link">Back to Login</a>
-                <br>
-                <a href="privacy_policy_unified.php" class="privacy-link">Privacy Policy & Terms</a>
-            </div>
-        <?php else: ?>
+    <?php
+    // Determine step index for indicator
+    $stepIdx = match($step) { 'enter_phone' => 1, 'verify_otp' => 2, 'done' => 3, default => 1 };
+    $s = fn(int $n, string $label) =>
+        '<div class="step ' . ($stepIdx > $n ? 'done' : ($stepIdx === $n ? 'active' : '')) . '">'
+        . '<div class="step-dot">' . ($stepIdx > $n ? '✓' : $n) . '</div>'
+        . '<span>' . $label . '</span></div>';
+    ?>
+    <div class="steps">
+        <?= $s(1, 'Identify') ?>
+        <div class="step-sep <?= $stepIdx >= 2 ? 'done' : '' ?>"></div>
+        <?= $s(2, 'Verify OTP') ?>
+        <div class="step-sep <?= $stepIdx >= 3 ? 'done' : '' ?>"></div>
+        <?= $s(3, 'Deleted') ?>
+    </div>
 
-            <?php if (!empty($error)): ?>
-                <div class="error-message"><?php echo htmlspecialchars($error); ?></div>
-            <?php endif; ?>
+    <div class="body">
 
-            <div class="warning-box">
-                <h3>Before you proceed, please note:</h3>
-                <ul>
-                    <li>Your account will be permanently deleted</li>
-                    <li>All your plant data, monitoring history, and settings will be removed</li>
-                    <li>This action cannot be undone</li>
-                    <li>Deletion will be completed within 30 days</li>
-                </ul>
-            </div>
+        <?php if (!empty($error)): ?>
+            <div class="alert alert-error"><?= htmlspecialchars($error) ?></div>
+        <?php endif; ?>
 
-            <div class="info-box">
-                <strong>What data will be deleted:</strong><br>
-                Account information (email, phone, password), plant configurations, 
-                energy monitoring data, inverter settings, and any associated dealer/customer records.
+        <?php /* ── STEP 1: Enter phone ── */ if ($step === 'enter_phone'): ?>
+
+            <h2>Delete Account</h2>
+            <p class="subtitle">Enter your registered phone number. We'll send an OTP to confirm it's you before deleting anything.</p>
+
+            <div class="alert alert-warning">
+                <strong>⚠ This is irreversible.</strong> All data including plant history, inverter settings, and personal information will be permanently removed.
             </div>
 
-            <form method="POST" id="deletionForm" action="">
-                <div class="form-group">
-                    <label for="email">Registered Email Address</label>
-                    <input type="email" id="email" name="email" placeholder="Enter your registered email"
-                           value="<?php echo htmlspecialchars($_POST['email'] ?? $prefillEmail); ?>">
-                    <p class="hint">The email address you used to create your account</p>
+            <form method="POST">
+                <input type="hidden" name="action" value="send_otp">
+
+                <div class="field">
+                    <label for="phone">Registered Phone Number</label>
+                    <input type="tel" id="phone" name="phone" placeholder="e.g. 9349299199"
+                           value="<?= htmlspecialchars($prefillPhone ?: ($_POST['phone'] ?? '')) ?>"
+                           autocomplete="tel" required>
+                    <p class="hint">Include country code if needed (e.g. +91 for India)</p>
                 </div>
 
-                <div class="form-group">
-                    <label for="phone">Or Registered Phone Number</label>
-                    <input type="text" id="phone" name="phone" placeholder="Enter your registered phone number"
-                           value="<?php echo htmlspecialchars($_POST['phone'] ?? $prefillPhone); ?>">
-                    <p class="hint">The phone number associated with your account</p>
+                <?php if (empty($prefillPhone)): ?>
+                <div class="field">
+                    <label for="email">Or Registered Email (optional)</label>
+                    <input type="email" id="email" name="email" placeholder="your@email.com"
+                           value="<?= htmlspecialchars($prefillEmail ?: ($_POST['email'] ?? '')) ?>">
                 </div>
-
-                <?php if (!empty($prefillDealerCode)): ?>
-                <input type="hidden" name="dealer_code" value="<?php echo htmlspecialchars($prefillDealerCode); ?>">
+                <?php else: ?>
+                <input type="hidden" name="email" value="<?= htmlspecialchars($prefillEmail) ?>">
                 <?php endif; ?>
 
-                <div class="form-group">
-                    <label for="reason">Reason for deletion (optional)</label>
-                    <textarea id="reason" name="reason" placeholder="Help us improve by sharing why you're leaving"><?php echo htmlspecialchars($_POST['reason'] ?? ''); ?></textarea>
+                <?php if (!empty($prefillDealerCode)): ?>
+                <input type="hidden" name="dealer_code" value="<?= htmlspecialchars($prefillDealerCode) ?>">
+                <?php endif; ?>
+
+                <div class="field">
+                    <label for="reason">Reason (optional)</label>
+                    <textarea id="reason" name="reason" placeholder="Help us improve…"><?= htmlspecialchars($_POST['reason'] ?? '') ?></textarea>
                 </div>
 
-                <div class="checkbox-group">
-                    <input type="checkbox" id="confirm_delete" name="confirm_delete" required>
-                    <label for="confirm_delete">
-                        I understand that deleting my account is <strong>permanent and irreversible</strong>. 
-                        All my data including plant monitoring history, settings, and personal information will be removed.
-                    </label>
-                </div>
-
-                <button type="submit" class="btn-delete" id="deleteBtn" disabled>Delete My Account</button>
+                <button type="submit" class="btn btn-primary">Send OTP →</button>
             </form>
 
-            <div class="footer">
-                <p>Need help? Contact us at 
-                <a href="mailto:info.indexinformatics@gmail.com">info.indexinformatics@gmail.com</a>
-                or call <a href="tel:+918714137672">+91-87141-37672</a></p>
-                <a href="login_new.php" class="back-link">Back to Login</a>
+        <?php /* ── STEP 2: Verify OTP ── */ elseif ($step === 'verify_otp'): ?>
+
+            <h2>Verify OTP</h2>
+            <?php
+            $maskedPhone = '';
+            if (!empty($_SESSION['deletion_send_phone'])) {
+                $sp = normalisePhone($_SESSION['deletion_send_phone']);
+                $maskedPhone = substr($sp, 0, 2) . str_repeat('*', max(0, strlen($sp) - 4)) . substr($sp, -2);
+            }
+            ?>
+            <p class="subtitle">A 6-digit OTP has been sent to <strong><?= htmlspecialchars($maskedPhone ?: 'your phone') ?></strong>. It expires in 10 minutes.</p>
+
+            <?php if (empty($error)): ?>
+            <div class="otp-info">✉ OTP sent — check your SMS inbox</div>
+            <?php endif; ?>
+
+            <form method="POST">
+                <input type="hidden" name="action" value="verify_otp">
+                <div class="field">
+                    <label for="otp">Enter OTP</label>
+                    <input type="number" id="otp" name="otp" class="otp-input"
+                           placeholder="——————" maxlength="6" autocomplete="one-time-code"
+                           inputmode="numeric" required autofocus>
+                </div>
+                <button type="submit" class="btn btn-primary">Verify &amp; Delete Account</button>
+            </form>
+
+            <form method="POST" style="text-align:center;">
+                <input type="hidden" name="action" value="resend_otp">
+                <button type="submit" class="btn btn-ghost">Resend OTP</button>
+            </form>
+
+            <form method="GET" style="text-align:center;">
+                <?php if (!empty($prefillPhone)): ?><input type="hidden" name="phone" value="<?= htmlspecialchars($prefillPhone) ?>"><?php endif; ?>
+                <?php if (!empty($prefillEmail)): ?><input type="hidden" name="email" value="<?= htmlspecialchars($prefillEmail) ?>"><?php endif; ?>
+                <button type="submit" class="btn btn-ghost" style="color:#718096;">← Start over</button>
+            </form>
+
+        <?php /* ── STEP 3: Done ── */ elseif ($step === 'done'): ?>
+
+            <div class="success-icon">🗑️</div>
+            <div class="alert alert-success">
+                <strong>Account Deleted</strong><br>
+                <?= htmlspecialchars($success) ?>
             </div>
+            <p style="font-size:13px;color:#718096;text-align:center;line-height:1.6;">
+                You can close this page now. If you have any questions, contact<br>
+                <a href="mailto:support@indexinformatics.com" style="color:#667eea;">support@indexinformatics.com</a>
+            </p>
 
         <?php endif; ?>
 
-        <div class="company-info">
-            Index Informatics Systems Pvt. Ltd.<br>
-            HIG-25, Panampilly Nagar, Ernakulam, Kerala, India — 682036
-        </div>
+    </div><!-- /.body -->
+
+    <div class="footer">
+        Index Informatics Systems Pvt. Ltd. &nbsp;·&nbsp;
+        <a href="mailto:support@indexinformatics.com">support@indexinformatics.com</a> &nbsp;·&nbsp;
+        <a href="tel:+918086688188">+91-8086688188</a>
     </div>
 
-    <script>
-        const checkbox = document.getElementById('confirm_delete');
-        const deleteBtn = document.getElementById('deleteBtn');
-
-        if (checkbox && deleteBtn) {
-            checkbox.addEventListener('change', function() {
-                deleteBtn.disabled = !this.checked;
-            });
-        }
-
-        const form = document.getElementById('deletionForm');
-        if (form) {
-            form.addEventListener('submit', function(e) {
-                const email = document.getElementById('email').value.trim();
-                const phone = document.getElementById('phone').value.trim();
-
-                if (!email && !phone) {
-                    e.preventDefault();
-                    alert('Please provide either your registered email or phone number.');
-                    return;
-                }
-
-                if (!confirm('Are you sure you want to permanently delete your account? This action cannot be undone.')) {
-                    e.preventDefault();
-                }
-            });
-        }
+</div><!-- /.card -->
+<script>
+    // Auto-format OTP input: digits only, max 6
+    const otpEl = document.getElementById('otp');
+    if (otpEl) {
+        otpEl.addEventListener('input', function() {
+            this.value = this.value.replace(/\D/g, '').slice(0, 6);
+        });
+        // Auto-submit when 6 digits entered
+        otpEl.addEventListener('input', function() {
+            if (this.value.length === 6) this.closest('form').submit();
+        });
+    }
     </script>
 </body>
 </html>

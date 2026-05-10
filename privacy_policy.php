@@ -31,13 +31,13 @@
 
     <p>This Privacy Policy explains how Index Informatics Systems Pvt. Ltd. ("Index, "we", "us", "our") collects, uses, shares, and protects personal information when you use the Index Cloud mobile apps (Android/iOS) and web app (together, the "Services"). This Policy applies to users in India only.</p>
 
-    <p>If you have questions, contact us at <a href="mailto:info.indexinformatics@gmail.com">info.indexinformatics@gmail.com</a> or see Contact Us below.</p>
+    <p>If you have questions, contact us at <a href="mailto:support@indexinformatics.com">support@indexinformatics.com</a> or see Contact Us below.</p>
 
     <h3>1) Who we are</h3>
     <p><strong>Entity:</strong> Index Informatics Systems Pvt. Ltd.</p>
     <p><strong>Registered address:</strong> HIG-25, Panampilly Nagar, Ernakulam, Kerala, India, 682036</p>
-    <p><strong>Support / Privacy email:</strong> <a href="mailto:info.indexinformatics@gmail.com">info.indexinformatics@gmail.com</a></p>
-    <p><strong>Phone:</strong> +91-87141-37672</p>
+    <p><strong>Support / Privacy email:</strong> <a href="mailto:support@indexinformatics.com">support@indexinformatics.com</a></p>
+    <p><strong>Phone:</strong> +91-8086688188</p>
     <p><strong>Data Protection Officer (DPO):</strong> Abraham Benny — <a href="mailto:abrahambennyy@gmail.com">abrahambennyy@gmail.com</a></p>
 
     <h3>2) What we do</h3>
@@ -125,7 +125,7 @@
         <li>Restrict/ object to certain processing</li>
         <li>Port your data (export)</li>
     </ul>
-    <p><strong>How to exercise:</strong> in-app My → Account Info / Account & Security → Cancel Account (where available) or email <a href="mailto:info.indexinformatics@gmail.com">info.indexinformatics@gmail.com</a>. We aim to respond promptly and within applicable statutory timelines.</p>
+    <p><strong>How to exercise:</strong> in-app My → Account Info / Account & Security → Cancel Account (where available) or email <a href="mailto:support@indexinformatics.com">support@indexinformatics.com</a>. We aim to respond promptly and within applicable statutory timelines.</p>
 
     <h3>13) Children's data</h3>
     <p>The Services are for users 14+.</p>
@@ -139,8 +139,8 @@
     <h3>15) Contact Us</h3>
     <p>Index Informatics Systems Pvt. Ltd.<br>
     HIG-25, Panampilly Nagar, Ernakulam, Kerala, India — 682036<br>
-    Email: <a href="mailto:info.indexinformatics@gmail.com">info.indexinformatics@gmail.com</a><br>
-    Phone: +91-87141-37672<br>
+    Email: <a href="mailto:support@indexinformatics.com">support@indexinformatics.com</a><br>
+    Phone: +91-8086688188<br>
     In-app: Support/Feedback</p>
 
     <h2>Cookies Policy — Index Cloud (India)</h2>
@@ -159,7 +159,7 @@
     <p>On first visit, you'll see a consent banner allowing you to Accept all, Reject non-essential, or Manage preferences. You can also clear or block cookies in your browser settings; essential features may not work without strictly necessary cookies.</p>
 
     <h3>Contact</h3>
-    <p>Questions about cookies? <a href="mailto:info.indexinformatics@gmail.com">info.indexinformatics@gmail.com</a></p>
+    <p>Questions about cookies? <a href="mailto:support@indexinformatics.com">support@indexinformatics.com</a></p>
 
     <p>If you have any questions about this Privacy Policy, please contact us.</p>
 </body>

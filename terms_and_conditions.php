@@ -83,8 +83,8 @@
 
     <h3>12. Problems & support (Contact us)</h3>
     <p>If you experience any issue with the Services, please contact us so we can help resolve it:</p>
-    <p>Email: <a href="mailto:info.indexinformatics@gmail.com">info.indexinformatics@gmail.com</a><br>
-    Phone: +91-87141-37672<br>
+    <p>Email: <a href="mailto:support@indexinformatics.com">support@indexinformatics.com</a><br>
+    Phone: +91-8086688188<br>
     In-app: Support / Feedback<br>
     Address: Index Informatics Systems Pvt. Ltd., HIG-25, Panampilly Nagar, Ernakulam, Kerala, India — 682036</p>
     <p>We will work with you in good faith to address and resolve concerns. This section replaces any compensation, indemnity, or court/jurisdiction provisions.</p>
@@ -100,8 +100,8 @@
     <h3>15. Contact</h3>
     <p>Index Informatics Systems Pvt. Ltd.<br>
     HIG-25, Panampilly Nagar, Ernakulam, Kerala, India — 682036<br>
-    Email: <a href="mailto:info.indexinformatics@gmail.com">info.indexinformatics@gmail.com</a><br>
-    Phone: +91-87141-37672<br>
+    Email: <a href="mailto:support@indexinformatics.com">support@indexinformatics.com</a><br>
+    Phone: +91-8086688188<br>
     In-app: Support / Feedback</p>
 
     <p>If you have any questions about these Terms and Conditions, please contact us.</p>
