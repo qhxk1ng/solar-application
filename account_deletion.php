@@ -33,43 +33,52 @@ function sendOtp(string $phone): array {
     return ['ok' => true, 'otp' => $data['OTP']];
 }
 
-function deleteFromMysql(string $phone, string $email, string $dealerCode, string $reason): void {
+function deleteFromMysql(string $phone, string $email, string $dealerCode, string $reason): bool {
     $conn = new mysqli('192.168.1.10', 'admin', 'zeroday3259', 'dbsolar');
-    if ($conn->connect_error) return;
+    if ($conn->connect_error) return false;
 
-    // Ensure audit table exists
-    $conn->query("CREATE TABLE IF NOT EXISTS `deletion_requests` (
-        `id` INT AUTO_INCREMENT PRIMARY KEY,
-        `email` VARCHAR(100), `phone` VARCHAR(20), `dealer_code` VARCHAR(50),
-        `reason` TEXT, `status` VARCHAR(20) NOT NULL DEFAULT 'done',
-        `requested_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    $conn->begin_transaction();
+    try {
+        // Ensure audit table exists
+        $conn->query("CREATE TABLE IF NOT EXISTS `deletion_requests` (
+            `id` INT AUTO_INCREMENT PRIMARY KEY,
+            `email` VARCHAR(100), `phone` VARCHAR(20), `dealer_code` VARCHAR(50),
+            `reason` TEXT, `status` VARCHAR(20) NOT NULL DEFAULT 'done',
+            `requested_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
-    $stmt = $conn->prepare("INSERT INTO deletion_requests (email, phone, dealer_code, reason) VALUES (?,?,?,?)");
-    $stmt->bind_param("ssss", $email, $phone, $dealerCode, $reason);
-    $stmt->execute(); $stmt->close();
+        $stmt = $conn->prepare("INSERT INTO deletion_requests (email, phone, dealer_code, reason) VALUES (?,?,?,?)");
+        $stmt->bind_param("ssss", $email, $phone, $dealerCode, $reason);
+        $stmt->execute(); $stmt->close();
 
-    if (!empty($phone)) {
-        $stmt = $conn->prepare("DELETE FROM users WHERE phone = ? OR username = ?");
-        $stmt->bind_param("ss", $phone, $phone); $stmt->execute(); $stmt->close();
-        $stmt = $conn->prepare("DELETE FROM dealer_data WHERE phone = ?");
-        $stmt->bind_param("s", $phone); $stmt->execute(); $stmt->close();
+        if (!empty($phone)) {
+            $stmt = $conn->prepare("DELETE FROM users WHERE phone = ? OR username = ?");
+            $stmt->bind_param("ss", $phone, $phone); $stmt->execute(); $stmt->close();
+            $stmt = $conn->prepare("DELETE FROM dealer_data WHERE phone = ?");
+            $stmt->bind_param("s", $phone); $stmt->execute(); $stmt->close();
+        }
+        if (!empty($email)) {
+            $stmt = $conn->prepare("DELETE FROM users WHERE email = ?");
+            $stmt->bind_param("s", $email); $stmt->execute(); $stmt->close();
+            $stmt = $conn->prepare("DELETE FROM dealer_data WHERE email = ?");
+            $stmt->bind_param("s", $email); $stmt->execute(); $stmt->close();
+        }
+        if (!empty($dealerCode)) {
+            $stmt = $conn->prepare("DELETE FROM dealer_data WHERE dealer_code = ?");
+            $stmt->bind_param("s", $dealerCode); $stmt->execute(); $stmt->close();
+        }
+        $conn->commit();
+        $conn->close();
+        return true;
+    } catch (Exception $e) {
+        $conn->rollback();
+        $conn->close();
+        return false;
     }
-    if (!empty($email)) {
-        $stmt = $conn->prepare("DELETE FROM users WHERE email = ?");
-        $stmt->bind_param("s", $email); $stmt->execute(); $stmt->close();
-        $stmt = $conn->prepare("DELETE FROM dealer_data WHERE email = ?");
-        $stmt->bind_param("s", $email); $stmt->execute(); $stmt->close();
-    }
-    if (!empty($dealerCode)) {
-        $stmt = $conn->prepare("DELETE FROM dealer_data WHERE dealer_code = ?");
-        $stmt->bind_param("s", $dealerCode); $stmt->execute(); $stmt->close();
-    }
-    $conn->close();
 }
 
-function deleteFromBackend(string $phone): void {
-    if (empty($phone)) return;
+function deleteFromBackend(string $phone): array {
+    if (empty($phone)) return ['ok' => true, 'message' => 'No phone provided'];
     $url  = BACKEND_API_URL . '/api/users/account-by-phone';
     $body = json_encode(['phone' => $phone]);
     $opts = [
@@ -81,7 +90,15 @@ function deleteFromBackend(string $phone): void {
             'ignore_errors' => true,
         ]
     ];
-    @file_get_contents($url, false, stream_context_create($opts));
+    $raw = @file_get_contents($url, false, stream_context_create($opts));
+    if ($raw === false) {
+        return ['ok' => false, 'error' => 'Backend API unreachable'];
+    }
+    $data = json_decode($raw, true);
+    if (empty($data['success'])) {
+        return ['ok' => false, 'error' => $data['message'] ?? 'Backend deletion failed'];
+    }
+    return ['ok' => true, 'message' => $data['message'] ?? 'Backend deleted'];
 }
 
 // ── Pre-fill from URL params (app WebView) ────────────────────────
@@ -174,13 +191,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $dealerCode = $_SESSION['deletion_dealer'] ?? '';
             $reason     = $_SESSION['deletion_reason'] ?? '';
 
-            deleteFromMysql($phone, $email, $dealerCode, $reason);
-            deleteFromBackend($phone);
+            $mysqlOk = deleteFromMysql($phone, $email, $dealerCode, $reason);
+            $backendResult = deleteFromBackend($phone);
 
-            session_unset();
-            session_destroy();
-            $success = 'Your account has been successfully deleted. All personal data, plant history, and settings have been permanently removed.';
-            $step    = 'done';
+            if (!$mysqlOk) {
+                $error = 'Database deletion failed. Please contact support@indexinformatics.com for assistance.';
+                $step  = 'verify_otp';
+            } elseif (!$backendResult['ok']) {
+                $error = 'Server deletion incomplete: ' . htmlspecialchars($backendResult['error']) . '. Please contact support.';
+                $step  = 'verify_otp';
+            } else {
+                session_unset();
+                session_destroy();
+                $success = 'Your account has been successfully deleted. All personal data, plant history, and settings have been permanently removed.';
+                $step    = 'done';
+            }
         }
     }
 
@@ -509,6 +534,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 You can close this page now. If you have any questions, contact<br>
                 <a href="mailto:support@indexinformatics.com" style="color:#667eea;">support@indexinformatics.com</a>
             </p>
+            <script>
+                if (window.AccountDeletion && window.AccountDeletion.postMessage) {
+                    window.AccountDeletion.postMessage('deleted');
+                }
+            </script>
 
         <?php endif; ?>
 
