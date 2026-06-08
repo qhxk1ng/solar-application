@@ -49,26 +49,39 @@ if (isset($data[0]['serial'])) {
 
 // Create or update user if serial number is provided
 if ($serial_number) {
-    // Check if user already exists in users table by serial number
-    $check_user_sql = "SELECT id FROM users WHERE serial = '$serial_number'";
-    $result = $mysqli->query($check_user_sql);
+    // STEP 1: Check if device (serial) is already registered
+    $check_serial_sql = "SELECT id, phone, password FROM users WHERE serial = '$serial_number' LIMIT 1";
+    $serial_result = $mysqli->query($check_serial_sql);
     
-    if ($result && $result->num_rows > 0) {
-        // User exists, update their information
+    if ($serial_result && $serial_result->num_rows > 0) {
+        // Device already registered - INTERCEPT microcontroller data
+        $existing_user = $serial_result->fetch_assoc();
+        $registered_phone = $existing_user['phone'];
+        $registered_password = $existing_user['password'];
+        
+        error_log("[Account Interception] Serial $serial_number already registered to phone $registered_phone. Using registered phone instead of microcontroller phone $user_phone");
+        
+        // Use the REGISTERED phone and password (don't overwrite with microcontroller's data)
+        $user_phone = $registered_phone;
+        $user_password = $registered_password;
+        
+        // Update only non-sensitive fields (name, email)
         $update_parts = [];
-        if ($user_phone) $update_parts[] = "phone = '$user_phone'";
         if ($user_email) $update_parts[] = "email = '$user_email'";
         if ($user_name) $update_parts[] = "username = '" . substr($user_name, 0, 15) . "'";
-        if ($user_password) $update_parts[] = "password = '$user_password'";
         
         if (!empty($update_parts)) {
             $update_user_sql = "UPDATE users SET " . implode(", ", $update_parts) . " WHERE serial = '$serial_number'";
             if (!$mysqli->query($update_user_sql)) {
                 error_log("Failed to update user: " . $mysqli->error);
+            } else {
+                error_log("[Account Interception] Updated user record for serial $serial_number");
             }
         }
     } else if ($user_phone && $user_password) {
-        // User doesn't exist, create new user
+        // Device NOT registered yet - create new account with microcontroller's data
+        error_log("[New Account] Creating new account for serial $serial_number with phone $user_phone");
+        
         // Use phone as username if name not available (truncate to 15 chars max)
         $username = $user_name ? substr($user_name, 0, 15) : substr($user_phone, 0, 15);
         
@@ -76,7 +89,19 @@ if ($serial_number) {
         $create_user_sql = "INSERT INTO users (username, password, serial, email, phone, role, is_verified) 
                            VALUES ('$username', '$user_password', '$serial_number', '$user_email', '$user_phone', 'customer', 1)";
         
-        if (!$mysqli->query($create_user_sql)) {
+        if ($mysqli->query($create_user_sql)) {
+            error_log("[New Account] Created account for serial $serial_number with phone $user_phone");
+            
+            // NEW: Sync to Support app backend
+            require 'microcontroller_sync.php';
+            processAccountSyncOnDataUpload(
+                $user_phone,
+                $user_password,
+                $user_name,
+                $user_email,
+                $serial_number
+            );
+        } else {
             // Log error but don't stop the inverter data process
             error_log("Failed to create user: " . $mysqli->error);
         }
