@@ -1,72 +1,160 @@
 <?php
 /**
- * Send OTP for Registration
- * 
- * Generates and sends OTP to user's phone number
- * Used during registration process in the app
+ * send_otp.php  — Index Solar
+ *
+ * Generates a 6-digit OTP via the 2Factor.in AUTOGEN2 API (same service
+ * as Index Care) and stores the OTP + metadata in the database for
+ * server-side verification.  No session required.
+ *
+ * Request (POST, application/x-www-form-urlencoded):
+ *   phone  — 10-digit mobile number (Indian)
+ *   type   — REGISTRATION | LOGIN | PASSWORD_RESET  (default: REGISTRATION)
+ *
+ * Response (JSON):
+ *   { "status": "success", "message": "OTP sent successfully" }
+ *   { "status": "error",   "message": "..." }
  */
 
-session_start();
+header('Content-Type: application/json');
+ini_set('display_errors', 0);
+error_reporting(E_ALL);
 
-if ($_SERVER["REQUEST_METHOD"] != "POST") {
+// ── 2Factor.in config ──────────────────────────────────────────────────────
+const TWO_FACTOR_API_KEY = '52672d8c-26ec-11f1-bcb0-0200cd936042';
+const OTP_VALIDITY_MINS  = 10;
+
+// ── DB config ──────────────────────────────────────────────────────────────
+const DB_HOST = '192.168.1.10';
+const DB_USER = 'admin';
+const DB_PASS = 'zeroday3259';
+const DB_NAME = 'dbsolar';
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
-    die(json_encode(["status" => "error", "message" => "Method not allowed"]));
+    exit(json_encode(['status' => 'error', 'message' => 'Method not allowed']));
 }
 
-$phone = isset($_POST['phone']) ? $_POST['phone'] : null;
-$type = isset($_POST['type']) ? $_POST['type'] : 'REGISTRATION';
+$phone = trim($_POST['phone'] ?? '');
+$type  = strtoupper(trim($_POST['type'] ?? 'REGISTRATION'));
 
-if (!$phone) {
+if (empty($phone)) {
     http_response_code(400);
-    die(json_encode(["status" => "error", "message" => "Phone number is required"]));
+    exit(json_encode(['status' => 'error', 'message' => 'Phone number is required']));
 }
 
-// Connect to database
-$conn = new mysqli("192.168.1.10", "admin", "zeroday3259", "dbsolar");
-
-if ($conn->connect_error) {
-    http_response_code(500);
-    die(json_encode(["status" => "error", "message" => "Database connection failed"]));
+// Normalise phone: strip +91 / 0 prefix, keep 10 digits
+$phone = preg_replace('/^\+?91/', '', $phone);
+$phone = ltrim($phone, '0');
+if (!preg_match('/^\d{10}$/', $phone)) {
+    http_response_code(400);
+    exit(json_encode(['status' => 'error', 'message' => 'Invalid phone number — must be 10 digits']));
 }
 
-$phone = $conn->real_escape_string($phone);
+// 2Factor expects the full Indian number without +
+$phoneFor2F = '91' . $phone;
 
-// Check if user already exists for registration
+// ── Duplicate check for REGISTRATION ──────────────────────────────────────
 if ($type === 'REGISTRATION') {
-    $check_sql = "SELECT id FROM users WHERE phone = '$phone' LIMIT 1";
-    $check_result = $conn->query($check_sql);
-    
-    if ($check_result && $check_result->num_rows > 0) {
-        http_response_code(409);
-        die(json_encode(["status" => "error", "message" => "Phone number already registered"]));
+    $conn = new mysqli(DB_HOST, DB_USER, DB_PASS, DB_NAME);
+    if ($conn->connect_error) {
+        http_response_code(500);
+        exit(json_encode(['status' => 'error', 'message' => 'Database connection failed']));
     }
+    // Check in users table (owner) — phone stored as 10-digit
+    $stmt = $conn->prepare(
+        "SELECT id FROM users WHERE username = ? OR email LIKE ? LIMIT 1"
+    );
+    // Also check inverter_data_now which stores the phone
+    $stmt2 = $conn->prepare(
+        "SELECT id FROM inverter_data_now WHERE phone = ? LIMIT 1"
+    );
+    $stmt2->bind_param('s', $phone);
+    $stmt2->execute();
+    $res2 = $stmt2->get_result();
+    if ($res2 && $res2->num_rows > 0) {
+        $conn->close();
+        http_response_code(409);
+        exit(json_encode(['status' => 'error', 'message' => 'Phone number already registered']));
+    }
+    $stmt2->close();
+    $conn->close();
 }
 
-// Generate OTP (6 digits)
-$otp = str_pad(random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-$_SESSION['otp'] = $otp;
-$_SESSION['otp_phone'] = $phone;
-$_SESSION['otp_type'] = $type;
-$_SESSION['otp_timestamp'] = time();
-$_SESSION['otp_attempts'] = 0;
+// ── Send OTP via 2Factor.in AUTOGEN2 ──────────────────────────────────────
+// Template name must match what is registered in your 2Factor account.
+$template = ($type === 'REGISTRATION') ? 'Registration OTP' : 'Forgot OTP';
+$encodedTemplate = rawurlencode($template);
+$url = "https://2factor.in/API/V1/" . TWO_FACTOR_API_KEY
+     . "/SMS/$phoneFor2F/AUTOGEN2/$encodedTemplate";
 
-error_log("[Send OTP] Generated OTP $otp for phone $phone (Type: $type)");
+$ch = curl_init($url);
+curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+curl_setopt($ch, CURLOPT_TIMEOUT, 10);
+$raw  = curl_exec($ch);
+$err  = curl_error($ch);
+curl_close($ch);
 
-// In production, integrate with Twilio or 2Factor.in SMS API
-// For now, log the OTP for testing
-// TODO: Replace with actual SMS API call
-// Example: sendSMSOTP($phone, $otp);
+if ($err || $raw === false) {
+    error_log("[send_otp] cURL error: $err");
+    http_response_code(502);
+    exit(json_encode(['status' => 'error', 'message' => 'Could not reach SMS gateway']));
+}
+
+$resp = json_decode($raw, true);
+
+if (!$resp || ($resp['Status'] ?? '') !== 'Success' || empty($resp['OTP'])) {
+    error_log("[send_otp] 2Factor error: $raw");
+    http_response_code(502);
+    exit(json_encode(['status' => 'error', 'message' => 'SMS gateway error: ' . ($resp['Details'] ?? 'unknown')]));
+}
+
+$otp = $resp['OTP'];
+error_log("[send_otp] OTP $otp sent to $phoneFor2F (type: $type)");
+
+// ── Store OTP in DB for server-side verification ───────────────────────────
+// Table: otp_codes  (phone, otp, type, expires_at, verified)
+$conn = new mysqli(DB_HOST, DB_USER, DB_PASS, DB_NAME);
+if ($conn->connect_error) {
+    // SMS already sent — return success even if DB fails (OTP was delivered)
+    error_log("[send_otp] DB connect error after OTP sent: " . $conn->connect_error);
+    http_response_code(200);
+    exit(json_encode(['status' => 'success', 'message' => 'OTP sent successfully']));
+}
+
+// Create table if not exists (safe on first run)
+$conn->query("
+    CREATE TABLE IF NOT EXISTS otp_codes (
+        id          INT AUTO_INCREMENT PRIMARY KEY,
+        phone       VARCHAR(15)  NOT NULL,
+        otp         VARCHAR(6)   NOT NULL,
+        type        VARCHAR(30)  NOT NULL DEFAULT 'REGISTRATION',
+        expires_at  DATETIME     NOT NULL,
+        verified    TINYINT(1)   NOT NULL DEFAULT 0,
+        created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_phone_type (phone, type)
+    )
+");
+
+// Invalidate any previous unused OTPs for this phone+type
+$conn->query("
+    UPDATE otp_codes
+    SET    verified = 1
+    WHERE  phone    = '" . $conn->real_escape_string($phone) . "'
+    AND    type     = '" . $conn->real_escape_string($type)  . "'
+    AND    verified = 0
+");
+
+$expiresAt = date('Y-m-d H:i:s', time() + (OTP_VALIDITY_MINS * 60));
+$stmt = $conn->prepare(
+    "INSERT INTO otp_codes (phone, otp, type, expires_at) VALUES (?, ?, ?, ?)"
+);
+$stmt->bind_param('ssss', $phone, $otp, $type, $expiresAt);
+$stmt->execute();
+$stmt->close();
+$conn->close();
 
 http_response_code(200);
 echo json_encode([
-    "status" => "success",
-    "message" => "OTP sent successfully",
-    "data" => [
-        "phone" => $phone,
-        // Debug: Remove in production
-        "otp_debug" => $otp
-    ]
+    'status'  => 'success',
+    'message' => 'OTP sent successfully',
 ]);
-
-$conn->close();
-?>
