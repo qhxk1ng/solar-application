@@ -102,14 +102,30 @@ if ($err || $raw === false) {
 
 $resp = json_decode($raw, true);
 
-if (!$resp || ($resp['Status'] ?? '') !== 'Success' || empty($resp['OTP'])) {
+if (!$resp || ($resp['Status'] ?? '') !== 'Success') {
     error_log("[send_otp] 2Factor error: $raw");
     http_response_code(502);
     exit(json_encode(['status' => 'error', 'message' => 'SMS gateway error: ' . ($resp['Details'] ?? 'unknown')]));
 }
 
-$otp = $resp['OTP'];
-error_log("[send_otp] OTP $otp sent to $phoneFor2F (type: $type)");
+$otpValue = '';
+if (!empty($resp['OTP'])) {
+    $otpValue = (string) $resp['OTP'];
+} elseif (!empty($resp['Details'])) {
+    $otpValue = (string) $resp['Details'];
+} elseif (!empty($resp['SessionId'])) {
+    $otpValue = (string) $resp['SessionId'];
+} elseif (!empty($resp['sessionId'])) {
+    $otpValue = (string) $resp['sessionId'];
+}
+
+if ($otpValue === '') {
+    error_log("[send_otp] 2Factor response did not contain an OTP or session id: $raw");
+    http_response_code(502);
+    exit(json_encode(['status' => 'error', 'message' => 'SMS gateway returned an unexpected response']));
+}
+
+error_log("[send_otp] OTP/session $otpValue sent to $phoneFor2F (type: $type)");
 
 // ── Store OTP in DB for server-side verification ───────────────────────────
 // Table: otp_codes  (phone, otp, type, expires_at, verified)
@@ -126,7 +142,7 @@ $conn->query("
     CREATE TABLE IF NOT EXISTS otp_codes (
         id          INT AUTO_INCREMENT PRIMARY KEY,
         phone       VARCHAR(15)  NOT NULL,
-        otp         VARCHAR(6)   NOT NULL,
+        otp         VARCHAR(255) NOT NULL,
         type        VARCHAR(30)  NOT NULL DEFAULT 'REGISTRATION',
         expires_at  DATETIME     NOT NULL,
         verified    TINYINT(1)   NOT NULL DEFAULT 0,
@@ -148,7 +164,7 @@ $expiresAt = date('Y-m-d H:i:s', time() + (OTP_VALIDITY_MINS * 60));
 $stmt = $conn->prepare(
     "INSERT INTO otp_codes (phone, otp, type, expires_at) VALUES (?, ?, ?, ?)"
 );
-$stmt->bind_param('ssss', $phone, $otp, $type, $expiresAt);
+$stmt->bind_param('ssss', $phone, $otpValue, $type, $expiresAt);
 $stmt->execute();
 $stmt->close();
 $conn->close();

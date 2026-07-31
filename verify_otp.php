@@ -93,7 +93,31 @@ if (!$result || $result->num_rows === 0) {
 
 $row = $result->fetch_assoc();
 
-if ($row['otp'] !== $otp) {
+$storedOtp = (string) $row['otp'];
+$looksLikeSession = !preg_match('/^\d{4,8}$/', $storedOtp);
+
+if ($looksLikeSession) {
+    $verifyUrl = 'https://2factor.in/API/V1/' . '52672d8c-26ec-11f1-bcb0-0200cd936042' . '/SMS/VERIFY/' . rawurlencode($storedOtp) . '/' . rawurlencode($otp);
+    $verifyCh = curl_init($verifyUrl);
+    curl_setopt($verifyCh, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($verifyCh, CURLOPT_TIMEOUT, 10);
+    $verifyRaw = curl_exec($verifyCh);
+    $verifyErr = curl_error($verifyCh);
+    curl_close($verifyCh);
+
+    if ($verifyErr || $verifyRaw === false) {
+        $conn->close();
+        http_response_code(502);
+        exit(json_encode(['status' => 'error', 'message' => 'Could not verify OTP with SMS gateway']));
+    }
+
+    $verifyResp = json_decode($verifyRaw, true);
+    if (!$verifyResp || ($verifyResp['Status'] ?? '') !== 'Success' || !str_contains(strtolower((string) ($verifyResp['Details'] ?? '')), 'otp matched')) {
+        $conn->close();
+        http_response_code(400);
+        exit(json_encode(['status' => 'error', 'message' => 'Invalid OTP. Please try again.']));
+    }
+} elseif ($storedOtp !== $otp) {
     $conn->close();
     http_response_code(400);
     exit(json_encode(['status' => 'error', 'message' => 'Invalid OTP. Please try again.']));
