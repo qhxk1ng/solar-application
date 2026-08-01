@@ -42,8 +42,14 @@ if (empty($phone)) {
     exit(json_encode(['status' => 'error', 'message' => 'Phone number is required']));
 }
 
-// Normalise phone: strip +91 / 0 prefix, keep 10 digits
-$phone = preg_replace('/^\+?91/', '', $phone);
+// Normalise phone: strip non-digits, leading 91/0, keep 10 digits
+$phone = preg_replace('/\D/', '', $phone);
+if (str_starts_with($phone, '91') && strlen($phone) === 12) {
+    $phone = substr($phone, 2);
+}
+if (strlen($phone) > 10) {
+    $phone = substr($phone, -10);
+}
 $phone = ltrim($phone, '0');
 if (!preg_match('/^\d{10}$/', $phone)) {
     http_response_code(400);
@@ -60,23 +66,22 @@ if ($type === 'REGISTRATION') {
         http_response_code(500);
         exit(json_encode(['status' => 'error', 'message' => 'Database connection failed']));
     }
-    // Check in users table (owner) — phone stored as 10-digit
+    // Check in users table (owner) — phone stored as 10-digit or username
     $stmt = $conn->prepare(
-        "SELECT id FROM users WHERE username = ? OR email LIKE ? LIMIT 1"
+        "SELECT id FROM users WHERE username = ? OR phone = ? LIMIT 1"
     );
-    // Also check inverter_data_now which stores the phone
-    $stmt2 = $conn->prepare(
-        "SELECT id FROM inverter_data_now WHERE phone = ? LIMIT 1"
-    );
-    $stmt2->bind_param('s', $phone);
-    $stmt2->execute();
-    $res2 = $stmt2->get_result();
-    if ($res2 && $res2->num_rows > 0) {
-        $conn->close();
-        http_response_code(409);
-        exit(json_encode(['status' => 'error', 'message' => 'Phone number already registered']));
+    if ($stmt) {
+        $stmt->bind_param('ss', $phone, $phone);
+        $stmt->execute();
+        $res = $stmt->get_result();
+        if ($res && $res->num_rows > 0) {
+            $stmt->close();
+            $conn->close();
+            http_response_code(409);
+            exit(json_encode(['status' => 'error', 'message' => 'Phone number already registered']));
+        }
+        $stmt->close();
     }
-    $stmt2->close();
     $conn->close();
 }
 

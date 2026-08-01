@@ -39,8 +39,14 @@ $password = $_POST['password']         ?? '';
 $confirm  = $_POST['confirm_password'] ?? '';
 $type     = strtoupper(trim($_POST['type'] ?? 'REGISTRATION'));
 
-// Normalise phone
-$phone = preg_replace('/^\+?91/', '', $phone);
+// Normalise phone: strip non-digits, leading 91/0, keep 10 digits
+$phone = preg_replace('/\D/', '', $phone);
+if (str_starts_with($phone, '91') && strlen($phone) === 12) {
+    $phone = substr($phone, 2);
+}
+if (strlen($phone) > 10) {
+    $phone = substr($phone, -10);
+}
 $phone = ltrim($phone, '0');
 
 if (!preg_match('/^\d{10}$/', $phone) || strlen($otp) !== 6) {
