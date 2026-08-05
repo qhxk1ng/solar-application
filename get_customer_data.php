@@ -37,11 +37,35 @@ if ($appuser) {
 
 // Also get serials directly if phone is provided
 if ($phone) {
-    $sqlNowSerials = "SELECT DISTINCT serial FROM inverter_data_now WHERE phone = '$phone'";
+    // Normalize phone number (strip +91, leading 0, non-digits)
+    $cleanPhone = preg_replace('/[^0-9]/', '', $phone);
+    if (strlen($cleanPhone) > 10 && strpos($cleanPhone, '91') === 0) {
+        $cleanPhone = substr($cleanPhone, 2);
+    }
+    if (strlen($cleanPhone) > 10) {
+        $cleanPhone = substr($cleanPhone, -10);
+    }
+    $cleanPhoneEsc = $conn->real_escape_string($cleanPhone);
+
+    // 1. Check inverter_data_now table
+    $sqlNowSerials = "SELECT DISTINCT serial FROM inverter_data_now WHERE phone = '$phone' OR phone = '$cleanPhoneEsc'";
     $resNowSerials = $conn->query($sqlNowSerials);
     if ($resNowSerials) {
         while ($row = $resNowSerials->fetch_assoc()) {
-            $serials[] = $row['serial'];
+            if (!empty($row['serial'])) {
+                $serials[] = $row['serial'];
+            }
+        }
+    }
+
+    // 2. Also check users table (user account to serial binding)
+    $sqlUserSerials = "SELECT DISTINCT serial FROM users WHERE (phone = '$phone' OR phone = '$cleanPhoneEsc') AND serial IS NOT NULL AND serial != ''";
+    $resUserSerials = $conn->query($sqlUserSerials);
+    if ($resUserSerials) {
+        while ($row = $resUserSerials->fetch_assoc()) {
+            if (!empty($row['serial'])) {
+                $serials[] = $row['serial'];
+            }
         }
     }
 }

@@ -65,6 +65,12 @@ if ($serial_number) {
         $user_phone = $registered_phone;
         $user_password = $registered_password;
         
+        // Update $data[0] so inverter_data_now table gets the registered phone number
+        $data[0]['phone'] = $registered_phone;
+        if (!empty($registered_password)) {
+            $data[0]['apppass'] = $registered_password;
+        }
+        
         // Update only non-sensitive fields (name, email)
         $update_parts = [];
         if ($user_email) $update_parts[] = "email = '$user_email'";
@@ -106,6 +112,10 @@ if ($serial_number) {
             error_log("Failed to create user: " . $mysqli->error);
         }
     }
+}
+
+if (!empty($user_phone)) {
+    $data[0]['phone'] = $user_phone;
 }
 
 // Table and key definitions
