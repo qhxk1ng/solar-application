@@ -37,9 +37,18 @@ $name = trim((string) ($_POST['name'] ?? ($_GET['name'] ?? '')));
 $email = trim((string) ($_POST['email'] ?? ($_GET['email'] ?? '')));
 $roleRaw = trim(strtolower((string) ($_POST['role'] ?? ($_GET['role'] ?? 'customer'))));
 
-if (empty($phone) || empty($password)) {
+// Additional address & profile fields sent directly from Flutter App
+$addr1 = trim((string) ($_POST['addr1'] ?? ($_GET['addr1'] ?? '')));
+$addr2 = trim((string) ($_POST['addr2'] ?? ($_GET['addr2'] ?? '')));
+$city = trim((string) ($_POST['city'] ?? ($_GET['city'] ?? '')));
+$district = trim((string) ($_POST['district'] ?? ($_GET['district'] ?? '')));
+$state = trim((string) ($_POST['state'] ?? ($_GET['state'] ?? '')));
+$pincode = trim((string) ($_POST['pincode'] ?? ($_GET['pincode'] ?? '')));
+$serial = trim((string) ($_POST['serial'] ?? ($_GET['serial'] ?? '')));
+
+if (empty($phone)) {
     http_response_code(400);
-    exit(json_encode(['success' => false, 'message' => 'Phone and password are required']));
+    exit(json_encode(['success' => false, 'message' => 'Phone number is required']));
 }
 
 if ($roleRaw === 'owner' || $roleRaw === 'customer' || $roleRaw === 'user') {
@@ -49,7 +58,6 @@ if ($roleRaw === 'owner' || $roleRaw === 'customer' || $roleRaw === 'user') {
 }
 
 $username = $name !== '' ? substr($name, 0, 50) : substr($phone, 0, 15);
-$hashedPassword = password_hash($password, PASSWORD_BCRYPT);
 
 $conn = new mysqli('192.168.1.10', 'admin', 'zeroday3259', 'dbsolar');
 if ($conn->connect_error) {
@@ -61,26 +69,45 @@ $phoneEsc = $conn->real_escape_string($phone);
 $usernameEsc = $conn->real_escape_string($username);
 $emailEsc = $conn->real_escape_string($email);
 $roleEsc = $conn->real_escape_string($role);
-$hashEsc = $conn->real_escape_string($hashedPassword);
 
-$result = $conn->query("SELECT id FROM users WHERE phone = '$phoneEsc' OR username = '$usernameEsc' LIMIT 1");
+// Update or insert into users table if password is provided
+if (!empty($password)) {
+    $hashedPassword = password_hash($password, PASSWORD_BCRYPT);
+    $hashEsc = $conn->real_escape_string($hashedPassword);
 
-if ($result && $result->num_rows > 0) {
-    $row = $result->fetch_assoc();
-    $userId = (int) $row['id'];
-    $updateSql = "UPDATE users SET username = '$usernameEsc', password = '$hashEsc', email = '$emailEsc', role = '$roleEsc', phone = '$phoneEsc', is_verified = 1 WHERE id = $userId";
-    if (!$conn->query($updateSql)) {
-        $conn->close();
-        http_response_code(500);
-        exit(json_encode(['success' => false, 'message' => 'Failed to update local account']));
+    $result = $conn->query("SELECT id FROM users WHERE phone = '$phoneEsc' OR username = '$usernameEsc' LIMIT 1");
+
+    if ($result && $result->num_rows > 0) {
+        $row = $result->fetch_assoc();
+        $userId = (int) $row['id'];
+        $updateSql = "UPDATE users SET username = '$usernameEsc', password = '$hashEsc', email = '$emailEsc', role = '$roleEsc', phone = '$phoneEsc', is_verified = 1 WHERE id = $userId";
+        $conn->query($updateSql);
+    } else {
+        $insertSql = "INSERT INTO users (username, password, email, role, dealer_id, phone, is_verified) VALUES ('$usernameEsc', '$hashEsc', '$emailEsc', '$roleEsc', '', '$phoneEsc', 1)";
+        $conn->query($insertSql);
     }
-} else {
-    $insertSql = "INSERT INTO users (username, password, email, role, dealer_id, phone, is_verified) VALUES ('$usernameEsc', '$hashEsc', '$emailEsc', '$roleEsc', '', '$phoneEsc', 1)";
-    if (!$conn->query($insertSql)) {
-        $conn->close();
-        http_response_code(500);
-        exit(json_encode(['success' => false, 'message' => 'Failed to create local account']));
+}
+
+// Update inverter_data_now with customer profile & address directly from the App
+$nowUpdates = [];
+if (!empty($name))     $nowUpdates[] = "customer = '" . $conn->real_escape_string($name) . "'";
+if (!empty($email))    $nowUpdates[] = "email = '" . $conn->real_escape_string($email) . "'";
+if (!empty($phone))    $nowUpdates[] = "phone = '" . $conn->real_escape_string($phone) . "'";
+if (!empty($addr1))    $nowUpdates[] = "addrl1 = '" . $conn->real_escape_string($addr1) . "'";
+if (!empty($addr2))    $nowUpdates[] = "addrl2 = '" . $conn->real_escape_string($addr2) . "'";
+if (!empty($city))     $nowUpdates[] = "city = '" . $conn->real_escape_string($city) . "'";
+if (!empty($district)) $nowUpdates[] = "district = '" . $conn->real_escape_string($district) . "'";
+if (!empty($state))    $nowUpdates[] = "state = '" . $conn->real_escape_string($state) . "'";
+if (!empty($pincode))  $nowUpdates[] = "pincode = '" . $conn->real_escape_string($pincode) . "'";
+
+if (!empty($nowUpdates)) {
+    if (!empty($serial)) {
+        $where = "serial = '" . $conn->real_escape_string($serial) . "'";
+    } else {
+        $where = "phone = '$phoneEsc'";
     }
+    $updateNowSql = "UPDATE inverter_data_now SET " . implode(", ", $nowUpdates) . " WHERE $where";
+    $conn->query($updateNowSql);
 }
 
 $conn->close();

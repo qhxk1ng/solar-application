@@ -6,8 +6,7 @@ if (!isset($_SESSION['username'])) {
 }
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    $conn = new mysqli("192.168.1.10
-", "admin", "zeroday3259", "dbsolar");
+    $conn = new mysqli("192.168.1.10", "admin", "zeroday3259", "dbsolar");
     if ($conn->connect_error) {
         die("Connection failed: " . $conn->connect_error);
     }
@@ -16,13 +15,14 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $plant_name = $_POST['plant_name'];
     $address = $_POST['address'];
     $city = $_POST['city'];
+    $district = $_POST['district'];
     $postal_code = $_POST['postal_code'];
     $country = $_POST['country'];
     $timezone = $_POST['timezone'];
     $company_code = $_POST['company_code'];
 
-    $stmt = $conn->prepare("INSERT INTO customer_data (Customer, Addrl1, City, PIN, State, Email, Appuser) VALUES (?, ?, ?, ?, ?, ?, ?)");
-    $stmt->bind_param("sssssss", $plant_name, $address, $city, $postal_code, $country, $email, $company_code);
+    $stmt = $conn->prepare("INSERT INTO customer_data (Customer, Addrl1, City, District, PIN, State, Email, Appuser) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+    $stmt->bind_param("ssssssss", $plant_name, $address, $city, $district, $postal_code, $country, $email, $company_code);
 
     if ($stmt->execute()) {
         header("Location: phone.php?phone=" . urlencode($email));
@@ -110,6 +110,9 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
         <label>City</label>
         <input type="text" name="city" placeholder="Enter city" required>
+
+        <label>District</label>
+        <input type="text" name="district" placeholder="Enter district" required>
 
         <label>Postal Code</label>
         <input type="text" name="postal_code" placeholder="Enter postal code" required>

@@ -133,12 +133,18 @@ foreach ($tables as $i => $info) {
     $values = [];
     $updates = [];
 
+    $profileFieldsToPreserve = ['phone', 'customer', 'email', 'addrl1', 'addrl2', 'city', 'district', 'state', 'pincode', 'dealercode', 'apppass'];
+
     foreach ($row as $key => $value) {
         $safe_key = $mysqli->real_escape_string($key);
         $safe_val = $mysqli->real_escape_string((string)$value);
         $columns[] = "`$safe_key`";
         $values[] = "'$safe_val'";
         if ($key !== $info["key"]) {
+            // Do not overwrite existing DB values with empty microcontroller string
+            if (in_array($key, $profileFieldsToPreserve) && trim($safe_val) === '') {
+                continue;
+            }
             $updates[] = "`$safe_key`='$safe_val'";
         }
     }
