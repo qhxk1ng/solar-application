@@ -192,19 +192,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $reason     = $_SESSION['deletion_reason'] ?? '';
 
             $mysqlOk = deleteFromMysql($phone, $email, $dealerCode, $reason);
+            // Backend API deletion is best-effort — do NOT block success if MySQL succeeded
             $backendResult = deleteFromBackend($phone);
 
             if (!$mysqlOk) {
                 $error = 'Database deletion failed. Please contact support@indexinformatics.com for assistance.';
                 $step  = 'verify_otp';
-            } elseif (!$backendResult['ok']) {
-                $error = 'Server deletion incomplete: ' . htmlspecialchars($backendResult['error']) . '. Please contact support.';
-                $step  = 'verify_otp';
             } else {
+                // MySQL deletion succeeded — that is the primary success condition
                 session_unset();
                 session_destroy();
                 $success = 'Your account has been successfully deleted. All personal data, plant history, and settings have been permanently removed.';
                 $step    = 'done';
+                // Log backend API result for admin, but don't show to user
+                if (!$backendResult['ok']) {
+                    error_log('[account_deletion] Backend API deletion incomplete for phone=' . $phone . ': ' . ($backendResult['error'] ?? 'unknown'));
+                }
             }
         }
     }

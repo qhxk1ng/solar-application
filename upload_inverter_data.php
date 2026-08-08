@@ -169,6 +169,34 @@ foreach ($tables as $i => $info) {
     }
 }
 
+// ── BACKFILL: Restore NULL profile fields in inverter_data_now from users table ──
+// When inverter sends empty phone/customer/etc, they come in as NULL/empty.
+// We look up the users table by serial and patch those fields back.
+if (!empty($serial_number)) {
+    $backfill_sql = "SELECT phone, password, username, email FROM users WHERE serial = '$serial_number' LIMIT 1";
+    $backfill_result = $mysqli->query($backfill_sql);
+
+    if ($backfill_result && $backfill_result->num_rows > 0) {
+        $u = $backfill_result->fetch_assoc();
+        $reg_phone    = $mysqli->real_escape_string($u['phone']    ?? '');
+        $reg_password = $mysqli->real_escape_string($u['password'] ?? '');
+        $reg_name     = $mysqli->real_escape_string($u['username'] ?? '');
+        $reg_email    = $mysqli->real_escape_string($u['email']    ?? '');
+
+        // Build list of fields to patch only where they are currently NULL or empty
+        $patch_parts = [];
+        if ($reg_phone)    $patch_parts[] = "phone = IF(phone IS NULL OR phone = '', '$reg_phone', phone)";
+        if ($reg_password) $patch_parts[] = "apppass = IF(apppass IS NULL OR apppass = '', '$reg_password', apppass)";
+        if ($reg_name)     $patch_parts[] = "customer = IF(customer IS NULL OR customer = '', '$reg_name', customer)";
+        if ($reg_email)    $patch_parts[] = "email = IF(email IS NULL OR email = '', '$reg_email', email)";
+
+        if (!empty($patch_parts)) {
+            $patch_sql = "UPDATE inverter_data_now SET " . implode(", ", $patch_parts) . " WHERE serial = '$serial_number'";
+            $mysqli->query($patch_sql);
+        }
+    }
+}
+
 error_reporting(E_ALL);
 ini_set('display_errors', 1);
 
