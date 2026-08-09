@@ -25,7 +25,8 @@ try {
         $row = $result->fetch_assoc();
         echo json_encode([
             "status" => "success",
-            "dealer_code" => $row['dealer_code']
+            "dealer_code" => $row['dealer_code'],
+            "installer_code" => $row['dealer_code']
         ]);
     } else {
         throw new Exception("Dealer not found for phone: $phone");

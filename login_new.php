@@ -29,15 +29,26 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $username = $conn->real_escape_string($phone);
     $passwordInput = $conn->real_escape_string($password);
 
-    // 1. Dealer login (dealer_data table)
-    $sql = "SELECT * FROM dealer_data WHERE phone='$username' AND password='$passwordInput'";
+    // 1. Dealer login (dealer_data table) — supports both bcrypt and plain-text passwords
+    $sql = "SELECT * FROM dealer_data WHERE phone='$username' LIMIT 1";
     $result = $conn->query($sql);
-    if ($result->num_rows === 1) {
+    if ($result && $result->num_rows === 1) {
         $row = $result->fetch_assoc();
-        $_SESSION['username'] = $username;
-        $_SESSION['role'] = 'dealer';
-        header("Location: dealer.php?appuser=" . urlencode($row['dealer_code']));
-        exit();
+        $storedPass = $row['password'];
+        $passOk = false;
+        // Check bcrypt hash first (new installers registered via app)
+        if (strpos($storedPass, '$2y$') === 0) {
+            $passOk = password_verify($password, $storedPass);
+        } else {
+            // Legacy plain-text match (dealers added via manufacturer panel)
+            $passOk = ($storedPass === $passwordInput);
+        }
+        if ($passOk) {
+            $_SESSION['username'] = $username;
+            $_SESSION['role'] = 'dealer';
+            header("Location: dealer.php?appuser=" . urlencode($row['dealer_code']));
+            exit();
+        }
     }
 
   // 2. App user login from users table - UPDATED

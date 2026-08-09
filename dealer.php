@@ -188,8 +188,8 @@
   </div>
   <div class="wrap">
     <div class="header">
-      <h1>Dealer Dashboard</h1>
-      <div id="dealerInfo" class="dealerinfo">Loading dealer…</div>
+      <h1>Installer Dashboard</h1>
+      <div id="dealerInfo" class="dealerinfo">Loading installer…</div>
     </div>
 
     <div class="cards">
@@ -230,7 +230,7 @@
   const dealerCode = qs.get('appuser') || '';
 
   const infoEl = document.getElementById('dealerInfo');
-  if(!dealerCode){ infoEl.textContent = 'Missing dealer code.'; return; }
+  if(!dealerCode){ infoEl.textContent = 'Missing installer code.'; return; }
 
   // helpers
   const parseNum = v => { const n = Number(v); return Number.isFinite(n)? n : 0; };
@@ -271,9 +271,9 @@
     try{
       const r = await fetch(`get_dealer_name.php?dealer_code=${encodeURIComponent(dealerCode)}`);
       const j = await r.json();
-      infoEl.innerHTML = `<strong>Dealer Code:</strong> ${dealerCode} | <strong>Name:</strong> ${j.status==='success' ? (j.name||'—') : 'Not Found'}`;
+      infoEl.innerHTML = `<strong>Installer Code:</strong> ${dealerCode} | <strong>Name:</strong> ${j.status==='success' ? (j.name||'—') : 'Not Found'}`;
     }catch{
-      infoEl.innerHTML = `<strong>Dealer Code:</strong> ${dealerCode} | <strong>Name:</strong> Error fetching name`;
+      infoEl.innerHTML = `<strong>Installer Code:</strong> ${dealerCode} | <strong>Name:</strong> Error fetching name`;
     }
   })();
 

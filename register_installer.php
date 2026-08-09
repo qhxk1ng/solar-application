@@ -1,0 +1,139 @@
+<?php
+// register_installer.php — Unified installer registration endpoint
+// Creates user account + dealer record atomically, auto-generates dealer code
+header('Content-Type: application/json');
+header('Access-Control-Allow-Origin: *');
+header('Access-Control-Allow-Methods: POST, OPTIONS');
+header('Access-Control-Allow-Headers: Content-Type');
+
+if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
+    http_response_code(200);
+    exit;
+}
+
+error_reporting(0);
+ini_set('display_errors', 0);
+
+$servername = "192.168.1.10";
+$dbuser     = "admin";
+$dbpass     = "zeroday3259";
+$dbname     = "dbsolar";
+
+$conn = new mysqli($servername, $dbuser, $dbpass, $dbname);
+if ($conn->connect_error) {
+    echo json_encode(['success' => false, 'message' => 'Database connection failed']);
+    exit;
+}
+$conn->set_charset('utf8mb4');
+
+// ---------- Input ----------
+$phone    = trim($_POST['phone']    ?? '');
+$name     = trim($_POST['name']     ?? '');
+$password = trim($_POST['password'] ?? '');
+$email    = trim($_POST['email']    ?? 'no-email@example.com');
+
+if (empty($phone) || empty($name) || empty($password)) {
+    echo json_encode(['success' => false, 'message' => 'Phone, name and password are required']);
+    exit;
+}
+
+// ---------- Check if phone already registered as dealer ----------
+$stmt = $conn->prepare("SELECT dealer_code FROM dealer_data WHERE phone = ? LIMIT 1");
+$stmt->bind_param('s', $phone);
+$stmt->execute();
+$res = $stmt->get_result();
+if ($res->num_rows > 0) {
+    $row = $res->fetch_assoc();
+    echo json_encode([
+        'success'        => true,
+        'dealer_code'    => $row['dealer_code'],
+        'message'        => 'Already registered as installer',
+        'already_exists' => true,
+    ]);
+    $stmt->close();
+    $conn->close();
+    exit;
+}
+$stmt->close();
+
+// ---------- Generate unique dealer code ----------
+$chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function generateCode(string $chars): string {
+    $code = 'IDX';
+    for ($i = 0; $i < 5; $i++) {
+        $code .= $chars[random_int(0, strlen($chars) - 1)];
+    }
+    return $code;
+}
+
+$dealerCode = generateCode($chars);
+for ($i = 0; $i < 20; $i++) {
+    $chk = $conn->prepare("SELECT dealer_code FROM dealer_data WHERE dealer_code = ? LIMIT 1");
+    $chk->bind_param('s', $dealerCode);
+    $chk->execute();
+    $exists = $chk->get_result()->num_rows > 0;
+    $chk->close();
+    if (!$exists) break;
+    $dealerCode = generateCode($chars);
+}
+
+// ---------- Hash password ----------
+$hashedPassword = password_hash($password, PASSWORD_BCRYPT);
+
+// ---------- Begin transaction ----------
+$conn->begin_transaction();
+
+try {
+    // 1. Upsert into users table (for app login)
+    $checkUser = $conn->prepare("SELECT id FROM users WHERE phone = ? LIMIT 1");
+    $checkUser->bind_param('s', $phone);
+    $checkUser->execute();
+    $userExists = $checkUser->get_result()->num_rows > 0;
+    $checkUser->close();
+
+    if (!$userExists) {
+        $ins = $conn->prepare(
+            "INSERT INTO users (username, password, email, role, dealer_id, phone, is_verified)
+             VALUES (?, ?, ?, 'installer', '', ?, 1)"
+        );
+        $ins->bind_param('ssss', $name, $hashedPassword, $email, $phone);
+        $ins->execute();
+        $ins->close();
+    } else {
+        $upd = $conn->prepare(
+            "UPDATE users SET role = 'installer', username = ?, password = ? WHERE phone = ?"
+        );
+        $upd->bind_param('sss', $name, $hashedPassword, $phone);
+        $upd->execute();
+        $upd->close();
+    }
+
+    // 2. Insert into dealer_data table
+    $ins2 = $conn->prepare(
+        "INSERT INTO dealer_data (dealer_code, phone, name, password, email)
+         VALUES (?, ?, ?, ?, ?)"
+    );
+    $ins2->bind_param('sssss', $dealerCode, $phone, $name, $hashedPassword, $email);
+    $ins2->execute();
+    $ins2->close();
+
+    $conn->commit();
+
+    echo json_encode([
+        'success'     => true,
+        'message'     => 'Installer registered successfully',
+        'dealer_code' => $dealerCode,
+        'phone'       => $phone,
+        'name'        => $name,
+    ]);
+
+} catch (Exception $e) {
+    $conn->rollback();
+    echo json_encode([
+        'success' => false,
+        'message' => 'Registration failed: ' . $e->getMessage(),
+    ]);
+}
+
+$conn->close();
+?>
