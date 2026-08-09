@@ -123,48 +123,59 @@ function localSolarLogin($phoneNumber, $password) {
     }
 
     $username = $conn->real_escape_string($phoneNumber);
-    $passwordInput = $conn->real_escape_string($password);
+
+    $verifyPass = function($input, $stored) {
+        if (!$stored) return false;
+        if (strpos($stored, '$2y$') === 0 || strpos($stored, '$2a$') === 0 || strpos($stored, '$2b$') === 0) {
+            return password_verify($input, $stored);
+        }
+        return $input === $stored;
+    };
 
     // Try users table
-    $sql = "SELECT * FROM users WHERE phone='$username' AND password='$passwordInput' LIMIT 1";
+    $sql = "SELECT * FROM users WHERE phone='$username' LIMIT 1";
     $result = $conn->query($sql);
     
     if ($result && $result->num_rows === 1) {
         $row = $result->fetch_assoc();
-        return [
-            'success' => true,
-            'message' => 'Login successful',
-            'data' => [
-                'user' => [
-                    'id' => $row['id'],
-                    'phone' => $row['phone'],
-                    'email' => $row['email'],
-                    'username' => $row['username'],
-                    'role' => $row['role']
+        if ($verifyPass($password, $row['password'])) {
+            return [
+                'success' => true,
+                'message' => 'Login successful',
+                'data' => [
+                    'user' => [
+                        'id' => $row['id'],
+                        'phone' => $row['phone'],
+                        'email' => $row['email'],
+                        'username' => $row['username'],
+                        'role' => $row['role']
+                    ]
                 ]
-            ]
-        ];
+            ];
+        }
     }
 
     // Try dealer table
-    $sql = "SELECT * FROM dealer_data WHERE phone='$username' AND password='$passwordInput' LIMIT 1";
+    $sql = "SELECT * FROM dealer_data WHERE phone='$username' LIMIT 1";
     $result = $conn->query($sql);
     
     if ($result && $result->num_rows === 1) {
         $row = $result->fetch_assoc();
-        return [
-            'success' => true,
-            'message' => 'Login successful',
-            'data' => [
-                'user' => [
-                    'id' => $row['dealer_code'],
-                    'phone' => $row['phone'],
-                    'email' => $row['email'],
-                    'name' => $row['name'],
-                    'role' => 'dealer'
+        if ($verifyPass($password, $row['password'])) {
+            return [
+                'success' => true,
+                'message' => 'Login successful',
+                'data' => [
+                    'user' => [
+                        'id' => $row['dealer_code'],
+                        'phone' => $row['phone'],
+                        'email' => $row['email'],
+                        'name' => $row['name'],
+                        'role' => 'dealer'
+                    ]
                 ]
-            ]
-        ];
+            ];
+        }
     }
 
     return [

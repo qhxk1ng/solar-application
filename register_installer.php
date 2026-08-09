@@ -37,9 +37,21 @@ if (empty($phone) || empty($name) || empty($password)) {
     exit;
 }
 
+$cleanPhone = preg_replace('/\D/', '', (string)$phone);
+$raw10 = (strlen($cleanPhone) >= 10) ? substr($cleanPhone, -10) : $cleanPhone;
+$variants = array_values(array_unique([
+    (string)$phone,
+    $raw10,
+    '+91' . $raw10,
+    '91' . $raw10,
+    '0' . $raw10,
+]));
+$placeholders = implode(',', array_fill(0, count($variants), '?'));
+$types = str_repeat('s', count($variants));
+
 // ---------- Check if phone already registered as dealer ----------
-$stmt = $conn->prepare("SELECT dealer_code FROM dealer_data WHERE phone = ? LIMIT 1");
-$stmt->bind_param('s', $phone);
+$stmt = $conn->prepare("SELECT dealer_code FROM dealer_data WHERE phone IN ($placeholders) LIMIT 1");
+$stmt->bind_param($types, ...$variants);
 $stmt->execute();
 $res = $stmt->get_result();
 if ($res->num_rows > 0) {
@@ -47,6 +59,7 @@ if ($res->num_rows > 0) {
     echo json_encode([
         'success'        => true,
         'dealer_code'    => $row['dealer_code'],
+        'installer_code' => $row['dealer_code'],
         'message'        => 'Already registered as installer',
         'already_exists' => true,
     ]);
@@ -94,16 +107,16 @@ try {
     if (!$userExists) {
         $ins = $conn->prepare(
             "INSERT INTO users (username, password, email, role, dealer_id, phone, is_verified)
-             VALUES (?, ?, ?, 'installer', '', ?, 1)"
+             VALUES (?, ?, ?, 'installer', ?, ?, 1)"
         );
-        $ins->bind_param('ssss', $name, $hashedPassword, $email, $phone);
+        $ins->bind_param('sssss', $name, $hashedPassword, $email, $dealerCode, $phone);
         $ins->execute();
         $ins->close();
     } else {
         $upd = $conn->prepare(
-            "UPDATE users SET role = 'installer', username = ?, password = ? WHERE phone = ?"
+            "UPDATE users SET role = 'installer', username = ?, password = ?, dealer_id = ? WHERE phone = ?"
         );
-        $upd->bind_param('sss', $name, $hashedPassword, $phone);
+        $upd->bind_param('ssss', $name, $hashedPassword, $dealerCode, $phone);
         $upd->execute();
         $upd->close();
     }

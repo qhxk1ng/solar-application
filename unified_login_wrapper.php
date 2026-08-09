@@ -61,6 +61,18 @@ function tryUnifiedLoginFromSupport($phone, $password) {
     return null;
 }
 
+function getPhoneVariants($phone) {
+    $clean = preg_replace('/\D/', '', (string)$phone);
+    $raw10 = (strlen($clean) >= 10) ? substr($clean, -10) : $clean;
+    return array_values(array_unique([
+        (string)$phone,
+        $raw10,
+        '+91' . $raw10,
+        '91' . $raw10,
+        '0' . $raw10,
+    ]));
+}
+
 function tryLocalSolarLogin($phone, $password) {
     global $SOLAR_DB_HOST, $SOLAR_DB_USER, $SOLAR_DB_PASSWORD, $SOLAR_DB_NAME;
     
@@ -70,20 +82,31 @@ function tryLocalSolarLogin($phone, $password) {
         if ($conn->connect_error) {
             return null;
         }
+
+        // Helper to check password
+        $verifyPass = function($input, $stored) {
+            if (!$stored) return false;
+            if (strpos($stored, '$2y$') === 0 || strpos($stored, '$2a$') === 0 || strpos($stored, '$2b$') === 0) {
+                return password_verify($input, $stored);
+            }
+            return $input === $stored;
+        };
+
+        $variants = getPhoneVariants($phone);
+        $placeholders = implode(',', array_fill(0, count($variants), '?'));
+        $types = str_repeat('s', count($variants));
         
-        // Query user from users table
-        $sql = "SELECT * FROM users WHERE phone = ? LIMIT 1";
+        // 1. Query user from users table
+        $sql = "SELECT * FROM users WHERE phone IN ($placeholders) LIMIT 1";
         $stmt = $conn->prepare($sql);
-        $stmt->bind_param("s", $phone);
+        $stmt->bind_param($types, ...$variants);
         $stmt->execute();
-        
         $result = $stmt->get_result();
         $user = $result->fetch_assoc();
-        
         $stmt->close();
-        $conn->close();
         
-        if ($user && $user['password'] === $password) {
+        if ($user && $verifyPass($password, $user['password'])) {
+            $conn->close();
             return [
                 'success' => true,
                 'source' => 'solar_app',
@@ -94,7 +117,33 @@ function tryLocalSolarLogin($phone, $password) {
                     'serial' => $user['serial'] ?? null,
                     'status' => $user['status'] ?? 'verified',
                 ],
-                'token' => null, // No token for local auth
+                'token' => null,
+                'isNewSync' => false,
+            ];
+        }
+
+        // 2. Query dealer_data table as fallback
+        $sql2 = "SELECT * FROM dealer_data WHERE phone IN ($placeholders) LIMIT 1";
+        $stmt2 = $conn->prepare($sql2);
+        $stmt2->bind_param($types, ...$variants);
+        $stmt2->execute();
+        $res2 = $stmt2->get_result();
+        $dealer = $res2->fetch_assoc();
+        $stmt2->close();
+        $conn->close();
+
+        if ($dealer && $verifyPass($password, $dealer['password'])) {
+            return [
+                'success' => true,
+                'source' => 'solar_app',
+                'user' => [
+                    'phone' => $dealer['phone'],
+                    'email' => $dealer['email'] ?? null,
+                    'role' => 'installer',
+                    'serial' => null,
+                    'status' => 'verified',
+                ],
+                'token' => null,
                 'isNewSync' => false,
             ];
         }
