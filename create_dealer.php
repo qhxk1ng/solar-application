@@ -40,6 +40,11 @@ if (empty($dealerCode) || empty($phone) || empty($name) || empty($password)) {
     exit;
 }
 
+// Hash password if not already hashed
+$hashedPassword = (strpos($password, '$2y$') === 0 || strpos($password, '$2a$') === 0)
+    ? $password
+    : password_hash($password, PASSWORD_BCRYPT);
+
 // Insert data
 $sql = "INSERT INTO dealer_data (dealer_code, phone, name, password, email) 
         VALUES (?, ?, ?, ?, ?)";
@@ -54,7 +59,7 @@ if (!$stmt) {
     exit;
 }
 
-$stmt->bind_param("sssss", $dealerCode, $phone, $name, $password, $email);
+$stmt->bind_param("sssss", $dealerCode, $phone, $name, $hashedPassword, $email);
 
 if ($stmt->execute()) {
     echo json_encode([

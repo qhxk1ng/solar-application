@@ -75,7 +75,18 @@ if (!empty($password)) {
     $hashedPassword = password_hash($password, PASSWORD_BCRYPT);
     $hashEsc = $conn->real_escape_string($hashedPassword);
 
-    $result = $conn->query("SELECT id FROM users WHERE phone = '$phoneEsc' OR username = '$usernameEsc' LIMIT 1");
+    $raw10 = (strlen($phone) >= 10) ? substr($phone, -10) : $phone;
+    $vEsc = array_map(fn($v) => "'" . $conn->real_escape_string($v) . "'", array_unique([
+        $phone,
+        $raw10,
+        '+91' . $raw10,
+        '91' . $raw10,
+        '0' . $raw10,
+        $usernameEsc
+    ]));
+    $inSql = implode(',', $vEsc);
+
+    $result = $conn->query("SELECT id FROM users WHERE phone IN ($inSql) OR username IN ($inSql) LIMIT 1");
 
     if ($result && $result->num_rows > 0) {
         $row = $result->fetch_assoc();

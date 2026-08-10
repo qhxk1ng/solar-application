@@ -158,6 +158,9 @@ function tryLocalSolarLogin($phone, $password) {
 function syncSolarToSupport($phone, $password, $userData) {
     global $SUPPORT_APP_URL;
     
+    $rawRole = strtoupper($userData['role'] ?? 'CUSTOMER');
+    $roleToSend = ($rawRole === 'DEALER' || $rawRole === 'INSTALLER') ? 'INSTALLER' : 'CUSTOMER';
+
     // Attempt to sync Solar account to Support app
     $url = $SUPPORT_APP_URL . '/auth/register';
     
@@ -171,7 +174,8 @@ function syncSolarToSupport($phone, $password, $userData) {
             'phoneNumber' => $phone,
             'password' => $password,
             'email' => $userData['email'] ?? null,
-            'role' => 'CUSTOMER',
+            'name' => $phone,
+            'role' => $roleToSend,
         ]),
     ]);
     

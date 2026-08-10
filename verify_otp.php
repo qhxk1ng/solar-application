@@ -146,13 +146,13 @@ if ($type === 'REGISTRATION') {
     $hashed = password_hash($password, PASSWORD_BCRYPT);
 
     // Insert into users table (owner role)
-    // username = phone, email = '', role = 'customer'
+    // username = phone, email = '', role = 'customer', phone = $phone, is_verified = 1
     $stmt = $conn->prepare(
-        "INSERT INTO users (username, password, email, role, dealer_id)
-         VALUES (?, ?, '', 'customer', '')
-         ON DUPLICATE KEY UPDATE password = VALUES(password)"
+        "INSERT INTO users (username, password, email, role, dealer_id, phone, is_verified)
+         VALUES (?, ?, '', 'customer', '', ?, 1)
+         ON DUPLICATE KEY UPDATE password = VALUES(password), phone = VALUES(phone), is_verified = 1"
     );
-    $stmt->bind_param('ss', $phone, $hashed);
+    $stmt->bind_param('sss', $phone, $hashed, $phone);
     if (!$stmt->execute()) {
         $err = $stmt->error;
         $stmt->close();

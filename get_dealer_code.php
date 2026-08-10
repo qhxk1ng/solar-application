@@ -3,7 +3,7 @@ header('Content-Type: application/json');
 
 try {
     // Get phone number from either GET or POST
-    $phone = isset($_REQUEST['phone']) ? filter_var($_REQUEST['phone'], FILTER_SANITIZE_STRING) : null;
+    $phone = isset($_REQUEST['phone']) ? preg_replace('/[^0-9+]/', '', (string)$_REQUEST['phone']) : null;
     
     if (empty($phone)) {
         throw new Exception("Phone number is required");

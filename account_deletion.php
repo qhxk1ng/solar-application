@@ -33,6 +33,18 @@ function sendOtp(string $phone): array {
     return ['ok' => true, 'otp' => $data['OTP']];
 }
 
+function getPhoneVariants(string $phone): array {
+    $cleanPhone = preg_replace('/\D/', '', $phone);
+    $raw10 = (strlen($cleanPhone) >= 10) ? substr($cleanPhone, -10) : $cleanPhone;
+    return array_values(array_unique([
+        (string)$phone,
+        $raw10,
+        '+91' . $raw10,
+        '91' . $raw10,
+        '0' . $raw10,
+    ]));
+}
+
 function deleteFromMysql(string $phone, string $email, string $dealerCode, string $reason): bool {
     $conn = new mysqli('192.168.1.10', 'admin', 'zeroday3259', 'dbsolar');
     if ($conn->connect_error) return false;
@@ -52,10 +64,17 @@ function deleteFromMysql(string $phone, string $email, string $dealerCode, strin
         $stmt->execute(); $stmt->close();
 
         if (!empty($phone)) {
-            $stmt = $conn->prepare("DELETE FROM users WHERE phone = ? OR username = ?");
-            $stmt->bind_param("ss", $phone, $phone); $stmt->execute(); $stmt->close();
-            $stmt = $conn->prepare("DELETE FROM dealer_data WHERE phone = ?");
-            $stmt->bind_param("s", $phone); $stmt->execute(); $stmt->close();
+            $variants = getPhoneVariants($phone);
+            $placeholders = implode(',', array_fill(0, count($variants), '?'));
+            $types = str_repeat('s', count($variants) * 2);
+
+            $stmt = $conn->prepare("DELETE FROM users WHERE phone IN ($placeholders) OR username IN ($placeholders)");
+            $params = array_merge($variants, $variants);
+            $stmt->bind_param($types, ...$params); $stmt->execute(); $stmt->close();
+
+            $stmt = $conn->prepare("DELETE FROM dealer_data WHERE phone IN ($placeholders)");
+            $typesSingle = str_repeat('s', count($variants));
+            $stmt->bind_param($typesSingle, ...$variants); $stmt->execute(); $stmt->close();
         }
         if (!empty($email)) {
             $stmt = $conn->prepare("DELETE FROM users WHERE email = ?");
@@ -65,6 +84,8 @@ function deleteFromMysql(string $phone, string $email, string $dealerCode, strin
         }
         if (!empty($dealerCode)) {
             $stmt = $conn->prepare("DELETE FROM dealer_data WHERE dealer_code = ?");
+            $stmt->bind_param("s", $dealerCode); $stmt->execute(); $stmt->close();
+            $stmt = $conn->prepare("DELETE FROM users WHERE dealer_id = ?");
             $stmt->bind_param("s", $dealerCode); $stmt->execute(); $stmt->close();
         }
         $conn->commit();
@@ -106,6 +127,22 @@ $prefillPhone      = isset($_GET['phone'])       ? trim($_GET['phone'])       : 
 $prefillEmail      = isset($_GET['email'])       ? trim($_GET['email'])       : '';
 $prefillDealerCode = isset($_GET['dealer_code']) ? trim($_GET['dealer_code']) : '';
 
+if (!empty($prefillDealerCode) && empty($prefillPhone)) {
+    $connLookup = new mysqli('192.168.1.10', 'admin', 'zeroday3259', 'dbsolar');
+    if (!$connLookup->connect_error) {
+        $stmtL = $connLookup->prepare("SELECT phone, email FROM dealer_data WHERE dealer_code = ? LIMIT 1");
+        $stmtL->bind_param("s", $prefillDealerCode);
+        $stmtL->execute();
+        $rowL = $stmtL->get_result()->fetch_assoc();
+        if ($rowL) {
+            if (empty($prefillPhone) && !empty($rowL['phone'])) $prefillPhone = $rowL['phone'];
+            if (empty($prefillEmail) && !empty($rowL['email'])) $prefillEmail = $rowL['email'];
+        }
+        $stmtL->close();
+        $connLookup->close();
+    }
+}
+
 // ── POST handling ────────────────────────────────────────────────
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = trim($_POST['action'] ?? '');
@@ -117,53 +154,64 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $dealerCode = trim($_POST['dealer_code'] ?? '');
         $reason     = trim($_POST['reason'] ?? '');
 
-        if (empty($phone) && empty($email)) {
-            $error = 'Please enter your registered phone number or email address.';
-        } else {
-            // Determine a phone number to send OTP to
-            $sendToPhone = $phone;
+        // Determine a phone number to send OTP to
+        $sendToPhone = $phone;
 
-            // If only email provided, try to look up phone from DB
-            if (empty($sendToPhone) && !empty($email)) {
-                $conn = new mysqli('192.168.1.10', 'admin', 'zeroday3259', 'dbsolar');
-                if (!$conn->connect_error) {
-                    $stmt = $conn->prepare("SELECT phone FROM users WHERE email = ? LIMIT 1");
+        if (empty($sendToPhone) && !empty($dealerCode)) {
+            $conn = new mysqli('192.168.1.10', 'admin', 'zeroday3259', 'dbsolar');
+            if (!$conn->connect_error) {
+                $stmt = $conn->prepare("SELECT phone FROM dealer_data WHERE dealer_code = ? LIMIT 1");
+                $stmt->bind_param("s", $dealerCode);
+                $stmt->execute();
+                $row = $stmt->get_result()->fetch_assoc();
+                if ($row) $sendToPhone = $row['phone'] ?? '';
+                $stmt->close();
+                $conn->close();
+            }
+        }
+
+        if (empty($sendToPhone) && !empty($email)) {
+            $conn = new mysqli('192.168.1.10', 'admin', 'zeroday3259', 'dbsolar');
+            if (!$conn->connect_error) {
+                $stmt = $conn->prepare("SELECT phone FROM users WHERE email = ? LIMIT 1");
+                $stmt->bind_param("s", $email);
+                $stmt->execute();
+                $row = $stmt->get_result()->fetch_assoc();
+                if ($row) $sendToPhone = $row['phone'] ?? '';
+                $stmt->close();
+                if (empty($sendToPhone)) {
+                    $stmt = $conn->prepare("SELECT phone FROM dealer_data WHERE email = ? LIMIT 1");
                     $stmt->bind_param("s", $email);
                     $stmt->execute();
                     $row = $stmt->get_result()->fetch_assoc();
                     if ($row) $sendToPhone = $row['phone'] ?? '';
                     $stmt->close();
-                    if (empty($sendToPhone)) {
-                        $stmt = $conn->prepare("SELECT phone FROM dealer_data WHERE email = ? LIMIT 1");
-                        $stmt->bind_param("s", $email);
-                        $stmt->execute();
-                        $row = $stmt->get_result()->fetch_assoc();
-                        if ($row) $sendToPhone = $row['phone'] ?? '';
-                        $stmt->close();
-                    }
-                    $conn->close();
                 }
-            }
-
-            if (empty($sendToPhone)) {
-                $error = 'No phone number found for this account. Please enter your registered phone number directly.';
-            } else {
-                $result = sendOtp($sendToPhone);
-                if (!$result['ok']) {
-                    $error = $result['error'];
-                } else {
-                    $_SESSION['deletion_step']       = 'verify_otp';
-                    $_SESSION['deletion_otp']        = $result['otp'];
-                    $_SESSION['deletion_otp_time']   = time();
-                    $_SESSION['deletion_phone']      = $phone;
-                    $_SESSION['deletion_email']      = $email;
-                    $_SESSION['deletion_dealer']     = $dealerCode;
-                    $_SESSION['deletion_reason']     = $reason;
-                    $_SESSION['deletion_send_phone'] = $sendToPhone;
-                    $step = 'verify_otp';
-                }
+                $conn->close();
             }
         }
+
+        if (empty($sendToPhone) && empty($email) && empty($dealerCode)) {
+            $error = 'Please enter your registered phone number or email address.';
+        } elseif (empty($sendToPhone)) {
+            $error = 'No phone number found for this account. Please enter your registered phone number directly.';
+        } else {
+            $result = sendOtp($sendToPhone);
+            if (!$result['ok']) {
+                $error = $result['error'];
+            } else {
+                $_SESSION['deletion_step']       = 'verify_otp';
+                $_SESSION['deletion_otp']        = $result['otp'];
+                $_SESSION['deletion_otp_time']   = time();
+                $_SESSION['deletion_phone']      = $phone ?: $sendToPhone;
+                $_SESSION['deletion_email']      = $email;
+                $_SESSION['deletion_dealer']     = $dealerCode;
+                $_SESSION['deletion_reason']     = $reason;
+                $_SESSION['deletion_send_phone'] = $sendToPhone;
+                $step = 'verify_otp';
+            }
+        }
+    }
     }
 
     // ── STEP 2: Verify OTP ───────────────────────────────────────

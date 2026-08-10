@@ -98,13 +98,16 @@ $conn->begin_transaction();
 
 try {
     // 1. Upsert into users table (for app login)
-    $checkUser = $conn->prepare("SELECT id FROM users WHERE phone = ? LIMIT 1");
-    $checkUser->bind_param('s', $phone);
+    $typesDouble = str_repeat('s', count($variants) * 2);
+    $checkUser = $conn->prepare("SELECT id FROM users WHERE phone IN ($placeholders) OR username IN ($placeholders) LIMIT 1");
+    $paramsCheck = array_merge($variants, $variants);
+    $checkUser->bind_param($typesDouble, ...$paramsCheck);
     $checkUser->execute();
-    $userExists = $checkUser->get_result()->num_rows > 0;
+    $resUser = $checkUser->get_result();
+    $userRow = $resUser->fetch_assoc();
     $checkUser->close();
 
-    if (!$userExists) {
+    if (!$userRow) {
         $ins = $conn->prepare(
             "INSERT INTO users (username, password, email, role, dealer_id, phone, is_verified)
              VALUES (?, ?, ?, 'installer', ?, ?, 1)"
@@ -113,10 +116,11 @@ try {
         $ins->execute();
         $ins->close();
     } else {
+        $userId = (int)$userRow['id'];
         $upd = $conn->prepare(
-            "UPDATE users SET role = 'installer', username = ?, password = ?, dealer_id = ? WHERE phone = ?"
+            "UPDATE users SET role = 'installer', username = ?, password = ?, dealer_id = ?, phone = ?, email = ? WHERE id = ?"
         );
-        $upd->bind_param('ssss', $name, $hashedPassword, $dealerCode, $phone);
+        $upd->bind_param('sssssi', $name, $hashedPassword, $dealerCode, $phone, $email, $userId);
         $upd->execute();
         $upd->close();
     }
@@ -124,7 +128,8 @@ try {
     // 2. Insert into dealer_data table
     $ins2 = $conn->prepare(
         "INSERT INTO dealer_data (dealer_code, phone, name, password, email)
-         VALUES (?, ?, ?, ?, ?)"
+         VALUES (?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE phone = VALUES(phone), name = VALUES(name), password = VALUES(password), email = VALUES(email)"
     );
     $ins2->bind_param('sssss', $dealerCode, $phone, $name, $hashedPassword, $email);
     $ins2->execute();
