@@ -229,29 +229,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // ── STEP 2: Verify OTP ───────────────────────────────────────
     elseif ($action === 'verify_otp') {
-        $enteredOtp = trim($_POST['otp'] ?? '');
+        $enteredOtp  = trim($_POST['otp'] ?? '');
+        $phone       = trim($_POST['phone'] ?? ($_SESSION['deletion_phone'] ?? ''));
+        $email       = trim($_POST['email'] ?? ($_SESSION['deletion_email'] ?? ''));
+        $dealerCode  = trim($_POST['dealer_code'] ?? ($_SESSION['deletion_dealer'] ?? ''));
+        $reason      = trim($_POST['reason'] ?? ($_SESSION['deletion_reason'] ?? ''));
+        $sendToPhone = trim($_POST['send_phone'] ?? ($_SESSION['deletion_send_phone'] ?? $phone));
+        $expectedOtp = trim($_POST['session_otp'] ?? ($_SESSION['deletion_otp'] ?? ''));
+        $otpTime     = (int)($_POST['session_otp_time'] ?? ($_SESSION['deletion_otp_time'] ?? 0));
 
         if (empty($enteredOtp)) {
             $error = 'Please enter the OTP sent to your phone.';
             $step  = 'verify_otp';
-        } elseif (empty($_SESSION['deletion_otp'])) {
+        } elseif (empty($expectedOtp)) {
             $error = 'Session expired. Please start again.';
             $step  = 'enter_phone';
             session_unset();
-        } elseif (time() - ($_SESSION['deletion_otp_time'] ?? 0) > OTP_EXPIRY_SECONDS) {
+        } elseif (time() - $otpTime > OTP_EXPIRY_SECONDS) {
             $error = 'OTP has expired (10 min). Please request a new one.';
             $step  = 'enter_phone';
             session_unset();
-        } elseif ($enteredOtp !== (string)$_SESSION['deletion_otp']) {
+        } elseif ($enteredOtp !== (string)$expectedOtp) {
             $error = 'Incorrect OTP. Please try again.';
             $step  = 'verify_otp';
         } else {
             // OTP verified — perform deletion
-            $phone      = $_SESSION['deletion_phone']  ?? '';
-            $email      = $_SESSION['deletion_email']  ?? '';
-            $dealerCode = $_SESSION['deletion_dealer'] ?? '';
-            $reason     = $_SESSION['deletion_reason'] ?? '';
-
             $mysqlOk = deleteFromMysql($phone, $email, $dealerCode, $reason);
             // Backend API deletion is best-effort — do NOT block success if MySQL succeeded
             $backendResult = deleteFromBackend($phone);
@@ -572,6 +574,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             <form method="POST">
                 <input type="hidden" name="action" value="verify_otp">
+                <input type="hidden" name="phone" value="<?= htmlspecialchars($_SESSION['deletion_phone'] ?? $sendToPhone) ?>">
+                <input type="hidden" name="email" value="<?= htmlspecialchars($_SESSION['deletion_email'] ?? '') ?>">
+                <input type="hidden" name="dealer_code" value="<?= htmlspecialchars($_SESSION['deletion_dealer'] ?? '') ?>">
+                <input type="hidden" name="reason" value="<?= htmlspecialchars($_SESSION['deletion_reason'] ?? '') ?>">
+                <input type="hidden" name="send_phone" value="<?= htmlspecialchars($_SESSION['deletion_send_phone'] ?? '') ?>">
+                <input type="hidden" name="session_otp" value="<?= htmlspecialchars($_SESSION['deletion_otp'] ?? '') ?>">
+                <input type="hidden" name="session_otp_time" value="<?= htmlspecialchars($_SESSION['deletion_otp_time'] ?? 0) ?>">
                 <div class="field">
                     <label for="otp">Enter OTP</label>
                     <input type="number" id="otp" name="otp" class="otp-input"
