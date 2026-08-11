@@ -59,34 +59,28 @@ function deleteFromMysql(string $phone, string $email, string $dealerCode, strin
             `requested_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
-        $stmt = $conn->prepare("INSERT INTO deletion_requests (email, phone, dealer_code, reason) VALUES (?,?,?,?)");
-        $stmt->bind_param("ssss", $email, $phone, $dealerCode, $reason);
-        $stmt->execute(); $stmt->close();
+        $emailEsc  = $conn->real_escape_string($email);
+        $phoneEsc  = $conn->real_escape_string($phone);
+        $dealerEsc = $conn->real_escape_string($dealerCode);
+        $reasonEsc = $conn->real_escape_string($reason);
+
+        $conn->query("INSERT INTO deletion_requests (email, phone, dealer_code, reason) VALUES ('$emailEsc','$phoneEsc','$dealerEsc','$reasonEsc')");
 
         if (!empty($phone)) {
             $variants = getPhoneVariants($phone);
-            $placeholders = implode(',', array_fill(0, count($variants), '?'));
-            $types = str_repeat('s', count($variants) * 2);
+            $vEscaped = array_map(function($v) use ($conn) { return "'" . $conn->real_escape_string($v) . "'"; }, $variants);
+            $inSql = implode(',', $vEscaped);
 
-            $stmt = $conn->prepare("DELETE FROM users WHERE phone IN ($placeholders) OR username IN ($placeholders)");
-            $params = array_merge($variants, $variants);
-            $stmt->bind_param($types, ...$params); $stmt->execute(); $stmt->close();
-
-            $stmt = $conn->prepare("DELETE FROM dealer_data WHERE phone IN ($placeholders)");
-            $typesSingle = str_repeat('s', count($variants));
-            $stmt->bind_param($typesSingle, ...$variants); $stmt->execute(); $stmt->close();
+            $conn->query("DELETE FROM users WHERE phone IN ($inSql) OR username IN ($inSql)");
+            $conn->query("DELETE FROM dealer_data WHERE phone IN ($inSql)");
         }
         if (!empty($email)) {
-            $stmt = $conn->prepare("DELETE FROM users WHERE email = ?");
-            $stmt->bind_param("s", $email); $stmt->execute(); $stmt->close();
-            $stmt = $conn->prepare("DELETE FROM dealer_data WHERE email = ?");
-            $stmt->bind_param("s", $email); $stmt->execute(); $stmt->close();
+            $conn->query("DELETE FROM users WHERE email = '$emailEsc'");
+            $conn->query("DELETE FROM dealer_data WHERE email = '$emailEsc'");
         }
         if (!empty($dealerCode)) {
-            $stmt = $conn->prepare("DELETE FROM dealer_data WHERE dealer_code = ?");
-            $stmt->bind_param("s", $dealerCode); $stmt->execute(); $stmt->close();
-            $stmt = $conn->prepare("DELETE FROM users WHERE dealer_id = ?");
-            $stmt->bind_param("s", $dealerCode); $stmt->execute(); $stmt->close();
+            $conn->query("DELETE FROM dealer_data WHERE dealer_code = '$dealerEsc'");
+            $conn->query("DELETE FROM users WHERE dealer_id = '$dealerEsc'");
         }
         $conn->commit();
         $conn->close();
@@ -130,15 +124,12 @@ $prefillDealerCode = isset($_GET['dealer_code']) ? trim($_GET['dealer_code']) : 
 if (!empty($prefillDealerCode) && empty($prefillPhone)) {
     $connLookup = new mysqli('192.168.1.10', 'admin', 'zeroday3259', 'dbsolar');
     if (!$connLookup->connect_error) {
-        $stmtL = $connLookup->prepare("SELECT phone, email FROM dealer_data WHERE dealer_code = ? LIMIT 1");
-        $stmtL->bind_param("s", $prefillDealerCode);
-        $stmtL->execute();
-        $rowL = $stmtL->get_result()->fetch_assoc();
-        if ($rowL) {
+        $codeEsc = $connLookup->real_escape_string($prefillDealerCode);
+        $resL = $connLookup->query("SELECT phone, email FROM dealer_data WHERE dealer_code = '$codeEsc' LIMIT 1");
+        if ($resL && $rowL = $resL->fetch_assoc()) {
             if (empty($prefillPhone) && !empty($rowL['phone'])) $prefillPhone = $rowL['phone'];
             if (empty($prefillEmail) && !empty($rowL['email'])) $prefillEmail = $rowL['email'];
         }
-        $stmtL->close();
         $connLookup->close();
     }
 }
@@ -160,12 +151,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (empty($sendToPhone) && !empty($dealerCode)) {
             $conn = new mysqli('192.168.1.10', 'admin', 'zeroday3259', 'dbsolar');
             if (!$conn->connect_error) {
-                $stmt = $conn->prepare("SELECT phone FROM dealer_data WHERE dealer_code = ? LIMIT 1");
-                $stmt->bind_param("s", $dealerCode);
-                $stmt->execute();
-                $row = $stmt->get_result()->fetch_assoc();
-                if ($row) $sendToPhone = $row['phone'] ?? '';
-                $stmt->close();
+                $codeEsc = $conn->real_escape_string($dealerCode);
+                $res = $conn->query("SELECT phone FROM dealer_data WHERE dealer_code = '$codeEsc' LIMIT 1");
+                if ($res && $row = $res->fetch_assoc()) {
+                    $sendToPhone = $row['phone'] ?? '';
+                }
                 $conn->close();
             }
         }
@@ -173,19 +163,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (empty($sendToPhone) && !empty($email)) {
             $conn = new mysqli('192.168.1.10', 'admin', 'zeroday3259', 'dbsolar');
             if (!$conn->connect_error) {
-                $stmt = $conn->prepare("SELECT phone FROM users WHERE email = ? LIMIT 1");
-                $stmt->bind_param("s", $email);
-                $stmt->execute();
-                $row = $stmt->get_result()->fetch_assoc();
-                if ($row) $sendToPhone = $row['phone'] ?? '';
-                $stmt->close();
+                $emailEsc = $conn->real_escape_string($email);
+                $res = $conn->query("SELECT phone FROM users WHERE email = '$emailEsc' LIMIT 1");
+                if ($res && $row = $res->fetch_assoc()) {
+                    $sendToPhone = $row['phone'] ?? '';
+                }
                 if (empty($sendToPhone)) {
-                    $stmt = $conn->prepare("SELECT phone FROM dealer_data WHERE email = ? LIMIT 1");
-                    $stmt->bind_param("s", $email);
-                    $stmt->execute();
-                    $row = $stmt->get_result()->fetch_assoc();
-                    if ($row) $sendToPhone = $row['phone'] ?? '';
-                    $stmt->close();
+                    $res2 = $conn->query("SELECT phone FROM dealer_data WHERE email = '$emailEsc' LIMIT 1");
+                    if ($res2 && $row2 = $res2->fetch_assoc()) {
+                        $sendToPhone = $row2['phone'] ?? '';
+                    }
                 }
                 $conn->close();
             }
@@ -472,8 +459,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <div class="card">
 
     <?php
-    // Determine step index for indicator
-    $stepIdx = match($step) { 'enter_phone' => 1, 'verify_otp' => 2, 'done' => 3, default => 1 };
+    // Determine step index for indicator (PHP 7.x/8.x compatible)
+    $stepIdx = 1;
+    if ($step === 'verify_otp') {
+        $stepIdx = 2;
+    } elseif ($step === 'done') {
+        $stepIdx = 3;
+    }
     $s = fn(int $n, string $label) =>
         '<div class="step ' . ($stepIdx > $n ? 'done' : ($stepIdx === $n ? 'active' : '')) . '">'
         . '<div class="step-dot">' . ($stepIdx > $n ? '✓' : $n) . '</div>'
