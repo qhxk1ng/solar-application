@@ -1,4 +1,4 @@
-name: Deploy PHP app to EC2
+name: Deploy Solar Application
 
 on:
   push:
@@ -7,35 +7,50 @@ on:
 
 jobs:
   deploy:
-    name: Deploy PHP app to EC2
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v3
-
-      - name: Prepare deployment folder excluding .git
+      - name: Install OpenVPN and SSHPass
         run: |
-          mkdir deploy
-          rsync -av --exclude='.git' ./ deploy/
+          sudo apt-get update
+          sudo apt-get install -y openvpn sshpass
 
-      - name: Setup SSH key
+      - name: Connect to VPN
+        env:
+          VPN_CONFIG: ${{ secrets.VPN_CONFIG }}
         run: |
-          mkdir -p ~/.ssh
-          echo "${{ secrets.EC2_SSH_KEY }}" > ~/.ssh/id_rsa
-          chmod 600 ~/.ssh/id_rsa
+          echo "$VPN_CONFIG" > vpn.ovpn
 
-      - name: Sync files to EC2 with rsync
+          sudo openvpn \
+            --config vpn.ovpn \
+            --daemon \
+            --log /tmp/openvpn.log
+
+          echo "Waiting for VPN connection..."
+
+          for i in {1..30}; do
+            if ip route | grep -q "192.168.1"; then
+              echo "VPN connected"
+              break
+            fi
+
+            sleep 2
+          done
+
+          echo "VPN routes:"
+          ip route
+
+      - name: Deploy
+        env:
+          SSH_PASSWORD: ${{ secrets.SSH_PASSWORD }}
         run: |
-          rsync -avz --delete --exclude='.git' -e "ssh -o StrictHostKeyChecking=no -i ~/.ssh/id_rsa" ./deploy/ ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }}:/var/www/html/
+          sshpass -p "$SSH_PASSWORD" ssh \
+            -o StrictHostKeyChecking=no \
+            user@192.168.1.4 \
+            'cd ~/solar-application && git pull origin master && sudo -n systemctl reload nginx'
 
-      - name: Restart Nginx on EC2
-        uses: appleboy/ssh-action@v0.1.7
-        with:
-          host: ${{ secrets.EC2_HOST }}
-          username: ${{ secrets.EC2_USER }}
-          key: ${{ secrets.EC2_SSH_KEY }}
-          script: |
-            cd /var/www/html
-            composer require phpmailer/phpmailer
-            sudo systemctl restart nginx
+      - name: Disconnect VPN
+        if: always()
+        run: |
+          sudo pkill openvpn || true
+          rm -f vpn.ovpn
