@@ -365,6 +365,17 @@ if (isset($dataArray['Serial'])) {
         if (isset($dataArray[$field])) {
             $value = $dataArray[$field];
     
+            // Suppress credentials for deleted accounts
+            if (($field === 'Phone' || $field === 'Apppass' || $field === 'Customer') && !empty($dataArray['Phone'])) {
+                $cleanP = substr(preg_replace('/\D/', '', (string)$dataArray['Phone']), -10);
+                if (!empty($cleanP)) {
+                    $chkP = $conn->query("SELECT id FROM deletion_requests WHERE phone LIKE '%$cleanP%' LIMIT 1");
+                    if ($chkP && $chkP->num_rows > 0) {
+                        $value = '';
+                    }
+                }
+            }
+
             // Convert only the 'Date' field from dd/mm/yy to yyyy-mm-dd
             if ($field === 'Date' && preg_match('/^\d{2}\/\d{2}\/\d{2}$/', $value)) {
                 [$dd, $mm, $yy] = explode('/', $value);

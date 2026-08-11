@@ -74,16 +74,19 @@ function deleteFromMysql(string $phone, string $email, string $dealerCode, strin
             $conn->query("DELETE FROM users WHERE phone IN ($inSql) OR username IN ($inSql)");
             $conn->query("DELETE FROM dealer_data WHERE phone IN ($inSql)");
             $conn->query("UPDATE inverter_data_now SET phone = '', apppass = '', customer = '' WHERE phone IN ($inSql)");
+            $conn->query("UPDATE customer_data SET Phone = '', Apppass = '', Customer = '' WHERE Phone IN ($inSql)");
         }
         if (!empty($email)) {
             $conn->query("DELETE FROM users WHERE email = '$emailEsc'");
             $conn->query("DELETE FROM dealer_data WHERE email = '$emailEsc'");
             $conn->query("UPDATE inverter_data_now SET email = '' WHERE email = '$emailEsc'");
+            $conn->query("UPDATE customer_data SET Email = '' WHERE Email = '$emailEsc'");
         }
         if (!empty($dealerCode)) {
             $conn->query("DELETE FROM dealer_data WHERE dealer_code = '$dealerEsc'");
             $conn->query("DELETE FROM users WHERE dealer_id = '$dealerEsc'");
             $conn->query("UPDATE inverter_data_now SET dealercode = '' WHERE dealercode = '$dealerEsc'");
+            $conn->query("UPDATE customer_data SET Appuser = '' WHERE Appuser = '$dealerEsc'");
         }
         $conn->commit();
         $conn->close();
@@ -99,17 +102,38 @@ function deleteFromBackend(string $phone): array {
     if (empty($phone)) return ['ok' => true, 'message' => 'No phone provided'];
     $url  = BACKEND_API_URL . '/api/users/account-by-phone';
     $body = json_encode(['phone' => $phone]);
-    $opts = [
-        'http' => [
-            'method'  => 'DELETE',
-            'header'  => "Content-Type: application/json\r\nX-Service-Key: " . SERVICE_DELETE_KEY . "\r\n",
-            'content' => $body,
-            'timeout' => 10,
-            'ignore_errors' => true,
-        ]
-    ];
-    $raw = @file_get_contents($url, false, stream_context_create($opts));
-    if ($raw === false) {
+
+    if (function_exists('curl_init')) {
+        $ch = curl_init();
+        curl_setopt_array($ch, [
+            CURLOPT_URL            => $url,
+            CURLOPT_CUSTOMREQUEST  => 'DELETE',
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT        => 10,
+            CURLOPT_POSTFIELDS     => $body,
+            CURLOPT_HTTPHEADER     => [
+                'Content-Type: application/json',
+                'X-Service-Key: ' . SERVICE_DELETE_KEY,
+            ],
+            CURLOPT_SSL_VERIFYPEER => false,
+            CURLOPT_SSL_VERIFYHOST => false,
+        ]);
+        $raw = curl_exec($ch);
+        curl_close($ch);
+    } else {
+        $opts = [
+            'http' => [
+                'method'  => 'DELETE',
+                'header'  => "Content-Type: application/json\r\nX-Service-Key: " . SERVICE_DELETE_KEY . "\r\n",
+                'content' => $body,
+                'timeout' => 10,
+                'ignore_errors' => true,
+            ]
+        ];
+        $raw = @file_get_contents($url, false, stream_context_create($opts));
+    }
+
+    if ($raw === false || empty($raw)) {
         return ['ok' => false, 'error' => 'Backend API unreachable'];
     }
     $data = json_decode($raw, true);
