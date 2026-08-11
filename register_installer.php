@@ -99,13 +99,23 @@ $conn->begin_transaction();
 try {
     // 1. Upsert into users table (for app login)
     $typesDouble = str_repeat('s', count($variants) * 2);
-    $checkUser = $conn->prepare("SELECT id FROM users WHERE phone IN ($placeholders) OR username IN ($placeholders) LIMIT 1");
+    $checkUser = $conn->prepare("SELECT id, role, is_verified FROM users WHERE phone IN ($placeholders) OR username IN ($placeholders) LIMIT 1");
     $paramsCheck = array_merge($variants, $variants);
     $checkUser->bind_param($typesDouble, ...$paramsCheck);
     $checkUser->execute();
     $resUser = $checkUser->get_result();
     $userRow = $resUser->fetch_assoc();
     $checkUser->close();
+
+    if ($userRow && (int)$userRow['is_verified'] === 1 && strtolower((string)$userRow['role']) !== 'installer' && strtolower((string)$userRow['role']) !== 'dealer') {
+        $conn->rollback();
+        echo json_encode([
+            'success' => false,
+            'message' => 'Phone number is already registered as a customer account. Please log in or use a different number.',
+        ]);
+        $conn->close();
+        exit;
+    }
 
     if (!$userRow) {
         $ins = $conn->prepare(

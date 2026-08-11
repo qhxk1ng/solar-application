@@ -212,7 +212,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
     }
-    }
 
     // ── STEP 2: Verify OTP ───────────────────────────────────────
     elseif ($action === 'verify_otp') {

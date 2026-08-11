@@ -135,12 +135,15 @@ $conn->query("UPDATE otp_codes SET verified = 1 WHERE id = $otpId");
 
 // ── Registration: create user account ─────────────────────────────────────
 if ($type === 'REGISTRATION') {
-    // Check not already registered
-    $check = $conn->query(
-        "SELECT id FROM inverter_data_now WHERE phone = '$phoneEsc' LIMIT 1"
+    // Check if account already exists and is verified
+    $checkExisting = $conn->query(
+        "SELECT id FROM users WHERE (phone = '$phoneEsc' OR username = '$phoneEsc') AND is_verified = 1 LIMIT 1"
     );
-    // We allow registration even if not yet bound to an inverter;
-    // binding happens later via bind_serial_to_account.php.
+    if ($checkExisting && $checkExisting->num_rows > 0) {
+        $conn->close();
+        http_response_code(400);
+        exit(json_encode(['status' => 'error', 'message' => 'This phone number is already registered. Please log in.']));
+    }
 
     // Hash password
     $hashed = password_hash($password, PASSWORD_BCRYPT);

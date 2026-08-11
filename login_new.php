@@ -57,9 +57,13 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         }
     }
 
-    // 2. App user login from users table
-    $sql = "SELECT * FROM users WHERE username IN ($inSql) OR phone IN ($inSql) LIMIT 1";
+    // 2. App user login from users table (prioritize phone over username match)
+    $sql = "SELECT * FROM users WHERE phone IN ($inSql) LIMIT 1";
     $result = $conn->query($sql);
+    if (!$result || $result->num_rows === 0) {
+        $sql = "SELECT * FROM users WHERE username IN ($inSql) LIMIT 1";
+        $result = $conn->query($sql);
+    }
     if ($result && $result->num_rows === 1) {
         $row = $result->fetch_assoc();
         $storedPassword = $row['password'];
