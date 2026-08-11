@@ -575,14 +575,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <strong>Account Deleted</strong><br>
                 <?= htmlspecialchars($success) ?>
             </div>
-            <p style="font-size:13px;color:#718096;text-align:center;line-height:1.6;">
-                You can close this page now. If you have any questions, contact<br>
-                <a href="mailto:support@indexinformatics.com" style="color:#667eea;">support@indexinformatics.com</a>
+            <p style="font-size:13px;color:#718096;text-align:center;line-height:1.6;margin-bottom:18px;">
+                Your account and all associated data have been permanently removed.
             </p>
+            <button type="button" class="btn btn-primary" onclick="closeAccountDeletion()">Done / Log Out</button>
+
             <script>
-                if (window.AccountDeletion && window.AccountDeletion.postMessage) {
-                    window.AccountDeletion.postMessage('deleted');
+                function closeAccountDeletion() {
+                    if (window.AccountDeletion && window.AccountDeletion.postMessage) {
+                        window.AccountDeletion.postMessage('deleted');
+                    } else {
+                        window.location.href = 'login_new.php';
+                    }
                 }
+                // Auto-close after 5 seconds so user can read the success message
+                setTimeout(closeAccountDeletion, 5000);
             </script>
 
         <?php endif; ?>
