@@ -67,20 +67,12 @@ if ($type === 'REGISTRATION') {
         exit(json_encode(['status' => 'error', 'message' => 'Database connection failed']));
     }
     // Check in users table (owner) — phone stored as 10-digit or username
-    $stmt = $conn->prepare(
-        "SELECT id FROM users WHERE username = ? OR phone = ? LIMIT 1"
-    );
-    if ($stmt) {
-        $stmt->bind_param('ss', $phone, $phone);
-        $stmt->execute();
-        $res = $stmt->get_result();
-        if ($res && $res->num_rows > 0) {
-            $stmt->close();
-            $conn->close();
-            http_response_code(409);
-            exit(json_encode(['status' => 'error', 'message' => 'Phone number already registered']));
-        }
-        $stmt->close();
+    $phoneEsc = $conn->real_escape_string($phone);
+    $res = $conn->query("SELECT id FROM users WHERE username = '$phoneEsc' OR phone = '$phoneEsc' LIMIT 1");
+    if ($res && $res->num_rows > 0) {
+        $conn->close();
+        http_response_code(409);
+        exit(json_encode(['status' => 'error', 'message' => 'Phone number already registered']));
     }
     $conn->close();
 }

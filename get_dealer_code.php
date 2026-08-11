@@ -25,46 +25,32 @@ try {
         '0' . $raw10,
     ]));
 
-    $placeholders = implode(',', array_fill(0, count($variants), '?'));
-    $types = str_repeat('s', count($variants));
+    $vEscaped = array_map(function($v) use ($conn) { return "'" . $conn->real_escape_string($v) . "'"; }, $variants);
+    $inSql = implode(',', $vEscaped);
 
     // 1. Check dealer_data table
-    $stmt = $conn->prepare("SELECT dealer_code FROM dealer_data WHERE phone IN ($placeholders) LIMIT 1");
-    $stmt->bind_param($types, ...$variants);
-    $stmt->execute();
-    $result = $stmt->get_result();
-
-    if ($result->num_rows === 1) {
-        $row = $result->fetch_assoc();
+    $res1 = $conn->query("SELECT dealer_code FROM dealer_data WHERE phone IN ($inSql) LIMIT 1");
+    if ($res1 && $row1 = $res1->fetch_assoc()) {
         echo json_encode([
             "status" => "success",
-            "dealer_code" => $row['dealer_code'],
-            "installer_code" => $row['dealer_code']
+            "dealer_code" => $row1['dealer_code'],
+            "installer_code" => $row1['dealer_code']
         ]);
-        $stmt->close();
         $conn->close();
         exit;
     }
-    $stmt->close();
 
     // 2. Check users table dealer_id column
-    $stmt2 = $conn->prepare("SELECT dealer_id FROM users WHERE phone IN ($placeholders) AND dealer_id != '' LIMIT 1");
-    $stmt2->bind_param($types, ...$variants);
-    $stmt2->execute();
-    $result2 = $stmt2->get_result();
-
-    if ($result2->num_rows === 1) {
-        $row = $result2->fetch_assoc();
+    $res2 = $conn->query("SELECT dealer_id FROM users WHERE (phone IN ($inSql) OR username IN ($inSql)) AND dealer_id != '' LIMIT 1");
+    if ($res2 && $row2 = $res2->fetch_assoc()) {
         echo json_encode([
             "status" => "success",
-            "dealer_code" => $row['dealer_id'],
-            "installer_code" => $row['dealer_id']
+            "dealer_code" => $row2['dealer_id'],
+            "installer_code" => $row2['dealer_id']
         ]);
-        $stmt2->close();
         $conn->close();
         exit;
     }
-    $stmt2->close();
     $conn->close();
 
     throw new Exception("Dealer not found for phone: $phone");

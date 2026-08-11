@@ -46,28 +46,22 @@ $variants = array_values(array_unique([
     '91' . $raw10,
     '0' . $raw10,
 ]));
-$placeholders = implode(',', array_fill(0, count($variants), '?'));
-$types = str_repeat('s', count($variants));
+$vEscaped = array_map(function($v) use ($conn) { return "'" . $conn->real_escape_string($v) . "'"; }, $variants);
+$inSql = implode(',', $vEscaped);
 
 // ---------- Check if phone already registered as dealer ----------
-$stmt = $conn->prepare("SELECT dealer_code FROM dealer_data WHERE phone IN ($placeholders) LIMIT 1");
-$stmt->bind_param($types, ...$variants);
-$stmt->execute();
-$res = $stmt->get_result();
-if ($res->num_rows > 0) {
-    $row = $res->fetch_assoc();
+$resDealer = $conn->query("SELECT dealer_code FROM dealer_data WHERE phone IN ($inSql) LIMIT 1");
+if ($resDealer && $rowDealer = $resDealer->fetch_assoc()) {
     echo json_encode([
         'success'        => true,
-        'dealer_code'    => $row['dealer_code'],
-        'installer_code' => $row['dealer_code'],
+        'dealer_code'    => $rowDealer['dealer_code'],
+        'installer_code' => $rowDealer['dealer_code'],
         'message'        => 'Already registered as installer',
         'already_exists' => true,
     ]);
-    $stmt->close();
     $conn->close();
     exit;
 }
-$stmt->close();
 
 // ---------- Generate unique dealer code ----------
 $chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -81,12 +75,9 @@ function generateCode(string $chars): string {
 
 $dealerCode = generateCode($chars);
 for ($i = 0; $i < 20; $i++) {
-    $chk = $conn->prepare("SELECT dealer_code FROM dealer_data WHERE dealer_code = ? LIMIT 1");
-    $chk->bind_param('s', $dealerCode);
-    $chk->execute();
-    $exists = $chk->get_result()->num_rows > 0;
-    $chk->close();
-    if (!$exists) break;
+    $dEsc = $conn->real_escape_string($dealerCode);
+    $chk = $conn->query("SELECT dealer_code FROM dealer_data WHERE dealer_code = '$dEsc' LIMIT 1");
+    if (!$chk || $chk->num_rows === 0) break;
     $dealerCode = generateCode($chars);
 }
 
@@ -98,14 +89,8 @@ $conn->begin_transaction();
 
 try {
     // 1. Upsert into users table (for app login)
-    $typesDouble = str_repeat('s', count($variants) * 2);
-    $checkUser = $conn->prepare("SELECT id, role, is_verified FROM users WHERE phone IN ($placeholders) OR username IN ($placeholders) LIMIT 1");
-    $paramsCheck = array_merge($variants, $variants);
-    $checkUser->bind_param($typesDouble, ...$paramsCheck);
-    $checkUser->execute();
-    $resUser = $checkUser->get_result();
-    $userRow = $resUser->fetch_assoc();
-    $checkUser->close();
+    $resUser = $conn->query("SELECT id, role, is_verified FROM users WHERE phone IN ($inSql) OR username IN ($inSql) LIMIT 1");
+    $userRow = ($resUser && $resUser->num_rows > 0) ? $resUser->fetch_assoc() : null;
 
     if ($userRow && (int)$userRow['is_verified'] === 1 && strtolower((string)$userRow['role']) !== 'installer' && strtolower((string)$userRow['role']) !== 'dealer') {
         $conn->rollback();

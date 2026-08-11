@@ -93,17 +93,12 @@ function tryLocalSolarLogin($phone, $password) {
         };
 
         $variants = getPhoneVariants($phone);
-        $placeholders = implode(',', array_fill(0, count($variants), '?'));
-        $types = str_repeat('s', count($variants));
+        $vEscaped = array_map(function($v) use ($conn) { return "'" . $conn->real_escape_string($v) . "'"; }, $variants);
+        $inSql = implode(',', $vEscaped);
         
         // 1. Query user from users table
-        $sql = "SELECT * FROM users WHERE phone IN ($placeholders) LIMIT 1";
-        $stmt = $conn->prepare($sql);
-        $stmt->bind_param($types, ...$variants);
-        $stmt->execute();
-        $result = $stmt->get_result();
-        $user = $result->fetch_assoc();
-        $stmt->close();
+        $res1 = $conn->query("SELECT * FROM users WHERE phone IN ($inSql) LIMIT 1");
+        $user = ($res1 && $res1->num_rows > 0) ? $res1->fetch_assoc() : null;
         
         if ($user && $verifyPass($password, $user['password'])) {
             $conn->close();
@@ -123,13 +118,8 @@ function tryLocalSolarLogin($phone, $password) {
         }
 
         // 2. Query dealer_data table as fallback
-        $sql2 = "SELECT * FROM dealer_data WHERE phone IN ($placeholders) LIMIT 1";
-        $stmt2 = $conn->prepare($sql2);
-        $stmt2->bind_param($types, ...$variants);
-        $stmt2->execute();
-        $res2 = $stmt2->get_result();
-        $dealer = $res2->fetch_assoc();
-        $stmt2->close();
+        $res2 = $conn->query("SELECT * FROM dealer_data WHERE phone IN ($inSql) LIMIT 1");
+        $dealer = ($res2 && $res2->num_rows > 0) ? $res2->fetch_assoc() : null;
         $conn->close();
 
         if ($dealer && $verifyPass($password, $dealer['password'])) {
