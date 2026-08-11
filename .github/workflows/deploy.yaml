@@ -47,4 +47,10 @@ jobs:
           sshpass -p "$SSH_PASSWORD" ssh \
             -o StrictHostKeyChecking=no \
             user@192.168.1.4 \
-            'cd ~/solar-application && git pull origin master && sudo systemctl reload nginx'
+            'cd ~/solar-application && git pull origin master && sudo -n systemctl reload nginx'
+
+      - name: Disconnect VPN
+        if: always()
+        run: |
+          sudo pkill openvpn || true
+          rm -f vpn.ovpn
