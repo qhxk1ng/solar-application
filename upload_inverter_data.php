@@ -85,15 +85,20 @@ if ($serial_number) {
             }
         }
     } else if ($user_phone && $user_password) {
-        // Device NOT registered yet - create new account with microcontroller's data
-        error_log("[New Account] Creating new account for serial $serial_number with phone $user_phone");
-        
-        // Use phone as username if name not available (truncate to 15 chars max)
-        $username = $user_name ? substr($user_name, 0, 15) : substr($user_phone, 0, 15);
-        
-        // Create user in users table - matching your exact table structure
-        $create_user_sql = "INSERT INTO users (username, password, serial, email, phone, role, is_verified) 
-                           VALUES ('$username', '$user_password', '$serial_number', '$user_email', '$user_phone', 'customer', 1)";
+        $cleanPhone10 = substr(preg_replace('/\D/', '', $user_phone), -10);
+        $check_del = $mysqli->query("SELECT id FROM deletion_requests WHERE phone LIKE '%$cleanPhone10%' LIMIT 1");
+        if ($check_del && $check_del->num_rows > 0) {
+            error_log("[Account Creation Suppressed] Phone $user_phone requested account deletion. Skipping auto-creation.");
+        } else {
+            // Device NOT registered yet - create new account with microcontroller's data
+            error_log("[New Account] Creating new account for serial $serial_number with phone $user_phone");
+            
+            // Use phone as username if name not available (truncate to 15 chars max)
+            $username = $user_name ? substr($user_name, 0, 15) : substr($user_phone, 0, 15);
+            
+            // Create user in users table - matching your exact table structure
+            $create_user_sql = "INSERT INTO users (username, password, serial, email, phone, role, is_verified) 
+                               VALUES ('$username', '$user_password', '$serial_number', '$user_email', '$user_phone', 'customer', 1)";
         
         if ($mysqli->query($create_user_sql)) {
             error_log("[New Account] Created account for serial $serial_number with phone $user_phone");

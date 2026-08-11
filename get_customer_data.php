@@ -46,6 +46,17 @@ if ($phone) {
         $cleanPhone = substr($cleanPhone, -10);
     }
     $cleanPhoneEsc = $conn->real_escape_string($cleanPhone);
+    $phoneEsc = $conn->real_escape_string($phone);
+
+    // Verify account exists in users or dealer_data before allowing login via get_customer_data
+    $chkUser = $conn->query("SELECT id FROM users WHERE phone = '$phoneEsc' OR phone = '$cleanPhoneEsc' OR username = '$phoneEsc' OR username = '$cleanPhoneEsc' LIMIT 1");
+    $chkDealer = $conn->query("SELECT dealer_code FROM dealer_data WHERE phone = '$phoneEsc' OR phone = '$cleanPhoneEsc' LIMIT 1");
+    $accountExists = ($chkUser && $chkUser->num_rows > 0) || ($chkDealer && $chkDealer->num_rows > 0);
+
+    if (!$accountExists && !$appuser && !$serial) {
+        echo json_encode(['status' => 'success', 'records' => 0, 'data' => []]);
+        exit;
+    }
 
     // 1. Check inverter_data_now table
     $sqlNowSerials = "SELECT DISTINCT serial FROM inverter_data_now WHERE phone = '$phone' OR phone = '$cleanPhoneEsc'";

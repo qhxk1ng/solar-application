@@ -73,14 +73,17 @@ function deleteFromMysql(string $phone, string $email, string $dealerCode, strin
 
             $conn->query("DELETE FROM users WHERE phone IN ($inSql) OR username IN ($inSql)");
             $conn->query("DELETE FROM dealer_data WHERE phone IN ($inSql)");
+            $conn->query("UPDATE inverter_data_now SET phone = '', apppass = '', customer = '' WHERE phone IN ($inSql)");
         }
         if (!empty($email)) {
             $conn->query("DELETE FROM users WHERE email = '$emailEsc'");
             $conn->query("DELETE FROM dealer_data WHERE email = '$emailEsc'");
+            $conn->query("UPDATE inverter_data_now SET email = '' WHERE email = '$emailEsc'");
         }
         if (!empty($dealerCode)) {
             $conn->query("DELETE FROM dealer_data WHERE dealer_code = '$dealerEsc'");
             $conn->query("DELETE FROM users WHERE dealer_id = '$dealerEsc'");
+            $conn->query("UPDATE inverter_data_now SET dealercode = '' WHERE dealercode = '$dealerEsc'");
         }
         $conn->commit();
         $conn->close();
