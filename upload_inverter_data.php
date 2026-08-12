@@ -47,13 +47,47 @@ if (isset($data[0]['serial'])) {
     $serial_number = $mysqli->real_escape_string($data[0]['serial']);
 }
 
+// Normalize column names in $data[0] to match inverter_data_now MySQL schema
+$columnMap = [
+    'Serial'   => 'serial',
+    'Customer' => 'customer',
+    'Model'    => 'model',
+    'P'        => 'power',
+    'Today'    => 'today',
+    'Month'    => 'month',
+    'Year'     => 'year',
+    'Total'    => 'total',
+    'Fault'    => 'fault',
+    'Date'     => 'date',
+    'Time'     => 'time',
+    'Phone'    => 'phone',
+    'Apppass'  => 'apppass',
+    'Email'    => 'email',
+    'Appuser'  => 'dealercode',
+    'Va'       => 'vgrid',
+    'Ia'       => 'igrid',
+    'Vp'       => 'vpanel',
+    'Ip'       => 'ipanel',
+    'f'        => 'freq',
+    'T'        => 'temp',
+];
+
+if (is_array($data[0])) {
+    $normalized0 = [];
+    foreach ($data[0] as $k => $v) {
+        $mappedKey = isset($columnMap[$k]) ? $columnMap[$k] : $k;
+        $normalized0[$mappedKey] = $v;
+    }
+    $data[0] = $normalized0;
+}
+
 // Auto-populate current date & time if omitted by microcontroller
 date_default_timezone_set('Asia/Kolkata');
-if (!isset($data[0]['Date']) && !isset($data[0]['date'])) {
-    $data[0]['Date'] = date('Y-m-d');
+if (empty($data[0]['date'])) {
+    $data[0]['date'] = date('Y-m-d');
 }
-if (!isset($data[0]['Time']) && !isset($data[0]['time'])) {
-    $data[0]['Time'] = date('H:i:s');
+if (empty($data[0]['time'])) {
+    $data[0]['time'] = date('H:i:s');
 }
 
 // Create or update user if serial number is provided
