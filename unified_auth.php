@@ -11,8 +11,12 @@
  */
 
 // Support App Backend Configuration
-define('SUPPORT_APP_API_URL', getenv('SUPPORT_APP_API_URL') ?: 'http://localhost:5000/api');
-define('SUPPORT_APP_TIMEOUT', 10); // seconds
+if (!defined('SUPPORT_APP_API_URL')) {
+    define('SUPPORT_APP_API_URL', getenv('SUPPORT_APP_API_URL') ?: 'http://localhost:5000/api');
+}
+if (!defined('SUPPORT_APP_TIMEOUT')) {
+    define('SUPPORT_APP_TIMEOUT', 10); // seconds
+}
 
 /**
  * Unified login with Support App backend
