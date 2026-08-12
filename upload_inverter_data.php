@@ -47,6 +47,15 @@ if (isset($data[0]['serial'])) {
     $serial_number = $mysqli->real_escape_string($data[0]['serial']);
 }
 
+// Auto-populate current date & time if omitted by microcontroller
+date_default_timezone_set('Asia/Kolkata');
+if (!isset($data[0]['Date']) && !isset($data[0]['date'])) {
+    $data[0]['Date'] = date('Y-m-d');
+}
+if (!isset($data[0]['Time']) && !isset($data[0]['time'])) {
+    $data[0]['Time'] = date('H:i:s');
+}
+
 // Create or update user if serial number is provided
 if ($serial_number) {
     // STEP 1: Check if device (serial) is already registered

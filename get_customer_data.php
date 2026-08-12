@@ -105,10 +105,12 @@ if ($result) {
     }
 }
 
+header('Cache-Control: public, max-age=15, stale-while-revalidate=60');
+
 echo json_encode([
     'status' => 'success',
     'records' => count($data),
     'data' => $data
-], JSON_PRETTY_PRINT);
+]);
 
 $conn->close();
