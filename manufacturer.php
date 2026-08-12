@@ -309,7 +309,7 @@ if (!isset($_SESSION["username"])) {
                         </li>
                         <li class="nav-item">
                             <a href="#" class="nav-link" onclick="showTab('details')">
-                                <i class="bi bi-pencil-square me-2"></i> Dealer Profile Editor
+                                <i class="bi bi-pencil-square me-2"></i> Installer Profile Editor
                             </a>
                         </li>
                         <li class="nav-item">
@@ -333,18 +333,18 @@ if (!isset($_SESSION["username"])) {
                     <p>Index Informatics</p>
                 </div>
                 
-                <!-- Dealer Overview -->
+                <!-- Dealer / Installer Overview -->
                 <div id="overview" class="table-container">
                     <div id="loadingIndicator" style="text-align:center;padding:40px;display:block;">
                         <div style="font-size:3rem;margin-bottom:16px;">⏳</div>
-                        <div style="font-size:1.2rem;color:var(--accent-color);">Loading dealer data...</div>
+                        <div style="font-size:1.2rem;color:var(--accent-color);">Loading installer data...</div>
                         <div style="font-size:0.9rem;color:var(--dark-gray);margin-top:8px;">This may take a moment</div>
                     </div>
                     <table class="table table-dark table-hover" id="dealerTable" style="display:none;">
                         <thead>
                             <tr>
                                 <th>No</th>
-                                <th>Dealer Code</th>
+                                <th>Installer Code</th>
                                 <th># Inverters</th>
                                 <th>Capacity (KW)</th>
                                 <th>Faulty</th>
@@ -361,18 +361,18 @@ if (!isset($_SESSION["username"])) {
                     </div>
                 </div>
                 
-                <!-- Dealer Profile Editor -->
+                <!-- Installer Profile Editor -->
                 <div id="details" class="table-container" style="display: none;">
                     <div class="action-buttons">
                         <button class="btn btn-export" onclick="exportDealerProfilePDF()">Export PDF</button>
-                        <button class="btn" onclick="showCreateDealerModal()">Create Dealer</button>
+                        <button class="btn" onclick="showCreateDealerModal()">Create Installer</button>
                     </div>
 
                     <table class="table table-dark table-hover" id="dealerDataTable">
                         <thead>
                             <tr>
                                 <th>No</th>
-                                <th>Dealer Code</th>
+                                <th>Installer Code</th>
                                 <th>Phone</th>
                                 <th>Name</th>
                                 <th>Email</th>
@@ -605,18 +605,20 @@ if (!isset($_SESSION["username"])) {
                     const phone = dealer.phone || '';
                     const name = dealer.name || '';
                     const email = dealer.email || '';
-                    const password = dealer.password || '';
 
                     const row = `
-                        <tr>
+                        <tr id="row_${code}">
                             <td>${rowNo++}</td>
-                            <td>${code}</td>
+                            <td><strong>${code}</strong></td>
                             <td><input type="text" id="phone_${code}" value="${phone}"></td>
                             <td><input type="text" id="name_${code}" value="${name}"></td>
                             <td><input type="email" id="email_${code}" value="${email}"></td>
-                            <td><input type="text" id="password_${code}" value="${password}"></td>
-                            <td><input type="text" id="captcha_${code}" placeholder="Enter 1234"></td>
-                            <td><button class="btn" onclick="updateDealer('${code}')">Update</button></td>
+                            <td><input type="password" id="password_${code}" placeholder="Leave blank to keep password" style="width:100%;"></td>
+                            <td><input type="text" id="captcha_${code}" placeholder="Enter 1234" style="width:100px;"></td>
+                            <td>
+                                <button class="btn btn-sm" style="background-color:#00c2ff;color:#000;font-weight:bold;margin-right:4px;" onclick="updateDealer('${code}')">Update</button>
+                                <button class="btn btn-sm btn-danger" style="font-weight:bold;" onclick="deleteDealerAccount('${code}')">Delete</button>
+                            </td>
                         </tr>`;
                     tbody.insertAdjacentHTML("beforeend", row);
                 });
@@ -633,7 +635,7 @@ if (!isset($_SESSION["username"])) {
                 const captcha = document.getElementById(`captcha_${code}`).value;
 
                 if (captcha !== '1234') {
-                    alert("Invalid captcha");
+                    alert("Invalid captcha. Please enter 1234.");
                     return;
                 }
 
@@ -645,9 +647,43 @@ if (!isset($_SESSION["username"])) {
 
                 const result = await response.text();
                 alert(result);
+                document.getElementById(`password_${code}`).value = "";
+                document.getElementById(`captcha_${code}`).value = "";
             } catch (error) {
                 console.error("Error updating dealer:", error);
                 alert("Error updating dealer");
+            }
+        }
+
+        async function deleteDealerAccount(code) {
+            const phone = document.getElementById(`phone_${code}`)?.value || '';
+            const confirmDelete = confirm(`Are you sure you want to COMPLETELY DELETE installer account '${code}'? This action cannot be undone.`);
+            if (!confirmDelete) return;
+
+            const captcha = prompt("Enter 1234 to confirm deletion:");
+            if (captcha !== '1234') {
+                alert("Invalid captcha. Account deletion cancelled.");
+                return;
+            }
+
+            try {
+                const response = await fetch('delete_account.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ type: 'installer', dealer_code: code, phone: phone })
+                });
+
+                const data = await response.json();
+                if (data.status === 'success') {
+                    alert(`✓ Installer ${code} has been completely deleted.`);
+                    const row = document.getElementById(`row_${code}`);
+                    if (row) row.remove();
+                } else {
+                    alert("Error: " + (data.message || "Failed to delete installer account"));
+                }
+            } catch (error) {
+                console.error("Error deleting installer:", error);
+                alert("Error connecting to server to delete account.");
             }
         }
 

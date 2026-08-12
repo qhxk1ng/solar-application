@@ -1,6 +1,9 @@
 <?php
-ini_set('display_errors', 1);
+ini_set('display_errors', 0);
 error_reporting(E_ALL);
+
+header('Content-Type: application/json');
+header('Cache-Control: public, max-age=15, stale-while-revalidate=60');
 
 $host = '192.168.1.10';
 $user = 'admin';
@@ -14,9 +17,9 @@ if ($conn->connect_error) {
 }
 
 // Get parameters
-$serial = isset($_GET['serial']) ? $conn->real_escape_string($_GET['serial']) : null;
-$appuser = isset($_GET['appuser']) ? $conn->real_escape_string($_GET['appuser']) : null;
-$phone = isset($_GET['phone']) ? $conn->real_escape_string($_GET['phone']) : null;
+$serial  = isset($_GET['serial'])  ? trim((string)$_GET['serial'])  : null;
+$appuser = isset($_GET['appuser']) ? trim((string)$_GET['appuser']) : (isset($_GET['dealer_code']) ? trim((string)$_GET['dealer_code']) : null);
+$phone   = isset($_GET['phone'])   ? trim((string)$_GET['phone'])   : null;
 
 if (!$serial && !$appuser && !$phone) {
     die(json_encode(['status' => 'error', 'message' => 'Missing parameter: appuser, serial or phone required']));
@@ -24,77 +27,101 @@ if (!$serial && !$appuser && !$phone) {
 
 $serials = [];
 
-// 🔄 If dealer ID (appuser) is given, get serials via inverter_data_now
-if ($appuser) {
-    $sqlSerials = "SELECT DISTINCT serial FROM inverter_data_now WHERE dealercode = '$appuser'";
-    $resSerials = $conn->query($sqlSerials);
-    if ($resSerials) {
-        while ($row = $resSerials->fetch_assoc()) {
-            $serials[] = $row['serial'];
+// 1. If dealer ID / sharing code (appuser) is given, get serials from inverter_data_now, users, and customer_data
+if (!empty($appuser)) {
+    $appuserEsc = $conn->real_escape_string($appuser);
+
+    // Check inverter_data_now
+    $sqlInv = "SELECT DISTINCT serial FROM inverter_data_now WHERE dealercode = '$appuserEsc'";
+    $resInv = $conn->query($sqlInv);
+    if ($resInv) {
+        while ($row = $resInv->fetch_assoc()) {
+            if (!empty($row['serial'])) $serials[] = $row['serial'];
+        }
+    }
+
+    // Check users table (dealer_id)
+    $sqlUsr = "SELECT DISTINCT serial FROM users WHERE dealer_id = '$appuserEsc' AND serial IS NOT NULL AND serial != ''";
+    $resUsr = $conn->query($sqlUsr);
+    if ($resUsr) {
+        while ($row = $resUsr->fetch_assoc()) {
+            if (!empty($row['serial'])) $serials[] = $row['serial'];
+        }
+    }
+
+    // Check customer_data (Appuser)
+    $sqlCust = "SELECT DISTINCT Serial FROM customer_data WHERE Appuser = '$appuserEsc'";
+    $resCust = $conn->query($sqlCust);
+    if ($resCust) {
+        while ($row = $resCust->fetch_assoc()) {
+            if (!empty($row['Serial'])) $serials[] = $row['Serial'];
         }
     }
 }
 
-// Also get serials directly if phone is provided
-if ($phone) {
-    // Normalize phone number (strip +91, leading 0, non-digits)
-    $cleanPhone = preg_replace('/[^0-9]/', '', $phone);
-    if (strlen($cleanPhone) > 10 && strpos($cleanPhone, '91') === 0) {
-        $cleanPhone = substr($cleanPhone, 2);
-    }
-    if (strlen($cleanPhone) > 10) {
-        $cleanPhone = substr($cleanPhone, -10);
-    }
-    $cleanPhoneEsc = $conn->real_escape_string($cleanPhone);
-    $phoneEsc = $conn->real_escape_string($phone);
+// 2. If phone is provided, generate all 4 phone variants (+91, 91, 0, 10-digit) for thorough matching
+if (!empty($phone)) {
+    $cleanPhone = preg_replace('/\D/', '', $phone);
+    $raw10 = (strlen($cleanPhone) >= 10) ? substr($cleanPhone, -10) : $cleanPhone;
 
-    // Verify account exists in users or dealer_data before allowing login via get_customer_data
-    $chkUser = $conn->query("SELECT id FROM users WHERE phone = '$phoneEsc' OR phone = '$cleanPhoneEsc' OR username = '$phoneEsc' OR username = '$cleanPhoneEsc' LIMIT 1");
-    $chkDealer = $conn->query("SELECT dealer_code FROM dealer_data WHERE phone = '$phoneEsc' OR phone = '$cleanPhoneEsc' LIMIT 1");
-    $accountExists = ($chkUser && $chkUser->num_rows > 0) || ($chkDealer && $chkDealer->num_rows > 0);
+    $variants = array_values(array_unique([
+        $phone,
+        $raw10,
+        '+91' . $raw10,
+        '91' . $raw10,
+        '0' . $raw10,
+    ]));
 
-    if (!$accountExists && !$appuser && !$serial) {
-        echo json_encode(['status' => 'success', 'records' => 0, 'data' => []]);
-        exit;
-    }
+    $vEscaped = array_map(function($v) use ($conn) {
+        return "'" . $conn->real_escape_string($v) . "'";
+    }, $variants);
+    $inSql = implode(',', $vEscaped);
+    $raw10Esc = $conn->real_escape_string($raw10);
 
-    // 1. Check inverter_data_now table
-    $sqlNowSerials = "SELECT DISTINCT serial FROM inverter_data_now WHERE phone = '$phone' OR phone = '$cleanPhoneEsc'";
+    // Check inverter_data_now table
+    $sqlNowSerials = "SELECT DISTINCT serial FROM inverter_data_now WHERE phone IN ($inSql) OR phone LIKE '%$raw10Esc%'";
     $resNowSerials = $conn->query($sqlNowSerials);
     if ($resNowSerials) {
         while ($row = $resNowSerials->fetch_assoc()) {
-            if (!empty($row['serial'])) {
-                $serials[] = $row['serial'];
-            }
+            if (!empty($row['serial'])) $serials[] = $row['serial'];
         }
     }
 
-    // 2. Also check users table (user account to serial binding)
-    $sqlUserSerials = "SELECT DISTINCT serial FROM users WHERE (phone = '$phone' OR phone = '$cleanPhoneEsc') AND serial IS NOT NULL AND serial != ''";
+    // Check users table (user account to serial binding)
+    $sqlUserSerials = "SELECT DISTINCT serial FROM users WHERE (phone IN ($inSql) OR phone LIKE '%$raw10Esc%') AND serial IS NOT NULL AND serial != ''";
     $resUserSerials = $conn->query($sqlUserSerials);
     if ($resUserSerials) {
         while ($row = $resUserSerials->fetch_assoc()) {
-            if (!empty($row['serial'])) {
-                $serials[] = $row['serial'];
-            }
+            if (!empty($row['serial'])) $serials[] = $row['serial'];
+        }
+    }
+
+    // Check customer_data table
+    $sqlCustSerials = "SELECT DISTINCT Serial FROM customer_data WHERE Phone IN ($inSql) OR Phone LIKE '%$raw10Esc%'";
+    $resCustSerials = $conn->query($sqlCustSerials);
+    if ($resCustSerials) {
+        while ($row = $resCustSerials->fetch_assoc()) {
+            if (!empty($row['Serial'])) $serials[] = $row['Serial'];
         }
     }
 }
 
-// Also include any directly passed serial
-if ($serial) {
-    $serials[] = $serial;
+// 3. Directly passed serial
+if (!empty($serial)) {
+    $serials[] = trim($serial);
 }
 
-$serials = array_unique($serials);
+$serials = array_values(array_unique(array_filter($serials)));
 
 if (empty($serials)) {
     echo json_encode(['status' => 'success', 'records' => 0, 'data' => []]);
+    $conn->close();
     exit;
 }
 
 $quotedSerials = array_map(fn($s) => "'" . $conn->real_escape_string($s) . "'", $serials);
 $serialList = implode(",", $quotedSerials);
+
 $sqlData = "SELECT * FROM inverter_data_now WHERE serial IN ($serialList)";
 $result = $conn->query($sqlData);
 
@@ -105,12 +132,11 @@ if ($result) {
     }
 }
 
-header('Cache-Control: public, max-age=15, stale-while-revalidate=60');
-
 echo json_encode([
-    'status' => 'success',
+    'status'  => 'success',
     'records' => count($data),
-    'data' => $data
+    'data'    => $data
 ]);
 
 $conn->close();
+?>

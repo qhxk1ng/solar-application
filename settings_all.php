@@ -220,13 +220,16 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         for (const [key, val] of Object.entries(match)) {
           if (key.toLowerCase() === "echo") continue;
 
-          const displayVal = val !== null && val !== undefined ? val : '';
+          let displayVal = val !== null && val !== undefined ? String(val) : '';
+          const isPassField = key.toLowerCase() === 'password' || key.toLowerCase() === 'apppass';
+          const isHashed = isPassField && (displayVal.startsWith('$2y$') || displayVal.startsWith('$2a$'));
           const isFieldEditable = editableFields.some(f => key.toLowerCase() === f);
-          
+
           html += "<tr><td><strong>" + key + "</strong></td><td>";
           
-          // Make phone, password, and apppass fields editable
-          if (isEditable && isFieldEditable) {
+          if (isPassField) {
+            html += `<input type="password" id="edit_${key}" placeholder="${isHashed ? 'Leave blank to keep current password' : 'Enter password'}" style="width:100%;padding:6px;border:1px solid #007bff;" ${isEditable ? '' : 'readonly'}>`;
+          } else if (isEditable && isFieldEditable) {
             html += `<input id="edit_${key}" value="${displayVal}" style="width:100%;padding:6px;border:1px solid #007bff;">`;
           } else {
             html += `<input id="edit_${key}" value="${displayVal}" style="width:100%;padding:6px;" readonly>`;
@@ -235,14 +238,16 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         }
         html += "</tbody></table>";
 
-        if (isEditable) {
-          html += `
-            <p style="margin-top:1rem;color:#28a745;font-size:14px;">✓ This record is available for editing. You can modify Phone, Password, or Apppass fields.</p>
-            <input type="text" id="captcha" placeholder="Enter captcha 1234" style="margin-top:1rem;padding:8px;border:1px solid #ccc;width:200px;">
-            <button onclick="submitUpdate()" style="margin-left:10px;padding:8px 16px;">Update</button>
-          `;
-        } else {
-          html += `<p style="color:red;margin-top:1rem;">⚠ Editing not allowed. Echo field is set (value: "${match.echo}"). Device is processing changes. Try again in a few minutes.</p>`;
+        html += `
+          <div style="margin-top:1.5rem;display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+            <input type="text" id="captcha" placeholder="Enter captcha 1234" style="padding:8px;border:1px solid #ccc;width:180px;margin:0;">
+            ${isEditable ? '<button onclick="submitUpdate()" style="padding:8px 20px;background:#007bff;color:white;border:none;border-radius:6px;font-weight:bold;cursor:pointer;">Update Profile</button>' : ''}
+            <button onclick="deleteCustomerAccount()" style="padding:8px 20px;background:#dc3545;color:white;border:none;border-radius:6px;font-weight:bold;cursor:pointer;">🗑 Delete Account</button>
+          </div>
+        `;
+
+        if (!isEditable) {
+          html += `<p style="color:orange;margin-top:0.5rem;font-size:12px;">⚠ Note: Device is currently syncing echo settings. Profile update is locked, but full account deletion is available.</p>`;
         }
 
         html += `<div id="output" style="margin-top:1rem;"></div>`;
@@ -251,6 +256,44 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
       } catch (error) {
         console.error('Search error:', error);
         document.getElementById("result").innerHTML = "<p style='color:red;'>Error searching for customer data</p>";
+      }
+    }
+
+    async function deleteCustomerAccount() {
+      const captcha = document.getElementById("captcha");
+      if (!captcha || captcha.value !== "1234") {
+        alert("Invalid captcha. Please enter 1234 to confirm account deletion.");
+        return;
+      }
+
+      const phone = originalData.phone || originalData.Phone || '';
+      const serial = originalData.serial || originalData.Serial || '';
+
+      const confirmDelete = confirm(`Are you sure you want to COMPLETELY DELETE customer account (Phone: ${phone}, Serial: ${serial})?\n\nThis will permanently erase the user account, inverters, and all telemetry graph data from MySQL.`);
+      if (!confirmDelete) return;
+
+      const outputDiv = document.getElementById("output");
+      if (outputDiv) outputDiv.innerHTML = `<p style='color:#dc3545;'>⏳ Deleting customer account and purging data...</p>`;
+
+      try {
+        const response = await fetch("delete_account.php", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ type: 'customer', phone, serial })
+        });
+
+        const data = await response.json();
+        if (data.status === 'success') {
+          alert("✓ Customer account and telemetry completely deleted.");
+          document.getElementById("searchPhone").value = "";
+          document.getElementById("searchSerial").value = "";
+          document.getElementById("result").innerHTML = "<p style='color:green;'>Customer account completely purged. You can search another record.</p>";
+        } else {
+          alert("Error: " + (data.message || "Failed to delete account"));
+        }
+      } catch (error) {
+        console.error("Delete error:", error);
+        alert("Error connecting to server to delete account.");
       }
     }
 
