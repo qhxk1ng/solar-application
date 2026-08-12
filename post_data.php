@@ -403,6 +403,51 @@ if (isset($dataArray['Serial'])) {
             echo "Error updating customer_data: " . $conn->error;
         }
     }
+
+    // ── SYNC TO inverter_data_now TABLE (Used by Mobile App & API) ──
+    $pSerial   = $serial;
+    $pCustomer = isset($dataArray['Customer']) ? "'" . $conn->real_escape_string($dataArray['Customer']) . "'" : "NULL";
+    $pModel    = isset($dataArray['model'])    ? "'" . $conn->real_escape_string($dataArray['model']) . "'"    : "NULL";
+    $pPower    = isset($dataArray['P'])        ? floatval($dataArray['P'])     : "NULL";
+    $pToday    = isset($dataArray['Today'])    ? floatval($dataArray['Today']) : "NULL";
+    $pMonth    = isset($dataArray['Month'])    ? floatval($dataArray['Month']) : "NULL";
+    $pYear     = isset($dataArray['Year'])     ? floatval($dataArray['Year'])  : "NULL";
+    $pTotal    = isset($dataArray['Total'])    ? floatval($dataArray['Total']) : "NULL";
+    $pFault    = isset($dataArray['Fault'])    ? "'" . $conn->real_escape_string($dataArray['Fault']) . "'" : "NULL";
+    $pVa       = isset($dataArray['Va'])       ? floatval($dataArray['Va'])    : "NULL";
+    $pIa       = isset($dataArray['Ia'])       ? floatval($dataArray['Ia'])    : "NULL";
+    $pVp       = isset($dataArray['Vp'])       ? floatval($dataArray['Vp'])    : "NULL";
+    $pIp       = isset($dataArray['Ip'])       ? floatval($dataArray['Ip'])    : "NULL";
+    $pFreq     = isset($dataArray['f'])        ? floatval($dataArray['f'])     : "NULL";
+    $pTemp     = isset($dataArray['T'])        ? floatval($dataArray['T'])     : "NULL";
+    $pPhone    = isset($dataArray['Phone'])    ? "'" . $conn->real_escape_string($dataArray['Phone']) . "'"    : "NULL";
+    $pDealer   = isset($dataArray['Appuser'])  ? "'" . $conn->real_escape_string($dataArray['Appuser']) . "'"  : "NULL";
+
+    date_default_timezone_set('Asia/Kolkata');
+    $pDate     = isset($dataArray['Date']) ? "'" . $conn->real_escape_string($dataArray['Date']) . "'" : "'" . date('Y-m-d') . "'";
+    $pTime     = isset($dataArray['Time']) ? "'" . $conn->real_escape_string($dataArray['Time']) . "'" : "'" . date('H:i:s') . "'";
+
+    $sqlNowSync = "
+        INSERT INTO inverter_data_now (serial, customer, model, power, today, month, year, total, fault, time, date, phone, dealercode, vgrid, igrid, vpanel, ipanel, freq, temp)
+        VALUES ('$pSerial', $pCustomer, $pModel, $pPower, $pToday, $pMonth, $pYear, $pTotal, $pFault, $pTime, $pDate, $pPhone, $pDealer, $pVa, $pIa, $pVp, $pIp, $pFreq, $pTemp)
+        ON DUPLICATE KEY UPDATE 
+            power = IF($pPower IS NOT NULL, $pPower, power),
+            today = IF($pToday IS NOT NULL, $pToday, today),
+            month = IF($pMonth IS NOT NULL, $pMonth, month),
+            year = IF($pYear IS NOT NULL, $pYear, year),
+            total = IF($pTotal IS NOT NULL, $pTotal, total),
+            fault = IF($pFault IS NOT NULL, $pFault, fault),
+            vgrid = IF($pVa IS NOT NULL, $pVa, vgrid),
+            igrid = IF($pIa IS NOT NULL, $pIa, igrid),
+            vpanel = IF($pVp IS NOT NULL, $pVp, vpanel),
+            ipanel = IF($pIp IS NOT NULL, $pIp, ipanel),
+            freq = IF($pFreq IS NOT NULL, $pFreq, freq),
+            temp = IF($pTemp IS NOT NULL, $pTemp, temp),
+            time = $pTime,
+            date = $pDate,
+            last_update = NOW()
+    ";
+    $conn->query($sqlNowSync);
 }
 
 // =================== Echo web instructions if available ===================
