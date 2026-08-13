@@ -274,27 +274,35 @@ if (!isset($_SESSION["username"])) {
                 document.getElementById("todayKwh").textContent = `${data.today || data.Today || 0} kWh`;
                 document.getElementById("totalKwh").textContent = `${data.total || data.Total || 0} kWh`;
 
-                // Online/offline from timestamp (≤5 min = online)
+                // Online/offline from timestamp (≤15 min = online)
                 let status = "OFFLINE", statusClass = "status-offline";
-                if (data.date && data.time) {
+                let dataDate = null;
+                const lu = data.last_update || data.lastupdate || data.Last_Update || data.updated_at;
+                if (lu) {
+                    const dt = new Date(String(lu).replace(' ', 'T'));
+                    if (!isNaN(dt.getTime())) dataDate = dt;
+                }
+                if (!dataDate && data.date && data.time) {
                     try {
                         let yyyy, mm, dd;
-                        if (data.date.includes('/')) {
-                            [dd, mm, yyyy] = data.date.split('/');
+                        if (String(data.date).includes('/')) {
+                            const parts = String(data.date).split('/');
+                            if (parts[0].length === 4) { yyyy = parts[0]; mm = parts[1]; dd = parts[2]; }
+                            else { dd = parts[0]; mm = parts[1]; yyyy = parts[2]; }
                         } else {
-                            const parts = data.date.split('-');
+                            const parts = String(data.date).split('-');
                             if (parts[0].length === 4) [yyyy, mm, dd] = parts;
                             else [dd, mm, yyyy] = parts;
                         }
                         if (String(yyyy).length === 2) yyyy = '20' + yyyy;
                         let [hour, minute, second] = String(data.time).split(':');
                         second = second || '00';
-                        const dataDate = new Date(yyyy, parseInt(mm) - 1, dd, hour, minute, second);
-                        if (!isNaN(dataDate.getTime())) {
-                            const diffMinutes = (Date.now() - dataDate.getTime()) / 60000;
-                            if (diffMinutes <= 5) { status = "ONLINE"; statusClass = "status-online"; }
-                        }
+                        dataDate = new Date(yyyy, parseInt(mm) - 1, dd, hour, minute, second);
                     } catch (e) { console.error("Date parsing error:", e); }
+                }
+                if (dataDate && !isNaN(dataDate.getTime())) {
+                    const diffMinutes = Math.abs((Date.now() - dataDate.getTime()) / 60000);
+                    if (diffMinutes <= 15) { status = "ONLINE"; statusClass = "status-online"; }
                 }
                 document.getElementById("systemStatus").textContent = status;
                 document.getElementById("systemStatus").className = `status-badge ${statusClass}`;

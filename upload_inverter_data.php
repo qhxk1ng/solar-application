@@ -14,6 +14,7 @@ if ($mysqli->connect_error) {
     http_response_code(500);
     die(json_encode(["status" => "error", "message" => "Database connection failed: " . $mysqli->connect_error]));
 }
+$mysqli->query("SET time_zone = '+05:30'");
 
 // Read and decode JSON
 $json = file_get_contents("php://input");
@@ -69,9 +70,20 @@ foreach ($data as $idx => $set) {
     }
 }
 
-// Auto-populate current date & time in dataset 0 if omitted by microcontroller
+// Auto-populate or normalize current date & time in dataset 0
 if (empty($data[0]['date'])) {
     $data[0]['date'] = date('Y-m-d');
+} else {
+    $rawD = trim($data[0]['date']);
+    if (strpos($rawD, '/') !== false) {
+        $parts = explode('/', $rawD);
+        if (count($parts) === 3) {
+            $d = str_pad($parts[0], 2, '0', STR_PAD_LEFT);
+            $m = str_pad($parts[1], 2, '0', STR_PAD_LEFT);
+            $y = strlen($parts[2]) === 2 ? '20' . $parts[2] : $parts[2];
+            $data[0]['date'] = "$y-$m-$d";
+        }
+    }
 }
 if (empty($data[0]['time'])) {
     $data[0]['time'] = date('H:i:s');

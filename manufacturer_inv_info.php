@@ -48,16 +48,27 @@ if ($result && $result->num_rows > 0) {
         }
 
         // Online/offline status
-        $dateStr = $row['date']; // expected format: dd/mm/yy
-        $timeStr = $row['time']; // expected format: HH:MM:SS
-
-        // Combine and parse
-        $datetimeStr = $dateStr . ' ' . $timeStr;
-        $inverterTime = DateTime::createFromFormat('d/m/y H:i:s', $datetimeStr);
+        $inverterTime = null;
+        if (!empty($row['last_update'])) {
+            try { $inverterTime = new DateTime($row['last_update']); } catch (Exception $e) {}
+        }
+        if (!$inverterTime && !empty($row['date'])) {
+            $dStr = trim($row['date']);
+            $tStr = !empty($row['time']) ? trim($row['time']) : '00:00:00';
+            $dtStr = "$dStr $tStr";
+            $formats = ['Y-m-d H:i:s', 'd/m/Y H:i:s', 'd/m/y H:i:s', 'Y-m-d H:i', 'd/m/Y H:i', 'd/m/y H:i'];
+            foreach ($formats as $fmt) {
+                $dt = DateTime::createFromFormat($fmt, $dtStr);
+                if ($dt instanceof DateTime) {
+                    $inverterTime = $dt;
+                    break;
+                }
+            }
+        }
 
         if ($inverterTime instanceof DateTime) {
-            $interval = $currentTime->getTimestamp() - $inverterTime->getTimestamp();
-            if ($interval <= 600) {
+            $interval = abs($currentTime->getTimestamp() - $inverterTime->getTimestamp());
+            if ($interval <= 900) { // 15 minutes
                 $online++;
             } else {
                 $offline++;

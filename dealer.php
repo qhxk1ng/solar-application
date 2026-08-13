@@ -240,24 +240,38 @@
   const getRawPhone = e => e.phone ?? e.Phone ?? e.mobile ?? e.Mobile ?? e.phoneno ?? e.phoneNo ?? '';
   const normalizePhone = (p) => { const d = String(p||'').replace(/\D/g,''); return d.length>=10 ? d.slice(-10) : d; };
   
-  // Robust date parser from phone.php
+  // Robust date parser
   function parseDeviceDate(entry){
+    const lu = entry.last_update || entry.lastupdate || entry.Last_Update || entry.updated_at;
+    if (lu) {
+      const dt = new Date(String(lu).replace(' ', 'T'));
+      if (!isNaN(dt.getTime())) return dt;
+    }
+
     const dRaw = entry.date || entry.Date || '';
     let tRaw   = entry.time || entry.Time || '';
     if(!dRaw) return new Date('Invalid');
     let yyyy, mm, dd;
     if(dRaw.includes('/')){ 
-      const [d,m,y] = dRaw.split('/');
-      dd = d; mm = m; yyyy = y;
-    }else{ 
-      [yyyy, mm, dd] = dRaw.split('-');
+      const parts = dRaw.split('/');
+      if (parts[0].length === 4) { yyyy = parts[0]; mm = parts[1]; dd = parts[2]; }
+      else { dd = parts[0]; mm = parts[1]; yyyy = parts[2]; }
+    }else if (dRaw.includes('-')){ 
+      const parts = dRaw.split('-');
+      if (parts[0].length === 4) { yyyy = parts[0]; mm = parts[1]; dd = parts[2]; }
+      else { dd = parts[0]; mm = parts[1]; yyyy = parts[2]; }
+    }else{
+      return new Date('Invalid');
     }
     if(yyyy && yyyy.length === 2) yyyy = '20' + yyyy;
+    dd = String(dd).padStart(2, '0');
+    mm = String(mm).padStart(2, '0');
+
     if(tRaw){
       const p = tRaw.split(':');
-      const h = p[0] || '00';
-      const m = p[1] || '00';
-      const s = p[2] || '00';
+      const h = String(p[0] || '00').padStart(2, '0');
+      const m = String(p[1] || '00').padStart(2, '0');
+      const s = String(p[2] || '00').padStart(2, '0');
       tRaw = `${h}:${m}:${s}`;
     }else{
       tRaw = '00:00:00';
@@ -337,8 +351,8 @@
         
         // Online/offline detection using robust date parser
         const ts = parseDeviceDate(e);
-        const diffMins = (Date.now() - ts.getTime()) / 60000;
-        if(!isNaN(ts.getTime()) && diffMins <= 5) {
+        const diffMins = Math.abs((Date.now() - ts.getTime()) / 60000);
+        if(!isNaN(ts.getTime()) && diffMins <= 15) {
           onlineCount++;
         } else {
           offlineCount++;

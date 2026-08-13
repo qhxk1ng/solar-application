@@ -506,9 +506,33 @@ if (!isset($_SESSION["username"])) {
                         const today    = parseNum(pick(rec, ['Today','today']));
                         const total    = parseNum(pick(rec, ['Total','total']));
                         const fault    = String(pick(rec, ['Fault','fault']) || '');
-                        const ds       = `${pick(rec, ['Date','date'])} ${pick(rec, ['Time','time'])}`;
-                        const ts       = Date.parse(ds.replace(' ', 'T'));
-                        const isOffline = Number.isFinite(ts) ? ((now - new Date(ts)) / 60000 > 5) : false;
+                        const lu = pick(rec, ['last_update', 'lastupdate', 'Last_Update', 'updated_at']);
+                        let dtObj = null;
+                        if (lu) {
+                            const parsedLu = new Date(String(lu).replace(' ', 'T'));
+                            if (!isNaN(parsedLu.getTime())) dtObj = parsedLu;
+                        }
+                        if (!dtObj) {
+                            const dVal = pick(rec, ['Date', 'date']);
+                            const tVal = pick(rec, ['Time', 'time']) || '00:00:00';
+                            if (dVal) {
+                                let yyyy, mm, dd;
+                                if (String(dVal).includes('/')) {
+                                    const parts = String(dVal).split('/');
+                                    if (parts[0].length === 4) { yyyy = parts[0]; mm = parts[1]; dd = parts[2]; }
+                                    else { dd = parts[0]; mm = parts[1]; yyyy = parts[2]; }
+                                } else if (String(dVal).includes('-')) {
+                                    const parts = String(dVal).split('-');
+                                    if (parts[0].length === 4) { yyyy = parts[0]; mm = parts[1]; dd = parts[2]; }
+                                    else { dd = parts[0]; mm = parts[1]; yyyy = parts[2]; }
+                                }
+                                if (yyyy && yyyy.length === 2) yyyy = '20' + yyyy;
+                                if (yyyy && mm && dd) {
+                                    dtObj = new Date(`${yyyy}-${String(mm).padStart(2,'0')}-${String(dd).padStart(2,'0')}T${tVal}`);
+                                }
+                            }
+                        }
+                        const isOffline = dtObj && !isNaN(dtObj.getTime()) ? (Math.abs((now - dtObj.getTime()) / 60000) > 15) : false;
 
                         stats.count   += 1;
                         stats.capacity += capacity;

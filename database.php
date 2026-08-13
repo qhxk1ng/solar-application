@@ -9,4 +9,5 @@ $db = mysqli_connect(
 if (!$db) {
     die("Connection failed: " . mysqli_connect_error());
 }
+$db->query("SET time_zone = '+05:30'");
 ?>

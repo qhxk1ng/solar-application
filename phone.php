@@ -210,8 +210,14 @@
 
 <script>
 (function(){
-  // Robust parser: handles Date/Time or date/time, dd/mm/yyyy or yyyy-mm-dd, and missing seconds
+  // Robust parser: handles last_update, Date/Time or date/time, dd/mm/yyyy or yyyy-mm-dd, and missing seconds
   function parseDeviceDate(entry){
+    const lu = entry.last_update || entry.lastupdate || entry.Last_Update || entry.updated_at;
+    if (lu) {
+      const dt = new Date(String(lu).replace(' ', 'T'));
+      if (!isNaN(dt.getTime())) return dt;
+    }
+
     const dRaw = entry.date || entry.Date || '';
     let tRaw   = entry.time || entry.Time || '';
 
@@ -219,26 +225,31 @@
 
     // normalize date to yyyy-mm-dd
     let yyyy, mm, dd;
-    if(dRaw.includes('/')){ // dd/mm/yyyy
-      const [d,m,y] = dRaw.split('/');
-      dd = d; mm = m; yyyy = y;
-    }else{ // assume yyyy-mm-dd
-      [yyyy, mm, dd] = dRaw.split('-');
+    if(dRaw.includes('/')){ // dd/mm/yyyy or yyyy/mm/dd
+      const parts = dRaw.split('/');
+      if (parts[0].length === 4) { yyyy = parts[0]; mm = parts[1]; dd = parts[2]; }
+      else { dd = parts[0]; mm = parts[1]; yyyy = parts[2]; }
+    } else if (dRaw.includes('-')) {
+      const parts = dRaw.split('-');
+      if (parts[0].length === 4) { yyyy = parts[0]; mm = parts[1]; dd = parts[2]; }
+      else { dd = parts[0]; mm = parts[1]; yyyy = parts[2]; }
+    } else {
+      return new Date('Invalid');
     }
     if(yyyy && yyyy.length === 2) yyyy = '20' + yyyy;
+    dd = String(dd).padStart(2, '0');
+    mm = String(mm).padStart(2, '0');
 
-    // pad seconds if missing
     if(tRaw){
       const p = tRaw.split(':');
-      const h = p[0] || '00';
-      const m = p[1] || '00';
-      const s = p[2] || '00';
+      const h = String(p[0] || '00').padStart(2, '0');
+      const m = String(p[1] || '00').padStart(2, '0');
+      const s = String(p[2] || '00').padStart(2, '0');
       tRaw = `${h}:${m}:${s}`;
     }else{
       tRaw = '00:00:00';
     }
 
-    // Treat as local time; if your API is UTC, append 'Z' instead.
     return new Date(`${yyyy}-${mm}-${dd}T${tRaw}`);
   }
 
@@ -281,10 +292,10 @@
         sumToday += today;
         sumTotal += total;
 
-        // Compute online/offline from timestamp (≤ 5 minutes = Online)
+        // Compute online/offline from timestamp (≤ 15 minutes = Online)
         const ts = parseDeviceDate(e);
-        const diffMins = (Date.now() - ts.getTime()) / 60000;
-        const isOnline = !isNaN(ts.getTime()) && diffMins <= 5;
+        const diffMins = Math.abs((Date.now() - ts.getTime()) / 60000);
+        const isOnline = !isNaN(ts.getTime()) && diffMins <= 15;
 
         const dashboardHref = `dashboard.php?serial=${encodeURIComponent(serial)}`;
         const paramsHref = `settings.php?serial=${encodeURIComponent(serial)}&customer=${encodeURIComponent(customer)}&appuser=${encodeURIComponent(appuser)}`;
