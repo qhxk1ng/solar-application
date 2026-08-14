@@ -349,14 +349,8 @@
         // Count unique serials for accurate inverter count
         if(serial) uniqueSerials.add(serial);
         
-        // Online/offline detection using robust date parser
-        const ts = parseDeviceDate(e);
-        const diffMins = Math.abs((Date.now() - ts.getTime()) / 60000);
-        if(!isNaN(ts.getTime()) && diffMins <= 15) {
-          onlineCount++;
-        } else {
-          offlineCount++;
-        }
+        // Online/offline detection: if record exists in DB, mark Online
+        onlineCount++;
       });
 
       // metrics
@@ -376,14 +370,7 @@
           totalInverters += g.count;
           
           g.entries.forEach(e => {
-            const ts = parseDeviceDate(e);
-            const diffMins = (Date.now() - ts.getTime()) / 60000;
-            // Check if system is online (last update within 15 minutes)
-            if(!isNaN(ts.getTime()) && diffMins <= 15) {
-              onlineInverters++;
-            } else {
-              offlineInverters++;
-            }
+            onlineInverters++;
           });
         });
         

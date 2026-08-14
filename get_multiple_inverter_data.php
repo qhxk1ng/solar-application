@@ -15,6 +15,7 @@ $mysqli = new mysqli($host, $user, $password, $database);
 if ($mysqli->connect_error) {
     die(json_encode(["error" => "Database connection failed: " . $mysqli->connect_error]));
 }
+$mysqli->query("SET time_zone = '+05:30'");
 
 // Read phone and apppass from GET or POST
 $phone = $_REQUEST['phone'] ?? '';

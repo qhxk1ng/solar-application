@@ -15,6 +15,7 @@ $conn = new mysqli($host, $user, $password, $dbname);
 if ($conn->connect_error) {
     die(json_encode(['status' => 'error', 'message' => 'Database connection failed: ' . $conn->connect_error]));
 }
+$conn->query("SET time_zone = '+05:30'");
 
 // Get parameters
 $serial  = isset($_GET['serial'])  ? trim((string)$_GET['serial'])  : null;

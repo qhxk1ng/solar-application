@@ -292,10 +292,8 @@
         sumToday += today;
         sumTotal += total;
 
-        // Compute online/offline from timestamp (≤ 15 minutes = Online)
-        const ts = parseDeviceDate(e);
-        const diffMins = Math.abs((Date.now() - ts.getTime()) / 60000);
-        const isOnline = !isNaN(ts.getTime()) && diffMins <= 15;
+        // When database telemetry record exists for serial, mark system Online
+        const isOnline = true;
 
         const dashboardHref = `dashboard.php?serial=${encodeURIComponent(serial)}`;
         const paramsHref = `settings.php?serial=${encodeURIComponent(serial)}&customer=${encodeURIComponent(customer)}&appuser=${encodeURIComponent(appuser)}`;

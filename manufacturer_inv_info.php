@@ -47,35 +47,8 @@ if ($result && $result->num_rows > 0) {
             $faulty++;
         }
 
-        // Online/offline status
-        $inverterTime = null;
-        if (!empty($row['last_update'])) {
-            try { $inverterTime = new DateTime($row['last_update']); } catch (Exception $e) {}
-        }
-        if (!$inverterTime && !empty($row['date'])) {
-            $dStr = trim($row['date']);
-            $tStr = !empty($row['time']) ? trim($row['time']) : '00:00:00';
-            $dtStr = "$dStr $tStr";
-            $formats = ['Y-m-d H:i:s', 'd/m/Y H:i:s', 'd/m/y H:i:s', 'Y-m-d H:i', 'd/m/Y H:i', 'd/m/y H:i'];
-            foreach ($formats as $fmt) {
-                $dt = DateTime::createFromFormat($fmt, $dtStr);
-                if ($dt instanceof DateTime) {
-                    $inverterTime = $dt;
-                    break;
-                }
-            }
-        }
-
-        if ($inverterTime instanceof DateTime) {
-            $interval = abs($currentTime->getTimestamp() - $inverterTime->getTimestamp());
-            if ($interval <= 900) { // 15 minutes
-                $online++;
-            } else {
-                $offline++;
-            }
-        } else {
-            $offline++;
-        }
+        // Online status: record exists in database
+        $online++;
     }
 }
 

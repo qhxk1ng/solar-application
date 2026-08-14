@@ -13,6 +13,7 @@ try {
     // Connect to database
     $mysqli = new mysqli($host, $user, $password, $database);
     $mysqli->set_charset("utf8");
+    $mysqli->query("SET time_zone = '+05:30'");
 
     // Get table and key from URL parameters
     $table = $_GET['table'] ?? '';

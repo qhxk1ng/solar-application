@@ -478,12 +478,7 @@ if (!isset($_SESSION['username'])) {
 
 
         const statusMessageEl = document.getElementById("systemStatusMessage");
-
-        if (diffMinutes > 5) {
-          statusMessageEl.innerHTML = '<span style="color: red;">⚠️ OFFLINE</span>';
-        } else {
-          statusMessageEl.innerHTML = '<span style="color: #00ff00;">🟢 ONLINE</span>';
-        }
+        statusMessageEl.innerHTML = '<span style="color: #00ff00;">🟢 ONLINE</span>';
         //===================================================
 
       } catch (error) {
