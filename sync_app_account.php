@@ -44,6 +44,7 @@ $city = trim((string) ($_POST['city'] ?? ($_GET['city'] ?? '')));
 $district = trim((string) ($_POST['district'] ?? ($_GET['district'] ?? '')));
 $state = trim((string) ($_POST['state'] ?? ($_GET['state'] ?? '')));
 $pincode = trim((string) ($_POST['pincode'] ?? ($_GET['pincode'] ?? '')));
+$capacity = trim((string) ($_POST['capacity'] ?? ($_GET['capacity'] ?? ($_POST['model'] ?? ($_GET['model'] ?? '')))));
 $serial = trim((string) ($_POST['serial'] ?? ($_GET['serial'] ?? '')));
 
 if (empty($phone)) {
@@ -110,6 +111,7 @@ if (!empty($city))     $nowUpdates[] = "city = '" . $conn->real_escape_string($c
 if (!empty($district)) $nowUpdates[] = "district = '" . $conn->real_escape_string($district) . "'";
 if (!empty($state))    $nowUpdates[] = "state = '" . $conn->real_escape_string($state) . "'";
 if (!empty($pincode))  $nowUpdates[] = "pincode = '" . $conn->real_escape_string($pincode) . "'";
+if (!empty($capacity)) $nowUpdates[] = "model = '" . $conn->real_escape_string($capacity) . "'";
 
 if (!empty($nowUpdates)) {
     if (!empty($serial)) {

@@ -3,9 +3,12 @@ header('Content-Type: application/json');
 header("Access-Control-Allow-Origin: *");
 header("Access-Control-Allow-Methods: GET, POST, OPTIONS");
 header("Access-Control-Allow-Headers: Content-Type");
+header("Cache-Control: no-cache, no-store, must-revalidate");
+header("Pragma: no-cache");
+header("Expires: 0");
 
 error_reporting(E_ALL);
-ini_set('display_errors', 1);
+ini_set('display_errors', 0);
 
 $host = '192.168.1.10';
 $user = 'admin';
@@ -13,47 +16,64 @@ $password = 'zeroday3259';
 $dbname = 'dbsolar';
 
 try {
-    if (!isset($_GET['serial_yymmdd'])) {
-        throw new Exception("Missing serial_yymmdd parameter");
+    $param = $_GET['serial_yymmdd'] ?? $_GET['id'] ?? '';
+    if (empty($param)) {
+        throw new Exception("Missing serial_yymmdd or id parameter");
     }
-
-    $serial_yymmdd = $_GET['serial_yymmdd'];
 
     $conn = new mysqli($host, $user, $password, $dbname);
     if ($conn->connect_error) {
         throw new Exception("Connection failed: " . $conn->connect_error);
     }
 
-    $stmt = $conn->prepare("SELECT * FROM inverter_data_graph_day WHERE serial_yymmdd = ?");
-    if (!$stmt) {
-        throw new Exception("Prepare failed: " . $conn->error);
+    // Build candidate keys (e.g. INV_260815 and INV_150826)
+    $candidateKeys = [$param];
+    if (strpos($param, '_') !== false) {
+        $parts = explode('_', $param);
+        $serial = $parts[0];
+        $datePart = $parts[1];
+        if (strlen($datePart) === 6) {
+            // Convert YYMMDD -> DDMMYY or vice versa
+            $altDate = substr($datePart, 4, 2) . substr($datePart, 2, 2) . substr($datePart, 0, 2);
+            $candidateKeys[] = $serial . '_' . $altDate;
+        }
     }
 
-    if (!$stmt->bind_param("s", $serial_yymmdd)) {
-        throw new Exception("Bind failed: " . $stmt->error);
-    }
+    $candidateKeys = array_unique(array_filter($candidateKeys));
+    $escapedKeys = array_map(function($k) use ($conn) {
+        return "'" . $conn->real_escape_string($k) . "'";
+    }, $candidateKeys);
+    $inClause = implode(',', $escapedKeys);
 
-    if (!$stmt->execute()) {
-        throw new Exception("Execute failed: " . $stmt->error);
-    }
+    $sql = "SELECT * FROM inverter_data_graph_day WHERE serial_yymmdd IN ($inClause) OR id IN ($inClause) LIMIT 1";
+    $result = $conn->query($sql);
 
-    $result = $stmt->get_result();
+    if ($result && $row = $result->fetch_assoc()) {
+        unset($row['serial_yymmdd']);
+        unset($row['id']);
 
-    if ($row = $result->fetch_assoc()) {
-        unset($row['serial_yymmdd']); // Remove identifier from response
+        // Normalize columns so both val_HHMM and pHHMM are available
+        $normalized = [];
+        foreach ($row as $k => $v) {
+            $normalized[$k] = $v;
+            if (preg_match('/^p(\d{4})$/i', $k, $m)) {
+                $normalized['val_' . $m[1]] = $v;
+            } elseif (preg_match('/^val_(\d{4})$/i', $k, $m)) {
+                $normalized['p' . $m[1]] = $v;
+            }
+        }
 
         echo json_encode([
             "status" => "success",
-            "data" => $row
+            "data" => $normalized
         ]);
     } else {
         echo json_encode([
             "status" => "error",
-            "message" => "No data found"
+            "message" => "No data found for key: $param"
         ]);
     }
 
-    $stmt->close();
     $conn->close();
 } catch (Exception $e) {
     http_response_code(500);

@@ -3,7 +3,9 @@ ini_set('display_errors', 0);
 error_reporting(E_ALL);
 
 header('Content-Type: application/json');
-header('Cache-Control: public, max-age=15, stale-while-revalidate=60');
+header('Cache-Control: no-cache, no-store, must-revalidate');
+header('Pragma: no-cache');
+header('Expires: 0');
 
 $host = '192.168.1.10';
 $user = 'admin';
@@ -123,12 +125,28 @@ if (empty($serials)) {
 $quotedSerials = array_map(fn($s) => "'" . $conn->real_escape_string($s) . "'", $serials);
 $serialList = implode(",", $quotedSerials);
 
-$sqlData = "SELECT * FROM inverter_data_now WHERE serial IN ($serialList)";
+$sqlData = "SELECT *, TIMESTAMPDIFF(SECOND, last_update, NOW()) AS last_update_age_sec FROM inverter_data_now WHERE serial IN ($serialList)";
 $result = $conn->query($sqlData);
 
 $data = [];
 if ($result) {
     while ($row = $result->fetch_assoc()) {
+        $ageSec = isset($row['last_update_age_sec']) ? (int)$row['last_update_age_sec'] : 999999;
+        // Online if data arrived within the last 6 minutes (360 seconds)
+        $isOnline = ($ageSec >= -120 && $ageSec <= 360);
+        $row['last_update_age_sec'] = $ageSec;
+        $row['is_online']           = $isOnline;
+        $row['isOnline']            = $isOnline;
+        
+        $fault = isset($row['fault']) ? trim((string)$row['fault']) : '0';
+        if (!empty($fault) && $fault !== '0') {
+            $row['status'] = 'Fault';
+        } else if ($isOnline) {
+            $row['status'] = 'Online';
+        } else {
+            $row['status'] = 'Offline';
+        }
+
         $data[] = $row;
     }
 }

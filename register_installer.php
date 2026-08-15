@@ -26,15 +26,32 @@ if ($conn->connect_error) {
 }
 $conn->set_charset('utf8mb4');
 
-// ---------- Input ----------
-$phone    = trim($_POST['phone']    ?? '');
-$name     = trim($_POST['name']     ?? '');
-$password = trim($_POST['password'] ?? '');
-$email    = trim($_POST['email']    ?? 'no-email@example.com');
+// Ensure extra dealer columns exist
+$conn->query("ALTER TABLE dealer_data ADD COLUMN IF NOT EXISTS company_name VARCHAR(150) DEFAULT NULL");
+$conn->query("ALTER TABLE dealer_data ADD COLUMN IF NOT EXISTS support_phone VARCHAR(50) DEFAULT NULL");
 
-if (empty($phone) || empty($name) || empty($password)) {
-    echo json_encode(['success' => false, 'message' => 'Phone, name and password are required']);
+// ---------- Input ----------
+$phone        = trim($_POST['phone']         ?? ''); // Registration / Login phone number
+$supportPhone = trim($_POST['support_phone'] ?? $_POST['company_phone'] ?? ''); // Customer-facing support helpline
+$name         = trim($_POST['name']          ?? ''); // Installer personal/contact name
+$companyName  = trim($_POST['company_name']   ?? ''); // Company / Business name
+$password     = trim($_POST['password']      ?? '');
+$email        = trim($_POST['email']         ?? 'no-email@example.com');
+
+if (empty($phone) || empty($password)) {
+    echo json_encode(['success' => false, 'message' => 'Registration phone number and password are required']);
+    $conn->close();
     exit;
+}
+
+if (empty($name)) {
+    $name = !empty($companyName) ? $companyName : $phone;
+}
+if (empty($companyName)) {
+    $companyName = $name;
+}
+if (empty($supportPhone)) {
+    $supportPhone = $phone;
 }
 
 $cleanPhone = preg_replace('/\D/', '', (string)$phone);
@@ -50,12 +67,14 @@ $vEscaped = array_map(function($v) use ($conn) { return "'" . $conn->real_escape
 $inSql = implode(',', $vEscaped);
 
 // ---------- Check if phone already registered as dealer ----------
-$resDealer = $conn->query("SELECT dealer_code FROM dealer_data WHERE phone IN ($inSql) LIMIT 1");
+$resDealer = $conn->query("SELECT dealer_code, name, company_name, support_phone FROM dealer_data WHERE phone IN ($inSql) LIMIT 1");
 if ($resDealer && $rowDealer = $resDealer->fetch_assoc()) {
     echo json_encode([
         'success'        => true,
         'dealer_code'    => $rowDealer['dealer_code'],
         'installer_code' => $rowDealer['dealer_code'],
+        'company_name'   => $rowDealer['company_name'] ?? $rowDealer['name'],
+        'support_phone'  => $rowDealer['support_phone'] ?? $phone,
         'message'        => 'Already registered as installer',
         'already_exists' => true,
     ]);
@@ -122,22 +141,31 @@ try {
 
     // 2. Insert into dealer_data table
     $ins2 = $conn->prepare(
-        "INSERT INTO dealer_data (dealer_code, phone, name, password, email)
-         VALUES (?, ?, ?, ?, ?)
-         ON DUPLICATE KEY UPDATE phone = VALUES(phone), name = VALUES(name), password = VALUES(password), email = VALUES(email)"
+        "INSERT INTO dealer_data (dealer_code, phone, name, company_name, support_phone, password, email)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE 
+            phone = VALUES(phone), 
+            name = VALUES(name), 
+            company_name = VALUES(company_name), 
+            support_phone = VALUES(support_phone), 
+            password = VALUES(password), 
+            email = VALUES(email)"
     );
-    $ins2->bind_param('sssss', $dealerCode, $phone, $name, $hashedPassword, $email);
+    $ins2->bind_param('sssssss', $dealerCode, $phone, $name, $companyName, $supportPhone, $hashedPassword, $email);
     $ins2->execute();
     $ins2->close();
 
     $conn->commit();
 
     echo json_encode([
-        'success'     => true,
-        'message'     => 'Installer registered successfully',
-        'dealer_code' => $dealerCode,
-        'phone'       => $phone,
-        'name'        => $name,
+        'success'        => true,
+        'message'        => 'Installer registered successfully',
+        'dealer_code'    => $dealerCode,
+        'installer_code' => $dealerCode,
+        'phone'          => $phone,
+        'support_phone'  => $supportPhone,
+        'name'           => $name,
+        'company_name'   => $companyName,
     ]);
 
 } catch (Exception $e) {
