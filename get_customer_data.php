@@ -159,14 +159,43 @@ if ($result) {
         $row['is_online']           = $isOnline;
         $row['isOnline']            = $isOnline;
         
-        // Fallback model/capacity
+        // Fallback model/capacity extraction
         $rawModel = !empty($row['model']) && $row['model'] != '0' && $row['model'] != '0.00' 
             ? (string)$row['model'] 
-            : (!empty($row['cust_model']) ? (string)$row['cust_model'] : '');
-        if (!empty($rawModel)) {
-            $row['model'] = $rawModel;
-            $row['capacity'] = $rawModel;
+            : (!empty($row['cust_model']) && $row['cust_model'] != '0' ? (string)$row['cust_model'] : '');
+
+        if (empty($rawModel) || $rawModel === '0' || $rawModel === '0.0' || $rawModel === '0.00') {
+            $echoSources = [
+                $row['echo'] ?? '',
+                $row['toinverter'] ?? '',
+                $row['cust_echo'] ?? ''
+            ];
+            foreach ($echoSources as $echoStr) {
+                if (empty($echoStr)) continue;
+                if (preg_match('/(?:model|capacity|cap|rating|size|kw|kva)\s*[:=]\s*(\d+(?:\.\d+)?)/i', $echoStr, $m)) {
+                    $val = floatval($m[1]);
+                    if ($val > 0) {
+                        $rawModel = strval($val >= 100 ? $val / 1000.0 : $val);
+                        break;
+                    }
+                }
+                if (preg_match('/(\d+(?:\.\d+)?)\s*(?:kw|kva|w\b)/i', $echoStr, $m)) {
+                    $val = floatval($m[1]);
+                    if ($val > 0) {
+                        $rawModel = strval($val >= 100 ? $val / 1000.0 : $val);
+                        break;
+                    }
+                }
+            }
         }
+
+        // If still not found, default to 3.3 kW
+        if (empty($rawModel) || $rawModel === '0' || $rawModel === '0.0' || $rawModel === '0.00') {
+            $rawModel = '3.3';
+        }
+
+        $row['model']    = $rawModel;
+        $row['capacity'] = $rawModel;
 
         $fault = isset($row['fault']) ? trim((string)$row['fault']) : '0';
         if (!empty($fault) && $fault !== '0') {
