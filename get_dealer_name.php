@@ -33,6 +33,7 @@ if ($result && $row = $result->fetch_assoc()) {
         "status"        => "success",
         "dealer_code"   => $row['dealer_code'],
         "name"          => $row['name'] ?? '',
+        "phone"         => $row['phone'] ?? '',
         "company_name"  => $companyName ?? '',
         "support_phone" => $supportPhone ?? '',
     ]);

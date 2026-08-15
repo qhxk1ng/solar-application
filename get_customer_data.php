@@ -135,7 +135,10 @@ $resNow = $conn->query($sqlNow);
 $nowMap = [];
 if ($resNow) {
     while ($r = $resNow->fetch_assoc()) {
-        $nowMap[$r['serial']] = $r;
+        $sKey = trim($r['serial']);
+        $nowMap[$sKey] = $r;
+        $nowMap[strtoupper($sKey)] = $r;
+        $nowMap[strtolower($sKey)] = $r;
     }
 }
 
@@ -145,7 +148,10 @@ $resCust = $conn->query($sqlCust);
 $custMap = [];
 if ($resCust) {
     while ($r = $resCust->fetch_assoc()) {
-        $custMap[$r['Serial']] = $r;
+        $sKey = trim($r['Serial']);
+        $custMap[$sKey] = $r;
+        $custMap[strtoupper($sKey)] = $r;
+        $custMap[strtolower($sKey)] = $r;
     }
 }
 
@@ -156,19 +162,23 @@ $usrMap = [];
 if ($resUsr) {
     while ($r = $resUsr->fetch_assoc()) {
         if (!empty($r['serial'])) {
-            $usrMap[$r['serial']] = $r;
+            $sKey = trim($r['serial']);
+            $usrMap[$sKey] = $r;
+            $usrMap[strtoupper($sKey)] = $r;
+            $usrMap[strtolower($sKey)] = $r;
         }
     }
 }
 
 $data = [];
 foreach ($serials as $s) {
-    $now = $nowMap[$s] ?? [];
-    $cust = $custMap[$s] ?? [];
-    $usr = $usrMap[$s] ?? [];
+    $sTrim = trim($s);
+    $now = $nowMap[$sTrim] ?? ($nowMap[strtoupper($sTrim)] ?? ($nowMap[strtolower($sTrim)] ?? []));
+    $cust = $custMap[$sTrim] ?? ($custMap[strtoupper($sTrim)] ?? ($custMap[strtolower($sTrim)] ?? []));
+    $usr = $usrMap[$sTrim] ?? ($usrMap[strtoupper($sTrim)] ?? ($usrMap[strtolower($sTrim)] ?? []));
 
     $record = [];
-    $record['serial'] = $s;
+    $record['serial'] = $sTrim;
 
     // Customer Name: Customer database -> Users table -> Telemetry
     $record['customer'] = !empty($cust['Customer']) ? $cust['Customer'] : (!empty($usr['username']) ? $usr['username'] : ($now['customer'] ?? 'Customer'));
@@ -185,14 +195,14 @@ foreach ($serials as $s) {
     // ── CAPACITY / MODEL RESOLUTION ──
     // Priority 1: Customer Database explicit model entered by user (customer_data.model)
     $rawModel = '';
-    $custModelRaw = trim((string)($cust['model'] ?? ($cust['Model'] ?? '')));
+    $custModelRaw = trim((string)($cust['model'] ?? ($cust['Model'] ?? ($cust['capacity'] ?? ($cust['Capacity'] ?? ($cust['kw'] ?? ($cust['KW'] ?? '')))))));
     if (!empty($custModelRaw) && $custModelRaw !== '0' && $custModelRaw !== '0.0' && $custModelRaw !== '0.00' && strtolower($custModelRaw) !== 'null') {
         $rawModel = $custModelRaw;
     }
 
     // Priority 2: Inverter telemetry model
     if (empty($rawModel)) {
-        $nowModelRaw = trim((string)($now['model'] ?? ''));
+        $nowModelRaw = trim((string)($now['model'] ?? ($now['Model'] ?? ($now['capacity'] ?? ($now['Capacity'] ?? ($now['kw'] ?? ($now['KW'] ?? '')))))));
         if (!empty($nowModelRaw) && $nowModelRaw !== '0' && $nowModelRaw !== '0.0' && $nowModelRaw !== '0.00' && strtolower($nowModelRaw) !== 'null') {
             $rawModel = $nowModelRaw;
         }
