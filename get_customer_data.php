@@ -125,19 +125,49 @@ if (empty($serials)) {
 $quotedSerials = array_map(fn($s) => "'" . $conn->real_escape_string($s) . "'", $serials);
 $serialList = implode(",", $quotedSerials);
 
-$sqlData = "SELECT *, TIMESTAMPDIFF(SECOND, last_update, NOW()) AS last_update_age_sec FROM inverter_data_now WHERE serial IN ($serialList)";
+$sqlData = "SELECT 
+    n.*, 
+    TIMESTAMPDIFF(SECOND, n.last_update, NOW()) AS last_update_age_sec,
+    c.model AS cust_model,
+    c.echo AS cust_echo,
+    c.Customer AS cust_name
+FROM inverter_data_now n
+LEFT JOIN customer_data c ON (n.serial = c.Serial)
+WHERE n.serial IN ($serialList)";
+
 $result = $conn->query($sqlData);
 
 $data = [];
 if ($result) {
     while ($row = $result->fetch_assoc()) {
         $ageSec = isset($row['last_update_age_sec']) ? (int)$row['last_update_age_sec'] : 999999;
+        
+        // Also check date and time columns as secondary check
+        $dtAgeSec = 999999;
+        if (!empty($row['date']) && !empty($row['time'])) {
+            $parsedTs = strtotime(str_replace('/', '-', (string)$row['date']) . ' ' . (string)$row['time']);
+            if ($parsedTs !== false) {
+                $dtAgeSec = time() - $parsedTs;
+            }
+        }
+        
+        $effectiveAge = min($ageSec, abs($dtAgeSec));
         // Online if data arrived within the last 6 minutes (360 seconds)
-        $isOnline = ($ageSec >= -120 && $ageSec <= 360);
-        $row['last_update_age_sec'] = $ageSec;
+        $isOnline = ($effectiveAge >= -120 && $effectiveAge <= 360);
+
+        $row['last_update_age_sec'] = $effectiveAge;
         $row['is_online']           = $isOnline;
         $row['isOnline']            = $isOnline;
         
+        // Fallback model/capacity
+        $rawModel = !empty($row['model']) && $row['model'] != '0' && $row['model'] != '0.00' 
+            ? (string)$row['model'] 
+            : (!empty($row['cust_model']) ? (string)$row['cust_model'] : '');
+        if (!empty($rawModel)) {
+            $row['model'] = $rawModel;
+            $row['capacity'] = $rawModel;
+        }
+
         $fault = isset($row['fault']) ? trim((string)$row['fault']) : '0';
         if (!empty($fault) && $fault !== '0') {
             $row['status'] = 'Fault';

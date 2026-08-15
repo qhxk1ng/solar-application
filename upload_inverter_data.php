@@ -224,6 +224,10 @@ foreach ($tables as $i => $info) {
         }
     }
 
+    if ($info["table"] === "inverter_data_now") {
+        $updates[] = "`last_update`=NOW()";
+    }
+
     $sql = "INSERT INTO `{$info["table"]}` (" . implode(", ", $columns) . ") 
             VALUES (" . implode(", ", $values) . ") 
             ON DUPLICATE KEY UPDATE " . implode(", ", $updates);
