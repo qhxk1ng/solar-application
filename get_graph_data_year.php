@@ -13,24 +13,24 @@ $password = 'zeroday3259';
 $dbname = 'dbsolar';
 
 try {
-    if (!isset($_GET['serial_yy'])) {
+    $param = $_GET['serial_yy'] ?? $_GET['id'] ?? '';
+    if (empty($param)) {
         throw new Exception("Missing serial_yy parameter");
     }
 
-    $serial_yy = $_GET['serial_yy'];
     $conn = new mysqli($host, $user, $password, $dbname);
-
     if ($conn->connect_error) {
         throw new Exception("Connection failed: " . $conn->connect_error);
     }
+    $conn->query("SET time_zone = '+05:30'");
 
-    $stmt = $conn->prepare("SELECT * FROM inverter_data_graph_year WHERE serial_yy = ?");
-    $stmt->bind_param("s", $serial_yy);
-    $stmt->execute();
-    $result = $stmt->get_result();
+    $paramEsc = $conn->real_escape_string($param);
+    $sql = "SELECT * FROM inverter_data_graph_year WHERE serial_yy = '$paramEsc' OR id = '$paramEsc' LIMIT 1";
+    $result = $conn->query($sql);
 
-    if ($row = $result->fetch_assoc()) {
+    if ($result && $row = $result->fetch_assoc()) {
         unset($row['serial_yy']);
+        unset($row['id']);
         echo json_encode([
             "status" => "success",
             "data" => $row
@@ -38,11 +38,10 @@ try {
     } else {
         echo json_encode([
             "status" => "error",
-            "message" => "No data found for serial_yy: $serial_yy"
+            "message" => "No data found for serial_yy: $param"
         ]);
     }
 
-    $stmt->close();
     $conn->close();
 
 } catch (Exception $e) {

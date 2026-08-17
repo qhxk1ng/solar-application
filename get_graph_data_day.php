@@ -25,21 +25,24 @@ try {
     if ($conn->connect_error) {
         throw new Exception("Connection failed: " . $conn->connect_error);
     }
+    $conn->query("SET time_zone = '+05:30'");
 
-    // Build candidate keys (e.g. INV_260815 and INV_150826)
+    // Build candidate keys (e.g. INV_260817 and INV_170826, handling serials with underscores)
     $candidateKeys = [$param];
-    if (strpos($param, '_') !== false) {
-        $parts = explode('_', $param);
-        $serial = $parts[0];
-        $datePart = $parts[1];
+    $lastUnderscore = strrpos($param, '_');
+    if ($lastUnderscore !== false) {
+        $serial = substr($param, 0, $lastUnderscore);
+        $datePart = substr($param, $lastUnderscore + 1);
         if (strlen($datePart) === 6) {
-            // Convert YYMMDD -> DDMMYY or vice versa
+            // Convert YYMMDD (260817) -> DDMMYY (170826) or vice versa
             $altDate = substr($datePart, 4, 2) . substr($datePart, 2, 2) . substr($datePart, 0, 2);
             $candidateKeys[] = $serial . '_' . $altDate;
+            $candidateKeys[] = $datePart;
+            $candidateKeys[] = $altDate;
         }
     }
 
-    $candidateKeys = array_unique(array_filter($candidateKeys));
+    $candidateKeys = array_values(array_unique(array_filter($candidateKeys)));
     $escapedKeys = array_map(function($k) use ($conn) {
         return "'" . $conn->real_escape_string($k) . "'";
     }, $candidateKeys);
@@ -58,7 +61,9 @@ try {
             $normalized[$k] = $v;
             if (preg_match('/^p(\d{4})$/i', $k, $m)) {
                 $normalized['val_' . $m[1]] = $v;
+                $normalized['p' . $m[1]] = $v;
             } elseif (preg_match('/^val_(\d{4})$/i', $k, $m)) {
+                $normalized['val_' . $m[1]] = $v;
                 $normalized['p' . $m[1]] = $v;
             }
         }

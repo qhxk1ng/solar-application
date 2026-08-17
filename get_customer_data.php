@@ -183,10 +183,31 @@ foreach ($serials as $s) {
     // Customer Name: Customer database -> Users table -> Telemetry
     $record['customer'] = !empty($cust['Customer']) ? $cust['Customer'] : (!empty($usr['username']) ? $usr['username'] : ($now['customer'] ?? 'Customer'));
     $record['Customer'] = $record['customer'];
+    // site_name = the plant/site name stored in customer_data (used as dropdown group header)
+    $record['site_name'] = !empty($cust['Customer']) ? $cust['Customer'] : '';
+    $record['siteName']  = $record['site_name'];
 
     // Phone Number
     $record['phone'] = !empty($cust['Phone']) ? $cust['Phone'] : (!empty($usr['phone']) ? $usr['phone'] : ($now['phone'] ?? ''));
     $record['Phone'] = $record['phone'];
+
+    // Address & Location from customer_data / users
+    $addr1 = trim((string)($cust['Addrl1'] ?? ($cust['address'] ?? ($cust['Address'] ?? ''))));
+    $city  = trim((string)($cust['City']   ?? ($cust['city'] ?? '')));
+    $dist  = trim((string)($cust['District'] ?? ($cust['district'] ?? '')));
+    $state = trim((string)($cust['State']  ?? ($cust['state'] ?? ($cust['country'] ?? ($cust['Country'] ?? '')))));
+    $pin   = trim((string)($cust['PIN']    ?? ($cust['pin'] ?? ($cust['postal_code'] ?? ''))));
+
+    $addrParts = array_filter([$addr1, $city, $dist, $state, $pin], fn($p) => !empty($p));
+    $fullAddress = implode(', ', $addrParts);
+
+    $record['address']     = $addr1;
+    $record['city']        = $city;
+    $record['district']    = $dist;
+    $record['state']       = $state;
+    $record['pin']         = $pin;
+    $record['full_address']= $fullAddress;
+    $record['location']    = !empty($fullAddress) ? $fullAddress : (!empty($city) ? $city : (!empty($dist) ? $dist : ''));
 
     // Dealer Code
     $record['dealercode'] = !empty($cust['Appuser']) ? $cust['Appuser'] : (!empty($usr['dealer_id']) ? $usr['dealer_id'] : ($now['dealercode'] ?? ''));

@@ -40,13 +40,24 @@ $nameEsc     = $conn->real_escape_string($plantName);
 $phoneEsc    = $conn->real_escape_string($phone);
 $dealerEsc   = $conn->real_escape_string($dealerCode);
 
+// Generate phone variants
+$cleanPhone = preg_replace('/\D/', '', $phone);
+$raw10 = (strlen($cleanPhone) >= 10) ? substr($cleanPhone, -10) : $cleanPhone;
+$variants = array_values(array_unique([
+    (string)$phone,
+    $raw10,
+    '+91' . $raw10,
+    '91' . $raw10,
+    '0' . $raw10,
+]));
+$vEscaped = array_map(function($v) use ($conn) { return "'" . $conn->real_escape_string($v) . "'"; }, $variants);
+$inSql = implode(',', $vEscaped);
+
 // 1. Update customer_data table
 if (!empty($serial)) {
     $whereCust = "Serial = '$serialEsc'";
 } else {
-    $cleanPhone = preg_replace('/\D/', '', $phone);
-    $raw10 = substr($cleanPhone, -10);
-    $whereCust = "Phone LIKE '%$raw10%'";
+    $whereCust = "Phone IN ($inSql)";
 }
 
 $custUpdates = [];
@@ -72,9 +83,7 @@ if (!empty($custUpdates)) {
 if (!empty($serial)) {
     $whereNow = "serial = '$serialEsc'";
 } else {
-    $cleanPhone = preg_replace('/\D/', '', $phone);
-    $raw10 = substr($cleanPhone, -10);
-    $whereNow = "phone LIKE '%$raw10%'";
+    $whereNow = "phone IN ($inSql)";
 }
 
 $nowUpdates = [];
@@ -86,6 +95,11 @@ if (!empty($phone))     $nowUpdates[] = "phone = '$phoneEsc'";
 if (!empty($nowUpdates)) {
     $sqlNowUpdate = "UPDATE inverter_data_now SET " . implode(", ", $nowUpdates) . " WHERE $whereNow";
     $conn->query($sqlNowUpdate);
+}
+
+// 3. Update users table if plantName is given
+if (!empty($plantName) && !empty($phone)) {
+    $conn->query("UPDATE users SET username = '$nameEsc' WHERE phone IN ($inSql)");
 }
 
 $conn->close();

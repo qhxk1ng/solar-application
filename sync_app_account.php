@@ -98,13 +98,37 @@ if (!empty($password)) {
         $insertSql = "INSERT INTO users (username, password, email, role, dealer_id, phone, is_verified) VALUES ('$usernameEsc', '$hashEsc', '$emailEsc', '$roleEsc', '', '$phoneEsc', 1)";
         $conn->query($insertSql);
     }
+} else if (!empty($name)) {
+    // If name is passed without password update (e.g. rename plant from dashboard), update users username
+    $conn->query("UPDATE users SET username = '$usernameEsc' WHERE phone IN ($inSql)");
 }
 
-// Update inverter_data_now with customer profile & address directly from the App
+// 1. Update customer_data table (authoritative plant & address database)
+$custUpdates = [];
+if (!empty($name))     $custUpdates[] = "Customer = '$nameEsc'";
+if (!empty($email))    $custUpdates[] = "Email = '$emailEsc'";
+if (!empty($addr1))    $custUpdates[] = "Addrl1 = '" . $conn->real_escape_string($addr1) . "'";
+if (!empty($city))     $custUpdates[] = "City = '" . $conn->real_escape_string($city) . "'";
+if (!empty($district)) $custUpdates[] = "District = '" . $conn->real_escape_string($district) . "'";
+if (!empty($state))    $custUpdates[] = "State = '" . $conn->real_escape_string($state) . "'";
+if (!empty($pincode))  $custUpdates[] = "PIN = '" . $conn->real_escape_string($pincode) . "'";
+if (!empty($capacity)) $custUpdates[] = "model = '" . $conn->real_escape_string($capacity) . "'";
+
+if (!empty($custUpdates)) {
+    if (!empty($serial)) {
+        $whereCust = "Serial = '" . $conn->real_escape_string($serial) . "'";
+    } else {
+        $whereCust = "Phone IN ($inSql)";
+    }
+    $updateCustSql = "UPDATE customer_data SET " . implode(", ", $custUpdates) . " WHERE $whereCust";
+    $conn->query($updateCustSql);
+}
+
+// 2. Update inverter_data_now with customer profile & address directly from the App
 $nowUpdates = [];
-if (!empty($name))     $nowUpdates[] = "customer = '" . $conn->real_escape_string($name) . "'";
-if (!empty($email))    $nowUpdates[] = "email = '" . $conn->real_escape_string($email) . "'";
-if (!empty($phone))    $nowUpdates[] = "phone = '" . $conn->real_escape_string($phone) . "'";
+if (!empty($name))     $nowUpdates[] = "customer = '$nameEsc'";
+if (!empty($email))    $nowUpdates[] = "email = '$emailEsc'";
+if (!empty($phone))    $nowUpdates[] = "phone = '$phoneEsc'";
 if (!empty($addr1))    $nowUpdates[] = "addrl1 = '" . $conn->real_escape_string($addr1) . "'";
 if (!empty($addr2))    $nowUpdates[] = "addrl2 = '" . $conn->real_escape_string($addr2) . "'";
 if (!empty($city))     $nowUpdates[] = "city = '" . $conn->real_escape_string($city) . "'";
@@ -117,7 +141,7 @@ if (!empty($nowUpdates)) {
     if (!empty($serial)) {
         $where = "serial = '" . $conn->real_escape_string($serial) . "'";
     } else {
-        $where = "phone = '$phoneEsc'";
+        $where = "phone IN ($inSql)";
     }
     $updateNowSql = "UPDATE inverter_data_now SET " . implode(", ", $nowUpdates) . " WHERE $where";
     $conn->query($updateNowSql);
@@ -128,7 +152,8 @@ $conn->close();
 http_response_code(200);
 exit(json_encode([
     'success' => true,
-    'message' => 'Local solar account synced',
+    'message' => 'Local solar account and customer plant details synced',
     'phone' => $phone,
+    'plant_name' => $name,
 ]));
 ?>
