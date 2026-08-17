@@ -47,31 +47,53 @@ $phoneInSql = implode(',', $vEscaped);
 
 $sql = "SELECT dealer_code, name, company_name, support_phone, phone, email, address, city, state 
         FROM dealer_data 
-        WHERE dealer_code = '$codeEsc' OR phone IN ($phoneInSql) 
+        WHERE LOWER(TRIM(dealer_code)) = LOWER('$codeEsc') OR phone IN ($phoneInSql) 
         LIMIT 1";
 
 $result = $conn->query($sql);
 
 if ($result && $row = $result->fetch_assoc()) {
-    $companyName = !empty($row['company_name']) ? $row['company_name'] : (!empty($row['name']) ? $row['name'] : 'Solar Installer');
-    $supportPhone = !empty($row['support_phone']) ? $row['support_phone'] : (!empty($row['phone']) ? $row['phone'] : '');
-    $contactName = !empty($row['name']) ? $row['name'] : $companyName;
-    $installerPhone = !empty($row['phone']) ? $row['phone'] : '';
+    $codeFound = $row['dealer_code'] ?? $dealer_code;
+    $companyName = trim((string)($row['company_name'] ?? ''));
+    $contactName = trim((string)($row['name'] ?? ''));
+    $installerPhone = trim((string)($row['phone'] ?? ''));
+    $supportPhone = trim((string)($row['support_phone'] ?? ''));
+    $email = trim((string)($row['email'] ?? ''));
+
+    // If company_name, phone, or email is empty, look up users table to enrich profile
+    if (empty($companyName) || empty($installerPhone) || empty($email)) {
+        $uRes = $conn->query("SELECT username, phone, email FROM users WHERE (LOWER(dealer_id) = LOWER('$codeEsc') OR phone IN ($phoneInSql)) AND role = 'dealer' LIMIT 1");
+        if ($uRes && $uRow = $uRes->fetch_assoc()) {
+            if (empty($companyName) && !empty($uRow['username'])) $companyName = $uRow['username'];
+            if (empty($installerPhone) && !empty($uRow['phone'])) $installerPhone = $uRow['phone'];
+            if (empty($email) && !empty($uRow['email'])) $email = $uRow['email'];
+        }
+    }
+
+    if (empty($companyName)) {
+        $companyName = !empty($contactName) ? $contactName : 'Solar Installer';
+    }
+    if (empty($contactName)) {
+        $contactName = $companyName;
+    }
+    if (empty($supportPhone)) {
+        $supportPhone = $installerPhone;
+    }
 
     $addrParts = array_filter([$row['address'] ?? '', $row['city'] ?? '', $row['state'] ?? ''], fn($p) => !empty(trim($p)));
     $fullAddress = implode(', ', $addrParts);
 
     echo json_encode([
         "status"          => "success",
-        "dealer_code"     => $row['dealer_code'],
-        "installer_code"  => $row['dealer_code'],
+        "dealer_code"     => $codeFound,
+        "installer_code"  => $codeFound,
         "company_name"    => $companyName,
         "contact_name"    => $contactName,
         "name"            => $contactName,
         "phone"           => $installerPhone,
         "installer_phone" => $installerPhone,
         "support_phone"   => $supportPhone,
-        "email"           => $row['email'] ?? '',
+        "email"           => $email,
         "address"         => $row['address'] ?? '',
         "city"            => $row['city'] ?? '',
         "state"           => $row['state'] ?? '',
@@ -80,7 +102,7 @@ if ($result && $row = $result->fetch_assoc()) {
 } else {
     // Fallback: Check users table for dealer account
     $userSql = "SELECT id, username, phone, email, dealer_id FROM users 
-                WHERE (dealer_id = '$codeEsc' OR username = '$codeEsc' OR phone IN ($phoneInSql)) 
+                WHERE (LOWER(dealer_id) = LOWER('$codeEsc') OR LOWER(username) = LOWER('$codeEsc') OR phone IN ($phoneInSql)) 
                 AND role = 'dealer' LIMIT 1";
     $userRes = $conn->query($userSql);
     if ($userRes && $uRow = $userRes->fetch_assoc()) {

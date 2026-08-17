@@ -44,15 +44,47 @@ try {
     }, $candidateKeys);
     $inClause = implode(',', $escapedKeys);
 
-    $sql = "SELECT * FROM inverter_data_graph_month WHERE serial_yymm IN ($inClause) OR id IN ($inClause) LIMIT 1";
+    // Dynamically detect table columns to prevent "Unknown column" SQL errors
+    $colRes = $conn->query("SHOW COLUMNS FROM inverter_data_graph_month");
+    $hasSerialCol = false;
+    $hasIdCol = false;
+    if ($colRes) {
+        while ($c = $colRes->fetch_assoc()) {
+            if (strcasecmp($c['Field'], 'serial_yymm') === 0) $hasSerialCol = true;
+            if (strcasecmp($c['Field'], 'id') === 0) $hasIdCol = true;
+        }
+    }
+
+    $whereParts = [];
+    if ($hasSerialCol) $whereParts[] = "serial_yymm IN ($inClause)";
+    if ($hasIdCol) $whereParts[] = "id IN ($inClause)";
+    if (empty($whereParts)) $whereParts[] = "1=1";
+
+    $sql = "SELECT * FROM inverter_data_graph_month WHERE " . implode(' OR ', $whereParts) . " LIMIT 1";
     $result = $conn->query($sql);
 
     if ($result && $row = $result->fetch_assoc()) {
         unset($row['serial_yymm']);
         unset($row['id']);
+
+        // Normalize columns so day_01, p01, val_01, and '1' are all populated
+        $normalized = [];
+        foreach ($row as $k => $v) {
+            $normalized[$k] = $v;
+            if (preg_match('/^(?:day_|val_|p)?(\d{1,2})$/i', $k, $m)) {
+                $dInt = intval($m[1]);
+                $dPad = str_pad($dInt, 2, '0', STR_PAD_LEFT);
+                $normalized['day_' . $dPad] = $v;
+                $normalized['val_' . $dPad] = $v;
+                $normalized['p' . $dPad] = $v;
+                $normalized[$dPad] = $v;
+                $normalized[(string)$dInt] = $v;
+            }
+        }
+
         echo json_encode([
             "status" => "success",
-            "data" => $row
+            "data" => $normalized
         ]);
     } else {
         echo json_encode([

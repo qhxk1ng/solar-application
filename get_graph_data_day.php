@@ -48,23 +48,43 @@ try {
     }, $candidateKeys);
     $inClause = implode(',', $escapedKeys);
 
-    $sql = "SELECT * FROM inverter_data_graph_day WHERE serial_yymmdd IN ($inClause) OR id IN ($inClause) LIMIT 1";
+    // Dynamically detect table columns to prevent "Unknown column" SQL errors
+    $colRes = $conn->query("SHOW COLUMNS FROM inverter_data_graph_day");
+    $hasSerialCol = false;
+    $hasIdCol = false;
+    if ($colRes) {
+        while ($c = $colRes->fetch_assoc()) {
+            if (strcasecmp($c['Field'], 'serial_yymmdd') === 0) $hasSerialCol = true;
+            if (strcasecmp($c['Field'], 'id') === 0) $hasIdCol = true;
+        }
+    }
+
+    $whereParts = [];
+    if ($hasSerialCol) $whereParts[] = "serial_yymmdd IN ($inClause)";
+    if ($hasIdCol) $whereParts[] = "id IN ($inClause)";
+    if (empty($whereParts)) $whereParts[] = "1=1";
+
+    $sql = "SELECT * FROM inverter_data_graph_day WHERE " . implode(' OR ', $whereParts) . " LIMIT 1";
     $result = $conn->query($sql);
 
     if ($result && $row = $result->fetch_assoc()) {
         unset($row['serial_yymmdd']);
         unset($row['id']);
 
-        // Normalize columns so both val_HHMM and pHHMM are available
+        // Normalize columns so val_HHMM, pHHMM, and HHMM are all available
         $normalized = [];
         foreach ($row as $k => $v) {
             $normalized[$k] = $v;
-            if (preg_match('/^p(\d{4})$/i', $k, $m)) {
-                $normalized['val_' . $m[1]] = $v;
-                $normalized['p' . $m[1]] = $v;
+            if (preg_match('/^[pv]?(\d{4})$/i', $k, $m)) {
+                $hhmm = $m[1];
+                $normalized['val_' . $hhmm] = $v;
+                $normalized['p' . $hhmm] = $v;
+                $normalized[$hhmm] = $v;
             } elseif (preg_match('/^val_(\d{4})$/i', $k, $m)) {
-                $normalized['val_' . $m[1]] = $v;
-                $normalized['p' . $m[1]] = $v;
+                $hhmm = $m[1];
+                $normalized['val_' . $hhmm] = $v;
+                $normalized['p' . $hhmm] = $v;
+                $normalized[$hhmm] = $v;
             }
         }
 
