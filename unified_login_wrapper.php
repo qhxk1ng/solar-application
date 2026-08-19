@@ -19,9 +19,9 @@ $SUPPORT_APP_URL = getenv('SUPPORT_APP_API_URL') ?: 'http://localhost:5000/api';
 $SUPPORT_APP_TIMEOUT = 5; // seconds
 
 // MySQL Solar app configuration
-$SOLAR_DB_HOST = getenv('SOLAR_DB_HOST') ?: 'localhost';
-$SOLAR_DB_USER = getenv('SOLAR_DB_USER') ?: 'root';
-$SOLAR_DB_PASSWORD = getenv('SOLAR_DB_PASSWORD') ?: '';
+$SOLAR_DB_HOST = getenv('SOLAR_DB_HOST') ?: '192.168.1.10';
+$SOLAR_DB_USER = getenv('SOLAR_DB_USER') ?: 'admin';
+$SOLAR_DB_PASSWORD = getenv('SOLAR_DB_PASSWORD') ?: 'zeroday3259';
 $SOLAR_DB_NAME = getenv('SOLAR_DB_NAME') ?: 'dbsolar';
 
 function tryUnifiedLoginFromSupport($phone, $password) {

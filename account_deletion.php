@@ -28,9 +28,33 @@ function sendOtp(string $phone): array {
     if ($raw === false) return ['ok' => false, 'error' => 'OTP service unavailable. Please try again.'];
     $data = json_decode($raw, true);
     if (($data['Status'] ?? '') !== 'Success') {
-        return ['ok' => false, 'error' => 'Failed to send OTP. Check your phone number and try again.'];
+        return ['ok' => false, 'error' => 'Failed to send OTP: ' . ($data['Details'] ?? 'Check phone number')];
     }
-    return ['ok' => true, 'otp' => $data['OTP']];
+    // 2Factor in production returns a session UUID in Details; in sandbox/debug it returns OTP
+    $otpValue = !empty($data['OTP']) ? (string)$data['OTP'] : (string)($data['Details'] ?? '');
+    return ['ok' => true, 'otp' => $otpValue, 'session_id' => (string)($data['Details'] ?? '')];
+}
+
+function verifyOtpWithGateway(string $sessionOrOtp, string $enteredOtp): bool {
+    $cleanEntered = trim($enteredOtp);
+    if (empty($cleanEntered)) return false;
+
+    // Direct numeric match (if 2Factor returned OTP directly)
+    if (preg_match('/^\d{4,8}$/', $sessionOrOtp) && $sessionOrOtp === $cleanEntered) {
+        return true;
+    }
+
+    // 2Factor Session ID verification
+    $apiKey = TWO_FACTOR_API_KEY;
+    $verifyUrl = "https://2factor.in/API/V1/{$apiKey}/SMS/VERIFY/" . rawurlencode($sessionOrOtp) . "/" . rawurlencode($cleanEntered);
+    $ctx = stream_context_create(['http' => ['timeout' => 10]]);
+    $raw = @file_get_contents($verifyUrl, false, $ctx);
+    if ($raw === false) return false;
+    $resp = json_decode($raw, true);
+    if ($resp && ($resp['Status'] ?? '') === 'Success' && str_contains(strtolower((string)($resp['Details'] ?? '')), 'otp matched')) {
+        return true;
+    }
+    return false;
 }
 
 function getPhoneVariants(string $phone): array {
@@ -47,7 +71,10 @@ function getPhoneVariants(string $phone): array {
 
 function deleteFromMysql(string $phone, string $email, string $dealerCode, string $reason): bool {
     $conn = new mysqli('192.168.1.10', 'admin', 'zeroday3259', 'dbsolar');
-    if ($conn->connect_error) return false;
+    if ($conn->connect_error) {
+        error_log('[account_deletion] MySQL connection error: ' . $conn->connect_error);
+        return false;
+    }
 
     $conn->begin_transaction();
     try {
@@ -94,6 +121,7 @@ function deleteFromMysql(string $phone, string $email, string $dealerCode, strin
     } catch (Exception $e) {
         $conn->rollback();
         $conn->close();
+        error_log('[account_deletion] MySQL deletion failed: ' . $e->getMessage());
         return false;
     }
 }
@@ -247,9 +275,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             session_unset();
         } elseif (time() - $otpTime > OTP_EXPIRY_SECONDS) {
             $error = 'OTP has expired (10 min). Please request a new one.';
-            $step  = 'enter_phone';
-            session_unset();
-        } elseif ($enteredOtp !== (string)$expectedOtp) {
+        } elseif (!verifyOtpWithGateway($expectedOtp, $enteredOtp)) {
             $error = 'Incorrect OTP. Please try again.';
             $step  = 'verify_otp';
         } else {
