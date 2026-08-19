@@ -4,35 +4,32 @@ header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type');
 
+if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
+    http_response_code(200);
+    exit;
+}
+
 $rawInput = file_get_contents('php://input');
 $data = json_decode($rawInput, true);
-if (!$data) $data = $_REQUEST;
+if (!$data || !is_array($data)) $data = $_REQUEST;
 
-$dealer_code = trim($data['dealer_code'] ?? $data['code'] ?? $data['installer_code'] ?? $data['phone'] ?? '');
+$dealer_code = trim((string)($data['dealer_code'] ?? $data['code'] ?? $data['installer_code'] ?? $data['phone'] ?? ''));
+
+if (empty($dealer_code)) {
+    echo json_encode(["status" => "error", "message" => "Installer code is required"]);
+    exit;
+}
 
 $conn = new mysqli("192.168.1.10", "admin", "zeroday3259", "dbsolar");
 if ($conn->connect_error) {
-    echo json_encode(["status" => "error", "message" => "DB connection failed"]);
+    echo json_encode(["status" => "error", "message" => "Database connection failed"]);
     exit;
 }
 $conn->set_charset('utf8mb4');
 
-if (empty($dealer_code)) {
-    echo json_encode(["status" => "error", "message" => "Installer code is required"]);
-    $conn->close();
-    exit;
-}
-
-$conn->query("ALTER TABLE dealer_data ADD COLUMN IF NOT EXISTS company_name VARCHAR(150) DEFAULT NULL");
-$conn->query("ALTER TABLE dealer_data ADD COLUMN IF NOT EXISTS support_phone VARCHAR(50) DEFAULT NULL");
-$conn->query("ALTER TABLE dealer_data ADD COLUMN IF NOT EXISTS email VARCHAR(150) DEFAULT NULL");
-$conn->query("ALTER TABLE dealer_data ADD COLUMN IF NOT EXISTS address TEXT DEFAULT NULL");
-$conn->query("ALTER TABLE dealer_data ADD COLUMN IF NOT EXISTS city VARCHAR(100) DEFAULT NULL");
-$conn->query("ALTER TABLE dealer_data ADD COLUMN IF NOT EXISTS state VARCHAR(100) DEFAULT NULL");
-
 $codeEsc = $conn->real_escape_string($dealer_code);
 
-// Generate phone variants if code is numeric
+// Generate phone variants if code or query looks like a phone number
 $clean = preg_replace('/\D/', '', $dealer_code);
 $raw10 = (strlen($clean) >= 10) ? substr($clean, -10) : $clean;
 $variants = array_values(array_unique([
@@ -45,8 +42,26 @@ $variants = array_values(array_unique([
 $vEscaped = array_map(function($v) use ($conn) { return "'" . $conn->real_escape_string($v) . "'"; }, $variants);
 $phoneInSql = implode(',', $vEscaped);
 
-$sql = "SELECT dealer_code, name, company_name, support_phone, phone, email, address, city, state 
-        FROM dealer_data 
+// 1. Inspect columns in dealer_data safely
+$existingCols = [];
+$colRes = $conn->query("SHOW COLUMNS FROM dealer_data");
+if ($colRes) {
+    while ($c = $colRes->fetch_assoc()) {
+        $existingCols[] = strtolower($c['Field']);
+    }
+}
+
+// Select only columns that exist in dealer_data
+$selectCols = ["dealer_code", "name", "phone"];
+if (in_array('email', $existingCols)) $selectCols[] = "email";
+if (in_array('company_name', $existingCols)) $selectCols[] = "company_name";
+if (in_array('support_phone', $existingCols)) $selectCols[] = "support_phone";
+if (in_array('address', $existingCols)) $selectCols[] = "address";
+if (in_array('city', $existingCols)) $selectCols[] = "city";
+if (in_array('state', $existingCols)) $selectCols[] = "state";
+
+$selectSql = implode(', ', $selectCols);
+$sql = "SELECT $selectSql FROM dealer_data 
         WHERE LOWER(TRIM(dealer_code)) = LOWER('$codeEsc') OR phone IN ($phoneInSql) 
         LIMIT 1";
 
@@ -62,7 +77,7 @@ if ($result && $row = $result->fetch_assoc()) {
 
     // If company_name, phone, or email is empty, look up users table to enrich profile
     if (empty($companyName) || empty($installerPhone) || empty($email)) {
-        $uRes = $conn->query("SELECT username, phone, email FROM users WHERE (LOWER(dealer_id) = LOWER('$codeEsc') OR phone IN ($phoneInSql)) AND role = 'dealer' LIMIT 1");
+        $uRes = $conn->query("SELECT username, phone, email FROM users WHERE (LOWER(TRIM(dealer_id)) = LOWER('$codeEsc') OR phone IN ($phoneInSql)) AND (role = 'dealer' OR role = 'installer') LIMIT 1");
         if ($uRes && $uRow = $uRes->fetch_assoc()) {
             if (empty($companyName) && !empty($uRow['username'])) $companyName = $uRow['username'];
             if (empty($installerPhone) && !empty($uRow['phone'])) $installerPhone = $uRow['phone'];
@@ -80,7 +95,7 @@ if ($result && $row = $result->fetch_assoc()) {
         $supportPhone = $installerPhone;
     }
 
-    $addrParts = array_filter([$row['address'] ?? '', $row['city'] ?? '', $row['state'] ?? ''], fn($p) => !empty(trim($p)));
+    $addrParts = array_filter([$row['address'] ?? '', $row['city'] ?? '', $row['state'] ?? ''], fn($p) => !empty(trim((string)$p)));
     $fullAddress = implode(', ', $addrParts);
 
     echo json_encode([
@@ -100,10 +115,10 @@ if ($result && $row = $result->fetch_assoc()) {
         "full_address"    => $fullAddress,
     ]);
 } else {
-    // Fallback: Check users table for dealer account
+    // 2. Fallback: Check users table for dealer / installer account
     $userSql = "SELECT id, username, phone, email, dealer_id FROM users 
-                WHERE (LOWER(dealer_id) = LOWER('$codeEsc') OR LOWER(username) = LOWER('$codeEsc') OR phone IN ($phoneInSql)) 
-                AND role = 'dealer' LIMIT 1";
+                WHERE (LOWER(TRIM(dealer_id)) = LOWER('$codeEsc') OR LOWER(TRIM(username)) = LOWER('$codeEsc') OR phone IN ($phoneInSql)) 
+                AND (role = 'dealer' OR role = 'installer' OR (dealer_id IS NOT NULL AND dealer_id != '')) LIMIT 1";
     $userRes = $conn->query($userSql);
     if ($userRes && $uRow = $userRes->fetch_assoc()) {
         $uName = $uRow['username'] ?? 'Solar Installer';

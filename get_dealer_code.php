@@ -40,8 +40,8 @@ try {
         exit;
     }
 
-    // 2. Check users table dealer_id column
-    $res2 = $conn->query("SELECT dealer_id FROM users WHERE (phone IN ($inSql) OR username IN ($inSql)) AND dealer_id != '' LIMIT 1");
+    // 2. Check users table dealer_id column (ONLY for dealer/installer accounts, NEVER for customers)
+    $res2 = $conn->query("SELECT dealer_id FROM users WHERE (phone IN ($inSql) OR username IN ($inSql)) AND (role = 'dealer' OR role = 'installer') AND dealer_id != '' LIMIT 1");
     if ($res2 && $row2 = $res2->fetch_assoc()) {
         echo json_encode([
             "status" => "success",
