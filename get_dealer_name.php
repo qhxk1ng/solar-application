@@ -1,5 +1,8 @@
 <?php
-header('Content-Type: application/json');
+error_reporting(0);
+ini_set('display_errors', 0);
+
+header('Content-Type: application/json; charset=utf-8');
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type');
@@ -9,112 +12,116 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     exit;
 }
 
-$rawInput = file_get_contents('php://input');
-$data = json_decode($rawInput, true);
-if (!$data || !is_array($data)) $data = $_REQUEST;
+try {
+    $rawInput = file_get_contents('php://input');
+    $data = json_decode($rawInput, true);
+    if (!$data || !is_array($data)) $data = $_REQUEST;
 
-$dealer_code = trim((string)($data['dealer_code'] ?? $data['code'] ?? $data['installer_code'] ?? $data['phone'] ?? ''));
+    $dealer_code = trim((string)($data['dealer_code'] ?? $data['code'] ?? $data['installer_code'] ?? $data['phone'] ?? ''));
 
-if (empty($dealer_code)) {
-    echo json_encode(["status" => "error", "message" => "Installer code is required"]);
-    exit;
-}
-
-$conn = new mysqli("192.168.1.10", "admin", "zeroday3259", "dbsolar");
-if ($conn->connect_error) {
-    echo json_encode(["status" => "error", "message" => "Database connection failed"]);
-    exit;
-}
-$conn->set_charset('utf8mb4');
-
-$codeEsc = $conn->real_escape_string($dealer_code);
-
-// Generate phone variants if code or query looks like a phone number
-$clean = preg_replace('/\D/', '', $dealer_code);
-$raw10 = (strlen($clean) >= 10) ? substr($clean, -10) : $clean;
-$variants = array_values(array_unique([
-    (string)$dealer_code,
-    $raw10,
-    '+91' . $raw10,
-    '91' . $raw10,
-    '0' . $raw10,
-]));
-$vEscaped = array_map(function($v) use ($conn) { return "'" . $conn->real_escape_string($v) . "'"; }, $variants);
-$phoneInSql = implode(',', $vEscaped);
-
-// 1. Inspect columns in dealer_data safely
-$existingCols = [];
-$colRes = $conn->query("SHOW COLUMNS FROM dealer_data");
-if ($colRes) {
-    while ($c = $colRes->fetch_assoc()) {
-        $existingCols[] = strtolower($c['Field']);
+    if (empty($dealer_code)) {
+        echo json_encode(["status" => "error", "message" => "Installer code is required"]);
+        exit;
     }
-}
 
-// Select only columns that exist in dealer_data
-$selectCols = ["dealer_code", "name", "phone"];
-if (in_array('email', $existingCols)) $selectCols[] = "email";
-if (in_array('company_name', $existingCols)) $selectCols[] = "company_name";
-if (in_array('support_phone', $existingCols)) $selectCols[] = "support_phone";
-if (in_array('address', $existingCols)) $selectCols[] = "address";
-if (in_array('city', $existingCols)) $selectCols[] = "city";
-if (in_array('state', $existingCols)) $selectCols[] = "state";
+    $conn = new mysqli("192.168.1.10", "admin", "zeroday3259", "dbsolar");
+    if ($conn->connect_error) {
+        echo json_encode(["status" => "error", "message" => "Database connection failed"]);
+        exit;
+    }
+    $conn->set_charset('utf8mb4');
 
-$selectSql = implode(', ', $selectCols);
-$sql = "SELECT $selectSql FROM dealer_data 
-        WHERE LOWER(TRIM(dealer_code)) = LOWER('$codeEsc') OR phone IN ($phoneInSql) 
-        LIMIT 1";
+    $codeEsc = $conn->real_escape_string($dealer_code);
 
-$result = $conn->query($sql);
+    // Generate phone variants if code or query looks like a phone number
+    $clean = preg_replace('/\D/', '', $dealer_code);
+    $raw10 = (strlen($clean) >= 10) ? substr($clean, -10) : $clean;
+    $variants = array_values(array_unique([
+        (string)$dealer_code,
+        $raw10,
+        '+91' . $raw10,
+        '91' . $raw10,
+        '0' . $raw10,
+    ]));
+    $vEscaped = array_map(function($v) use ($conn) { return "'" . $conn->real_escape_string($v) . "'"; }, $variants);
+    $phoneInSql = implode(',', $vEscaped);
 
-if ($result && $row = $result->fetch_assoc()) {
-    $codeFound = $row['dealer_code'] ?? $dealer_code;
-    $companyName = trim((string)($row['company_name'] ?? ''));
-    $contactName = trim((string)($row['name'] ?? ''));
-    $installerPhone = trim((string)($row['phone'] ?? ''));
-    $supportPhone = trim((string)($row['support_phone'] ?? ''));
-    $email = trim((string)($row['email'] ?? ''));
-
-    // If company_name, phone, or email is empty, look up users table to enrich profile
-    if (empty($companyName) || empty($installerPhone) || empty($email)) {
-        $uRes = $conn->query("SELECT username, phone, email FROM users WHERE (LOWER(TRIM(dealer_id)) = LOWER('$codeEsc') OR phone IN ($phoneInSql)) AND (role = 'dealer' OR role = 'installer') LIMIT 1");
-        if ($uRes && $uRow = $uRes->fetch_assoc()) {
-            if (empty($companyName) && !empty($uRow['username'])) $companyName = $uRow['username'];
-            if (empty($installerPhone) && !empty($uRow['phone'])) $installerPhone = $uRow['phone'];
-            if (empty($email) && !empty($uRow['email'])) $email = $uRow['email'];
+    // 1. Inspect columns in dealer_data safely
+    $existingCols = [];
+    $colRes = $conn->query("SHOW COLUMNS FROM dealer_data");
+    if ($colRes) {
+        while ($c = $colRes->fetch_assoc()) {
+            $existingCols[] = strtolower($c['Field']);
         }
     }
 
-    if (empty($companyName)) {
-        $companyName = !empty($contactName) ? $contactName : 'Solar Installer';
-    }
-    if (empty($contactName)) {
-        $contactName = $companyName;
-    }
-    if (empty($supportPhone)) {
-        $supportPhone = $installerPhone;
+    // Select only columns that exist in dealer_data
+    $selectCols = ["dealer_code", "name", "phone"];
+    if (in_array('email', $existingCols)) $selectCols[] = "email";
+    if (in_array('company_name', $existingCols)) $selectCols[] = "company_name";
+    if (in_array('support_phone', $existingCols)) $selectCols[] = "support_phone";
+    if (in_array('address', $existingCols)) $selectCols[] = "address";
+    if (in_array('city', $existingCols)) $selectCols[] = "city";
+    if (in_array('state', $existingCols)) $selectCols[] = "state";
+
+    $selectSql = implode(', ', $selectCols);
+    $sql = "SELECT $selectSql FROM dealer_data 
+            WHERE LOWER(TRIM(dealer_code)) = LOWER('$codeEsc') OR phone IN ($phoneInSql) 
+            LIMIT 1";
+
+    $result = $conn->query($sql);
+
+    if ($result && $row = $result->fetch_assoc()) {
+        $codeFound = $row['dealer_code'] ?? $dealer_code;
+        $companyName = trim((string)($row['company_name'] ?? ''));
+        $contactName = trim((string)($row['name'] ?? ''));
+        $installerPhone = trim((string)($row['phone'] ?? ''));
+        $supportPhone = trim((string)($row['support_phone'] ?? ''));
+        $email = trim((string)($row['email'] ?? ''));
+
+        // If company_name, phone, or email is empty, look up users table to enrich profile
+        if (empty($companyName) || empty($installerPhone) || empty($email)) {
+            $uRes = $conn->query("SELECT username, phone, email FROM users WHERE (LOWER(TRIM(dealer_id)) = LOWER('$codeEsc') OR phone IN ($phoneInSql)) AND (role = 'dealer' OR role = 'installer') LIMIT 1");
+            if ($uRes && $uRow = $uRes->fetch_assoc()) {
+                if (empty($companyName) && !empty($uRow['username'])) $companyName = $uRow['username'];
+                if (empty($installerPhone) && !empty($uRow['phone'])) $installerPhone = $uRow['phone'];
+                if (empty($email) && !empty($uRow['email'])) $email = $uRow['email'];
+            }
+        }
+
+        if (empty($companyName)) {
+            $companyName = !empty($contactName) ? $contactName : 'Solar Installer';
+        }
+        if (empty($contactName)) {
+            $contactName = $companyName;
+        }
+        if (empty($supportPhone)) {
+            $supportPhone = $installerPhone;
+        }
+
+        $addrParts = array_filter([$row['address'] ?? '', $row['city'] ?? '', $row['state'] ?? ''], fn($p) => !empty(trim((string)$p)));
+        $fullAddress = implode(', ', $addrParts);
+
+        echo json_encode([
+            "status"          => "success",
+            "dealer_code"     => $codeFound,
+            "installer_code"  => $codeFound,
+            "company_name"    => $companyName,
+            "contact_name"    => $contactName,
+            "name"            => $contactName,
+            "phone"           => $installerPhone,
+            "installer_phone" => $installerPhone,
+            "support_phone"   => $supportPhone,
+            "email"           => $email,
+            "address"         => $row['address'] ?? '',
+            "city"            => $row['city'] ?? '',
+            "state"           => $row['state'] ?? '',
+            "full_address"    => $fullAddress,
+        ]);
+        $conn->close();
+        exit;
     }
 
-    $addrParts = array_filter([$row['address'] ?? '', $row['city'] ?? '', $row['state'] ?? ''], fn($p) => !empty(trim((string)$p)));
-    $fullAddress = implode(', ', $addrParts);
-
-    echo json_encode([
-        "status"          => "success",
-        "dealer_code"     => $codeFound,
-        "installer_code"  => $codeFound,
-        "company_name"    => $companyName,
-        "contact_name"    => $contactName,
-        "name"            => $contactName,
-        "phone"           => $installerPhone,
-        "installer_phone" => $installerPhone,
-        "support_phone"   => $supportPhone,
-        "email"           => $email,
-        "address"         => $row['address'] ?? '',
-        "city"            => $row['city'] ?? '',
-        "state"           => $row['state'] ?? '',
-        "full_address"    => $fullAddress,
-    ]);
-} else {
     // 2. Fallback: Check users table for dealer / installer account
     $userSql = "SELECT id, username, phone, email, dealer_id FROM users 
                 WHERE (LOWER(TRIM(dealer_id)) = LOWER('$codeEsc') OR LOWER(TRIM(username)) = LOWER('$codeEsc') OR phone IN ($phoneInSql)) 
@@ -140,13 +147,20 @@ if ($result && $row = $result->fetch_assoc()) {
             "state"           => '',
             "full_address"    => '',
         ]);
-    } else {
-        echo json_encode([
-            "status"  => "error", 
-            "message" => "No installer found matching '$dealer_code'. Please check the code."
-        ]);
+        $conn->close();
+        exit;
     }
-}
 
-$conn->close();
+    echo json_encode([
+        "status"  => "error", 
+        "message" => "No installer found matching '$dealer_code'. Please check the code or phone."
+    ]);
+    $conn->close();
+
+} catch (Exception $e) {
+    echo json_encode([
+        "status"  => "error",
+        "message" => "Server error: " . $e->getMessage()
+    ]);
+}
 ?>
