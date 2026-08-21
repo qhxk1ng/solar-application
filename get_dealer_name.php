@@ -31,6 +31,10 @@ try {
     }
     $conn->set_charset('utf8mb4');
 
+    // Auto-migrate missing columns safely
+    $conn->query("ALTER TABLE dealer_data ADD COLUMN IF NOT EXISTS company_name VARCHAR(150) DEFAULT NULL");
+    $conn->query("ALTER TABLE dealer_data ADD COLUMN IF NOT EXISTS support_phone VARCHAR(50) DEFAULT NULL");
+
     $codeClean = strtoupper(preg_replace('/[^A-Z0-9]/i', '', $dealer_code));
     $codeEsc = $conn->real_escape_string($dealer_code);
     $cleanEsc = $conn->real_escape_string($codeClean);
@@ -49,7 +53,7 @@ try {
     $vEscaped = array_map(function($v) use ($conn) { return "'" . $conn->real_escape_string($v) . "'"; }, $variants);
     $phoneInSql = implode(',', $vEscaped);
 
-    // 1. Inspect columns in dealer_data safely
+    // 1. Inspect existing columns in dealer_data
     $existingCols = [];
     $colRes = $conn->query("SHOW COLUMNS FROM dealer_data");
     if ($colRes) {
@@ -58,7 +62,6 @@ try {
         }
     }
 
-    // Select only columns that exist in dealer_data
     $selectCols = ["dealer_code", "name", "phone"];
     if (in_array('email', $existingCols)) $selectCols[] = "email";
     if (in_array('company_name', $existingCols)) $selectCols[] = "company_name";
@@ -68,13 +71,21 @@ try {
     if (in_array('state', $existingCols)) $selectCols[] = "state";
 
     $selectSql = implode(', ', $selectCols);
-    $sql = "SELECT $selectSql FROM dealer_data 
-            WHERE LOWER(TRIM(dealer_code)) = LOWER('$codeEsc') 
-               OR UPPER(TRIM(dealer_code)) = '$cleanEsc'
-               OR phone IN ($phoneInSql) 
-               OR (support_phone IS NOT NULL AND support_phone IN ($phoneInSql))
-            LIMIT 1";
 
+    $whereParts = [
+        "LOWER(TRIM(dealer_code)) = LOWER('$codeEsc')",
+        "UPPER(TRIM(dealer_code)) = '$cleanEsc'",
+        "phone IN ($phoneInSql)"
+    ];
+    if (in_array('support_phone', $existingCols)) {
+        $whereParts[] = "(support_phone IS NOT NULL AND support_phone IN ($phoneInSql))";
+    }
+    if (in_array('company_name', $existingCols)) {
+        $whereParts[] = "LOWER(TRIM(company_name)) = LOWER('$codeEsc')";
+    }
+    $whereSql = implode(' OR ', $whereParts);
+
+    $sql = "SELECT $selectSql FROM dealer_data WHERE $whereSql LIMIT 1";
     $result = $conn->query($sql);
 
     if ($result && $row = $result->fetch_assoc()) {
@@ -87,8 +98,9 @@ try {
 
         // If company_name, phone, or email is empty, look up users table to enrich profile
         if (empty($companyName) || empty($installerPhone) || empty($email)) {
-            $uRes = $conn->query("SELECT username, phone, email FROM users WHERE (LOWER(TRIM(dealer_id)) = LOWER('$codeEsc') OR UPPER(TRIM(dealer_id)) = '$cleanEsc' OR phone IN ($phoneInSql)) AND (role = 'dealer' OR role = 'installer') LIMIT 1");
+            $uRes = $conn->query("SELECT username, phone, email, name FROM users WHERE (LOWER(TRIM(dealer_id)) = LOWER('$codeEsc') OR UPPER(TRIM(dealer_id)) = '$cleanEsc' OR phone IN ($phoneInSql)) AND (role = 'dealer' OR role = 'installer') LIMIT 1");
             if ($uRes && $uRow = $uRes->fetch_assoc()) {
+                if (empty($companyName) && !empty($uRow['name'])) $companyName = $uRow['name'];
                 if (empty($companyName) && !empty($uRow['username'])) $companyName = $uRow['username'];
                 if (empty($installerPhone) && !empty($uRow['phone'])) $installerPhone = $uRow['phone'];
                 if (empty($email) && !empty($uRow['email'])) $email = $uRow['email'];
@@ -138,13 +150,23 @@ try {
         $uPhone = $uRow['phone'] ?? '';
         $uDealer = !empty($uRow['dealer_id']) ? $uRow['dealer_id'] : $dealer_code;
 
-        // Auto-sync into dealer_data
+        // Auto-sync into dealer_data safely
         $uEscCode = $conn->real_escape_string($uDealer);
         $uEscName = $conn->real_escape_string($uName);
         $uEscPhone = $conn->real_escape_string($uPhone);
-        $conn->query("INSERT INTO dealer_data (dealer_code, phone, name, company_name, support_phone) 
-                      VALUES ('$uEscCode', '$uEscPhone', '$uEscName', '$uEscName', '$uEscPhone') 
-                      ON DUPLICATE KEY UPDATE name = VALUES(name), company_name = VALUES(company_name)");
+        
+        $hasCompanyCol = in_array('company_name', $existingCols);
+        $hasSupportCol = in_array('support_phone', $existingCols);
+
+        if ($hasCompanyCol && $hasSupportCol) {
+            $conn->query("INSERT INTO dealer_data (dealer_code, phone, name, company_name, support_phone) 
+                          VALUES ('$uEscCode', '$uEscPhone', '$uEscName', '$uEscName', '$uEscPhone') 
+                          ON DUPLICATE KEY UPDATE name = VALUES(name), company_name = VALUES(company_name)");
+        } else {
+            $conn->query("INSERT INTO dealer_data (dealer_code, phone, name) 
+                          VALUES ('$uEscCode', '$uEscPhone', '$uEscName') 
+                          ON DUPLICATE KEY UPDATE name = VALUES(name)");
+        }
 
         echo json_encode([
             "status"          => "success",

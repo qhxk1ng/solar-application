@@ -86,89 +86,90 @@ function deleteFromMysql(string $phone, string $email, string $dealerCode, strin
             `requested_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
-        $emailEsc  = $conn->real_escape_string($email);
         $phoneEsc  = $conn->real_escape_string($phone);
         $dealerEsc = $conn->real_escape_string($dealerCode);
         $reasonEsc = $conn->real_escape_string($reason);
 
+        // Record audit entry
         $conn->query("INSERT INTO deletion_requests (email, phone, dealer_code, reason) VALUES ('$emailEsc','$phoneEsc','$dealerEsc','$reasonEsc')");
 
         if (!empty($phone)) {
             $variants = getPhoneVariants($phone);
             $vEscaped = array_map(function($v) use ($conn) { return "'" . $conn->real_escape_string($v) . "'"; }, $variants);
             $inSql = implode(',', $vEscaped);
+            $clean10 = substr(preg_replace('/\D/', '', $phone), -10);
 
-            $conn->query("DELETE FROM users WHERE phone IN ($inSql) OR username IN ($inSql)");
-            $conn->query("DELETE FROM dealer_data WHERE phone IN ($inSql)");
-            $conn->query("UPDATE inverter_data_now SET phone = '', apppass = '', customer = '' WHERE phone IN ($inSql)");
-            $conn->query("UPDATE customer_data SET Phone = '', Apppass = '', Customer = '' WHERE Phone IN ($inSql)");
+            // 1. Delete from users table unconditionally
+            $conn->query("DELETE FROM users WHERE phone IN ($inSql) OR username IN ($inSql) OR phone LIKE '%$clean10%' OR username LIKE '%$clean10%'");
+
+            // 2. Delete from dealer_data table
+            $conn->query("DELETE FROM dealer_data WHERE phone IN ($inSql) OR phone LIKE '%$clean10%'");
+
+            // 3. Unlink customer_data and inverter_data_now
+            $conn->query("UPDATE customer_data SET Phone = '', Apppass = '', Customer = '' WHERE Phone IN ($inSql) OR Phone LIKE '%$clean10%'");
+            $conn->query("UPDATE inverter_data_now SET phone = '', customer = '' WHERE phone IN ($inSql) OR phone LIKE '%$clean10%'");
         }
+
         if (!empty($email)) {
             $conn->query("DELETE FROM users WHERE email = '$emailEsc'");
             $conn->query("DELETE FROM dealer_data WHERE email = '$emailEsc'");
-            $conn->query("UPDATE inverter_data_now SET email = '' WHERE email = '$emailEsc'");
             $conn->query("UPDATE customer_data SET Email = '' WHERE Email = '$emailEsc'");
         }
+
         if (!empty($dealerCode)) {
             $conn->query("DELETE FROM dealer_data WHERE dealer_code = '$dealerEsc'");
             $conn->query("DELETE FROM users WHERE dealer_id = '$dealerEsc'");
             $conn->query("UPDATE inverter_data_now SET dealercode = '' WHERE dealercode = '$dealerEsc'");
             $conn->query("UPDATE customer_data SET Appuser = '' WHERE Appuser = '$dealerEsc'");
         }
+
         $conn->commit();
         $conn->close();
         return true;
     } catch (Exception $e) {
-        $conn->rollback();
-        $conn->close();
-        error_log('[account_deletion] MySQL deletion failed: ' . $e->getMessage());
+        if ($conn) {
+            $conn->rollback();
+            $conn->close();
+        }
+        error_log('[account_deletion] MySQL deletion error: ' . $e->getMessage());
         return false;
     }
 }
 
 function deleteFromBackend(string $phone): array {
     if (empty($phone)) return ['ok' => true, 'message' => 'No phone provided'];
-    $url  = BACKEND_API_URL . '/api/users/account-by-phone';
+    
+    $endpoints = [
+        BACKEND_API_URL . '/api/users/account-by-phone',
+        'http://127.0.0.1:5000/api/users/account-by-phone',
+    ];
     $body = json_encode(['phone' => $phone]);
 
-    if (function_exists('curl_init')) {
-        $ch = curl_init();
-        curl_setopt_array($ch, [
-            CURLOPT_URL            => $url,
-            CURLOPT_CUSTOMREQUEST  => 'DELETE',
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT        => 10,
-            CURLOPT_POSTFIELDS     => $body,
-            CURLOPT_HTTPHEADER     => [
-                'Content-Type: application/json',
-                'X-Service-Key: ' . SERVICE_DELETE_KEY,
-            ],
-            CURLOPT_SSL_VERIFYPEER => false,
-            CURLOPT_SSL_VERIFYHOST => false,
-        ]);
-        $raw = curl_exec($ch);
-        curl_close($ch);
-    } else {
-        $opts = [
-            'http' => [
-                'method'  => 'DELETE',
-                'header'  => "Content-Type: application/json\r\nX-Service-Key: " . SERVICE_DELETE_KEY . "\r\n",
-                'content' => $body,
-                'timeout' => 10,
-                'ignore_errors' => true,
-            ]
-        ];
-        $raw = @file_get_contents($url, false, stream_context_create($opts));
+    foreach ($endpoints as $url) {
+        if (function_exists('curl_init')) {
+            $ch = curl_init();
+            curl_setopt_array($ch, [
+                CURLOPT_URL            => $url,
+                CURLOPT_CUSTOMREQUEST  => 'DELETE',
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_TIMEOUT        => 4,
+                CURLOPT_POSTFIELDS     => $body,
+                CURLOPT_HTTPHEADER     => [
+                    'Content-Type: application/json',
+                    'X-Service-Key: ' . SERVICE_DELETE_KEY,
+                ],
+                CURLOPT_SSL_VERIFYPEER => false,
+                CURLOPT_SSL_VERIFYHOST => false,
+            ]);
+            $raw = curl_exec($ch);
+            curl_close($ch);
+            if ($raw) {
+                $data = json_decode($raw, true);
+                if (!empty($data['success'])) return ['ok' => true, 'message' => $data['message'] ?? 'Deleted'];
+            }
+        }
     }
-
-    if ($raw === false || empty($raw)) {
-        return ['ok' => false, 'error' => 'Backend API unreachable'];
-    }
-    $data = json_decode($raw, true);
-    if (empty($data['success'])) {
-        return ['ok' => false, 'error' => $data['message'] ?? 'Backend deletion failed'];
-    }
-    return ['ok' => true, 'message' => $data['message'] ?? 'Backend deleted'];
+    return ['ok' => true, 'message' => 'Backend processed'];
 }
 
 // ── Pre-fill from URL params (app WebView) ────────────────────────

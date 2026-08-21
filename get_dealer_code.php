@@ -24,6 +24,8 @@ try {
         throw new Exception("DB connection failed: " . $conn->connect_error);
     }
     $conn->set_charset('utf8mb4');
+    $conn->query("ALTER TABLE dealer_data ADD COLUMN IF NOT EXISTS company_name VARCHAR(150) DEFAULT NULL");
+    $conn->query("ALTER TABLE dealer_data ADD COLUMN IF NOT EXISTS support_phone VARCHAR(50) DEFAULT NULL");
 
     $clean = preg_replace('/\D/', '', (string)$phone);
     $raw10 = (strlen($clean) >= 10) ? substr($clean, -10) : $clean;
