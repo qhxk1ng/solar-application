@@ -13,7 +13,7 @@ error_reporting(0);
 ini_set('display_errors', 0);
 
 try {
-    $phone = isset($_REQUEST['phone']) ? preg_replace('/[^0-9+]/', '', (string)$_REQUEST['phone']) : null;
+    $phone = isset($_REQUEST['phone']) ? trim((string)$_REQUEST['phone']) : null;
     
     if (empty($phone)) {
         throw new Exception("Phone number is required");
@@ -29,6 +29,7 @@ try {
     $raw10 = (strlen($clean) >= 10) ? substr($clean, -10) : $clean;
     $variants = array_values(array_unique([
         (string)$phone,
+        $clean,
         $raw10,
         '+91' . $raw10,
         '91' . $raw10,
@@ -37,6 +38,7 @@ try {
 
     $vEscaped = array_map(function($v) use ($conn) { return "'" . $conn->real_escape_string($v) . "'"; }, $variants);
     $inSql = implode(',', $vEscaped);
+    $phoneEsc = $conn->real_escape_string($phone);
 
     // Helper to generate unique IDX code
     $chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -54,51 +56,70 @@ try {
         return 'IDX' . strtoupper(substr(md5(uniqid('', true)), 0, 5));
     };
 
-    // 1. Check dealer_data table
-    $res1 = $conn->query("SELECT dealer_code, name, company_name, support_phone FROM dealer_data WHERE phone IN ($inSql) LIMIT 1");
-    if ($res1 && $row1 = $res1->fetch_assoc()) {
-        $code = trim((string)($row1['dealer_code'] ?? ''));
-        // If code is empty or purely numeric (like phone number), replace with a proper IDX code
-        if (empty($code) || preg_match('/^\d+$/', $code) || $code === $raw10 || $code === $phone) {
-            $newCode = $generateCode();
-            $oldCodeEsc = $conn->real_escape_string($code);
-            $conn->query("UPDATE dealer_data SET dealer_code = '$newCode', phone = '$raw10' WHERE phone IN ($inSql)" . (!empty($code) ? " OR dealer_code = '$oldCodeEsc'" : ""));
-            $conn->query("UPDATE users SET dealer_id = '$newCode' WHERE (phone IN ($inSql) OR username IN ($inSql)) AND (role = 'dealer' OR role = 'installer')");
-            $code = $newCode;
+    // 1. Check users table FIRST for stable dealer_id
+    $resUser = $conn->query("SELECT id, username, dealer_id, role, name, phone FROM users WHERE (phone IN ($inSql) OR username IN ($inSql) OR LOWER(TRIM(dealer_id)) = LOWER('$phoneEsc')) AND (role = 'dealer' OR role = 'installer') LIMIT 1");
+    if ($resUser && $userRow = $resUser->fetch_assoc()) {
+        $existingCode = trim((string)($userRow['dealer_id'] ?? ''));
+        $uName = !empty($userRow['name']) ? $userRow['name'] : (!empty($userRow['username']) ? $userRow['username'] : 'Installer');
+        $uPhone = !empty($userRow['phone']) ? $userRow['phone'] : $raw10;
+
+        // If stable code already exists, keep it!
+        if (!empty($existingCode) && !preg_match('/^\d+$/', $existingCode) && $existingCode !== $raw10 && $existingCode !== $phone) {
+            // Ensure dealer_data has the matching row
+            $conn->query("INSERT INTO dealer_data (dealer_code, phone, name, company_name, support_phone) VALUES ('$existingCode', '$raw10', '$uName', '$uName', '$uPhone') ON DUPLICATE KEY UPDATE phone = '$raw10', name = VALUES(name)");
+            echo json_encode([
+                "status" => "success",
+                "dealer_code" => $existingCode,
+                "installer_code" => $existingCode
+            ]);
+            $conn->close();
+            exit;
         }
+
+        // If missing or numeric, generate ONE permanent code and store it
+        $newCode = $generateCode();
+        $conn->query("UPDATE users SET dealer_id = '$newCode' WHERE id = " . (int)$userRow['id']);
+        $conn->query("INSERT INTO dealer_data (dealer_code, phone, name, company_name, support_phone) VALUES ('$newCode', '$raw10', '$uName', '$uName', '$uPhone') ON DUPLICATE KEY UPDATE phone = '$raw10', dealer_code = '$newCode'");
         echo json_encode([
             "status" => "success",
-            "dealer_code" => $code,
-            "installer_code" => $code
+            "dealer_code" => $newCode,
+            "installer_code" => $newCode
         ]);
         $conn->close();
         exit;
     }
 
-    // 2. Check users table for dealer / installer account
-    $res2 = $conn->query("SELECT id, username, dealer_id, role, name FROM users WHERE (phone IN ($inSql) OR username IN ($inSql)) AND (role = 'dealer' OR role = 'installer') LIMIT 1");
-    if ($res2 && $row2 = $res2->fetch_assoc()) {
-        $code = trim((string)($row2['dealer_id'] ?? ''));
-        $uName = $row2['name'] ?? ($row2['username'] ?? 'Installer');
-        if (empty($code) || preg_match('/^\d+$/', $code) || $code === $raw10 || $code === $phone) {
-            $newCode = $generateCode();
-            $conn->query("UPDATE users SET dealer_id = '$newCode' WHERE id = " . (int)$row2['id']);
-            $conn->query("INSERT INTO dealer_data (dealer_code, phone, name, company_name, support_phone) VALUES ('$newCode', '$raw10', '$uName', '$uName', '$raw10') ON DUPLICATE KEY UPDATE phone = '$raw10', dealer_code = '$newCode'");
-            $code = $newCode;
-        } else {
-            // Ensure dealer_data has the row
-            $conn->query("INSERT IGNORE INTO dealer_data (dealer_code, phone, name, company_name, support_phone) VALUES ('$code', '$raw10', '$uName', '$uName', '$raw10')");
+    // 2. Check dealer_data table
+    $resDealer = $conn->query("SELECT dealer_code, name, company_name, support_phone, phone FROM dealer_data WHERE phone IN ($inSql) OR LOWER(TRIM(dealer_code)) = LOWER('$phoneEsc') LIMIT 1");
+    if ($resDealer && $dealerRow = $resDealer->fetch_assoc()) {
+        $code = trim((string)($dealerRow['dealer_code'] ?? ''));
+        $dName = !empty($dealerRow['name']) ? $dealerRow['name'] : 'Installer';
+        $dPhone = !empty($dealerRow['phone']) ? $dealerRow['phone'] : $raw10;
+
+        if (!empty($code) && !preg_match('/^\d+$/', $code) && $code !== $raw10 && $code !== $phone) {
+            echo json_encode([
+                "status" => "success",
+                "dealer_code" => $code,
+                "installer_code" => $code
+            ]);
+            $conn->close();
+            exit;
         }
+
+        $newCode = $generateCode();
+        $oldCodeEsc = $conn->real_escape_string($code);
+        $conn->query("UPDATE dealer_data SET dealer_code = '$newCode', phone = '$raw10' WHERE phone IN ($inSql)" . (!empty($code) ? " OR dealer_code = '$oldCodeEsc'" : ""));
+        $conn->query("UPDATE users SET dealer_id = '$newCode' WHERE (phone IN ($inSql) OR username IN ($inSql)) AND (role = 'dealer' OR role = 'installer')");
         echo json_encode([
             "status" => "success",
-            "dealer_code" => $code,
-            "installer_code" => $code
+            "dealer_code" => $newCode,
+            "installer_code" => $newCode
         ]);
         $conn->close();
         exit;
     }
+
     $conn->close();
-
     throw new Exception("Installer not found for phone: $phone");
     
 } catch (Exception $e) {
