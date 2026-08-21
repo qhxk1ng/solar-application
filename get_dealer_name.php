@@ -31,13 +31,16 @@ try {
     }
     $conn->set_charset('utf8mb4');
 
+    $codeClean = strtoupper(preg_replace('/[^A-Z0-9]/i', '', $dealer_code));
     $codeEsc = $conn->real_escape_string($dealer_code);
+    $cleanEsc = $conn->real_escape_string($codeClean);
 
     // Generate phone variants if code or query looks like a phone number
     $clean = preg_replace('/\D/', '', $dealer_code);
     $raw10 = (strlen($clean) >= 10) ? substr($clean, -10) : $clean;
     $variants = array_values(array_unique([
         (string)$dealer_code,
+        $clean,
         $raw10,
         '+91' . $raw10,
         '91' . $raw10,
@@ -66,7 +69,10 @@ try {
 
     $selectSql = implode(', ', $selectCols);
     $sql = "SELECT $selectSql FROM dealer_data 
-            WHERE LOWER(TRIM(dealer_code)) = LOWER('$codeEsc') OR phone IN ($phoneInSql) 
+            WHERE LOWER(TRIM(dealer_code)) = LOWER('$codeEsc') 
+               OR UPPER(TRIM(dealer_code)) = '$cleanEsc'
+               OR phone IN ($phoneInSql) 
+               OR (support_phone IS NOT NULL AND support_phone IN ($phoneInSql))
             LIMIT 1";
 
     $result = $conn->query($sql);
@@ -81,7 +87,7 @@ try {
 
         // If company_name, phone, or email is empty, look up users table to enrich profile
         if (empty($companyName) || empty($installerPhone) || empty($email)) {
-            $uRes = $conn->query("SELECT username, phone, email FROM users WHERE (LOWER(TRIM(dealer_id)) = LOWER('$codeEsc') OR phone IN ($phoneInSql)) AND (role = 'dealer' OR role = 'installer') LIMIT 1");
+            $uRes = $conn->query("SELECT username, phone, email FROM users WHERE (LOWER(TRIM(dealer_id)) = LOWER('$codeEsc') OR UPPER(TRIM(dealer_id)) = '$cleanEsc' OR phone IN ($phoneInSql)) AND (role = 'dealer' OR role = 'installer') LIMIT 1");
             if ($uRes && $uRow = $uRes->fetch_assoc()) {
                 if (empty($companyName) && !empty($uRow['username'])) $companyName = $uRow['username'];
                 if (empty($installerPhone) && !empty($uRow['phone'])) $installerPhone = $uRow['phone'];
@@ -123,14 +129,23 @@ try {
     }
 
     // 2. Fallback: Check users table for dealer / installer account
-    $userSql = "SELECT id, username, phone, email, dealer_id FROM users 
-                WHERE (LOWER(TRIM(dealer_id)) = LOWER('$codeEsc') OR LOWER(TRIM(username)) = LOWER('$codeEsc') OR phone IN ($phoneInSql)) 
+    $userSql = "SELECT id, username, phone, email, dealer_id, name FROM users 
+                WHERE (LOWER(TRIM(dealer_id)) = LOWER('$codeEsc') OR UPPER(TRIM(dealer_id)) = '$cleanEsc' OR LOWER(TRIM(username)) = LOWER('$codeEsc') OR phone IN ($phoneInSql)) 
                 AND (role = 'dealer' OR role = 'installer' OR (dealer_id IS NOT NULL AND dealer_id != '')) LIMIT 1";
     $userRes = $conn->query($userSql);
     if ($userRes && $uRow = $userRes->fetch_assoc()) {
-        $uName = $uRow['username'] ?? 'Solar Installer';
+        $uName = !empty($uRow['name']) ? $uRow['name'] : (!empty($uRow['username']) ? $uRow['username'] : 'Solar Installer');
         $uPhone = $uRow['phone'] ?? '';
-        $uDealer = !empty($uRow['dealer_id']) ? $uRow['dealer_id'] : $codeEsc;
+        $uDealer = !empty($uRow['dealer_id']) ? $uRow['dealer_id'] : $dealer_code;
+
+        // Auto-sync into dealer_data
+        $uEscCode = $conn->real_escape_string($uDealer);
+        $uEscName = $conn->real_escape_string($uName);
+        $uEscPhone = $conn->real_escape_string($uPhone);
+        $conn->query("INSERT INTO dealer_data (dealer_code, phone, name, company_name, support_phone) 
+                      VALUES ('$uEscCode', '$uEscPhone', '$uEscName', '$uEscName', '$uEscPhone') 
+                      ON DUPLICATE KEY UPDATE name = VALUES(name), company_name = VALUES(company_name)");
+
         echo json_encode([
             "status"          => "success",
             "dealer_code"     => $uDealer,
