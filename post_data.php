@@ -338,61 +338,60 @@ if (!isset($dataArray['Appuser']) && isset($dataArray['Serial'])) {
 
 // =================== Update customer_data table ===================
 if (isset($dataArray['Serial'])) {
-    $fields = [
-        'Customer', 'Today', 'Month', 'Year', 'Total', 'Fault', 'Va', 'Ia', 'Ip', 'Vp', 'f', 'T', 'P',
+    $serial = $conn->real_escape_string($dataArray['Serial']);
+
+    // Telemetry & Technical operational fields (safe to update from microcontroller)
+    $telemetryFields = [
+        'Today', 'Month', 'Year', 'Total', 'Fault', 'Va', 'Ia', 'Ip', 'Vp', 'f', 'T', 'P',
         'Time', 'Date', 'Packet', 'model', 'phase', 'string', 'ManfDate', 'InstDate',
         'mainslowcut', 'mainshighcut', 'fhighcut', 'flowcut', 'islanddelay', 'restartdelay',
-        'Addrl1', 'Addrl2', 'City', 'District', 'State', 'PIN', 'Phone', 'Email', 'Appuser',
-        'Apppass', 'Protocol', 'Host', 'File'
+        'Protocol', 'Host', 'File'
     ];
-
-    $serial = $conn->real_escape_string($dataArray['Serial']);
 
     $columns = ['Serial'];
     $values = ["'$serial'"];
     $setClauses = [];
-/*
-    foreach ($fields as $field) {
+
+    foreach ($telemetryFields as $field) {
         if (isset($dataArray[$field])) {
-            $escapedValue = "'" . $conn->real_escape_string($dataArray[$field]) . "'";
+            $val = $dataArray[$field];
+            if ($field === 'Date' && preg_match('/^\d{2}\/\d{2}\/\d{2}$/', $val)) {
+                [$dd, $mm, $yy] = explode('/', $val);
+                $yyyy = intval($yy) < 50 ? "20$yy" : "19$yy";
+                $val = "$yyyy-$mm-$dd";
+            }
+            $esc = "'" . $conn->real_escape_string($val) . "'";
             $columns[] = "`$field`";
-            $values[] = $escapedValue;
-            $setClauses[] = "`$field` = $escapedValue";
+            $values[] = $esc;
+            $setClauses[] = "`$field` = $esc";
         }
     }
-*/
-//===========================
-    foreach ($fields as $field) {
-        if (isset($dataArray[$field])) {
-            $value = $dataArray[$field];
-    
-            // Suppress credentials for deleted accounts
-            if (($field === 'Phone' || $field === 'Apppass' || $field === 'Customer') && !empty($dataArray['Phone'])) {
-                $cleanP = substr(preg_replace('/\D/', '', (string)$dataArray['Phone']), -10);
-                if (!empty($cleanP)) {
-                    $chkP = $conn->query("SELECT id FROM deletion_requests WHERE phone LIKE '%$cleanP%' LIMIT 1");
-                    if ($chkP && $chkP->num_rows > 0) {
-                        $value = '';
+
+    // Check existing server-side customer ownership
+    $checkOwner = $conn->query("SELECT Phone, Customer, Appuser, Email, Addrl1, City, State FROM customer_data WHERE Serial = '$serial' LIMIT 1");
+    $hasExistingRow = ($checkOwner && $checkOwner->num_rows > 0);
+    $existingRow = $hasExistingRow ? $checkOwner->fetch_assoc() : null;
+
+    // If no row exists in customer_data, populate initial metadata if not deleted
+    if (!$hasExistingRow) {
+        $ownerFields = ['Customer', 'Addrl1', 'Addrl2', 'City', 'District', 'State', 'PIN', 'Phone', 'Email', 'Appuser'];
+        foreach ($ownerFields as $of) {
+            if (isset($dataArray[$of]) && trim((string)$dataArray[$of]) !== '') {
+                $val = trim((string)$dataArray[$of]);
+                // Suppress if phone matches deletion_requests
+                if ($of === 'Phone') {
+                    $cleanP = substr(preg_replace('/\D/', '', $val), -10);
+                    if (!empty($cleanP)) {
+                        $chkDel = $conn->query("SELECT id FROM deletion_requests WHERE phone LIKE '%$cleanP%' LIMIT 1");
+                        if ($chkDel && $chkDel->num_rows > 0) continue;
                     }
                 }
+                $esc = "'" . $conn->real_escape_string($val) . "'";
+                $columns[] = "`$of`";
+                $values[] = $esc;
             }
-
-            // Convert only the 'Date' field from dd/mm/yy to yyyy-mm-dd
-            if ($field === 'Date' && preg_match('/^\d{2}\/\d{2}\/\d{2}$/', $value)) {
-                [$dd, $mm, $yy] = explode('/', $value);
-                $yyyy = intval($yy) < 50 ? "20$yy" : "19$yy";  // Convert to full year
-                $value = "$yyyy-$mm-$dd";
-            }
-    
-            $escapedValue = "'" . $conn->real_escape_string($value) . "'";
-            $columns[] = "`$field`";
-            $values[] = $escapedValue;
-            $setClauses[] = "`$field` = $escapedValue";
         }
     }
-
-
-//=====================
 
     if (!empty($setClauses)) {
         $updateCustomerSQL = "
@@ -407,22 +406,24 @@ if (isset($dataArray['Serial'])) {
 
     // ── SYNC TO inverter_data_now TABLE (Used by Mobile App & API) ──
     $pSerial   = $serial;
-    $pCustomer = isset($dataArray['Customer']) ? "'" . $conn->real_escape_string($dataArray['Customer']) . "'" : "NULL";
-    $pModel    = isset($dataArray['model'])    ? "'" . $conn->real_escape_string($dataArray['model']) . "'"    : "NULL";
-    $pPower    = isset($dataArray['P'])        ? floatval($dataArray['P'])     : "NULL";
-    $pToday    = isset($dataArray['Today'])    ? floatval($dataArray['Today']) : "NULL";
-    $pMonth    = isset($dataArray['Month'])    ? floatval($dataArray['Month']) : "NULL";
-    $pYear     = isset($dataArray['Year'])     ? floatval($dataArray['Year'])  : "NULL";
-    $pTotal    = isset($dataArray['Total'])    ? floatval($dataArray['Total']) : "NULL";
-    $pFault    = isset($dataArray['Fault'])    ? "'" . $conn->real_escape_string($dataArray['Fault']) . "'" : "NULL";
-    $pVa       = isset($dataArray['Va'])       ? floatval($dataArray['Va'])    : "NULL";
-    $pIa       = isset($dataArray['Ia'])       ? floatval($dataArray['Ia'])    : "NULL";
-    $pVp       = isset($dataArray['Vp'])       ? floatval($dataArray['Vp'])    : "NULL";
-    $pIp       = isset($dataArray['Ip'])       ? floatval($dataArray['Ip'])    : "NULL";
-    $pFreq     = isset($dataArray['f'])        ? floatval($dataArray['f'])     : "NULL";
-    $pTemp     = isset($dataArray['T'])        ? floatval($dataArray['T'])     : "NULL";
-    $pPhone    = isset($dataArray['Phone'])    ? "'" . $conn->real_escape_string($dataArray['Phone']) . "'"    : "NULL";
-    $pDealer   = isset($dataArray['Appuser'])  ? "'" . $conn->real_escape_string($dataArray['Appuser']) . "'"  : "NULL";
+    $pModel    = isset($dataArray['model']) ? "'" . $conn->real_escape_string($dataArray['model']) . "'" : "NULL";
+    $pPower    = isset($dataArray['P'])     ? floatval($dataArray['P'])     : "NULL";
+    $pToday    = isset($dataArray['Today']) ? floatval($dataArray['Today']) : "NULL";
+    $pMonth    = isset($dataArray['Month']) ? floatval($dataArray['Month']) : "NULL";
+    $pYear     = isset($dataArray['Year'])  ? floatval($dataArray['Year'])  : "NULL";
+    $pTotal    = isset($dataArray['Total']) ? floatval($dataArray['Total']) : "NULL";
+    $pFault    = isset($dataArray['Fault']) ? "'" . $conn->real_escape_string($dataArray['Fault']) . "'" : "NULL";
+    $pVa       = isset($dataArray['Va'])    ? floatval($dataArray['Va'])    : "NULL";
+    $pIa       = isset($dataArray['Ia'])    ? floatval($dataArray['Ia'])    : "NULL";
+    $pVp       = isset($dataArray['Vp'])    ? floatval($dataArray['Vp'])    : "NULL";
+    $pIp       = isset($dataArray['Ip'])    ? floatval($dataArray['Ip'])    : "NULL";
+    $pFreq     = isset($dataArray['f'])     ? floatval($dataArray['f'])     : "NULL";
+    $pTemp     = isset($dataArray['T'])     ? floatval($dataArray['T'])     : "NULL";
+
+    // Inherit Phone, Customer, Dealer from customer_data (server-authoritative)
+    $srvPhone  = !empty($existingRow['Phone']) ? "'" . $conn->real_escape_string($existingRow['Phone']) . "'" : "NULL";
+    $srvCust   = !empty($existingRow['Customer']) ? "'" . $conn->real_escape_string($existingRow['Customer']) . "'" : "NULL";
+    $srvDealer = !empty($existingRow['Appuser']) ? "'" . $conn->real_escape_string($existingRow['Appuser']) . "'" : "NULL";
 
     date_default_timezone_set('Asia/Kolkata');
     $pDate     = isset($dataArray['Date']) ? "'" . $conn->real_escape_string($dataArray['Date']) . "'" : "'" . date('Y-m-d') . "'";
@@ -430,7 +431,7 @@ if (isset($dataArray['Serial'])) {
 
     $sqlNowSync = "
         INSERT INTO inverter_data_now (serial, customer, model, power, today, month, year, total, fault, time, date, phone, dealercode, vgrid, igrid, vpanel, ipanel, freq, temp)
-        VALUES ('$pSerial', $pCustomer, $pModel, $pPower, $pToday, $pMonth, $pYear, $pTotal, $pFault, $pTime, $pDate, $pPhone, $pDealer, $pVa, $pIa, $pVp, $pIp, $pFreq, $pTemp)
+        VALUES ('$pSerial', $srvCust, $pModel, $pPower, $pToday, $pMonth, $pYear, $pTotal, $pFault, $pTime, $pDate, $srvPhone, $srvDealer, $pVa, $pIa, $pVp, $pIp, $pFreq, $pTemp)
         ON DUPLICATE KEY UPDATE 
             power = IF($pPower IS NOT NULL, $pPower, power),
             today = IF($pToday IS NOT NULL, $pToday, today),
