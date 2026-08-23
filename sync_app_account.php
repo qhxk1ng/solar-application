@@ -87,16 +87,49 @@ if (!empty($password)) {
     ]));
     $inSql = implode(',', $vEsc);
 
-    $result = $conn->query("SELECT id FROM users WHERE phone IN ($inSql) OR username IN ($inSql) LIMIT 1");
+    // Auto-migrate columns
+    $conn->query("ALTER TABLE dealer_data ADD COLUMN IF NOT EXISTS company_name VARCHAR(150) DEFAULT NULL");
+    $conn->query("ALTER TABLE dealer_data ADD COLUMN IF NOT EXISTS support_phone VARCHAR(50) DEFAULT NULL");
+
+    $result = $conn->query("SELECT id, dealer_id FROM users WHERE phone IN ($inSql) OR username IN ($inSql) LIMIT 1");
+    $dealerCode = trim((string)($_POST['dealer_code'] ?? $_GET['dealer_code'] ?? ''));
 
     if ($result && $result->num_rows > 0) {
         $row = $result->fetch_assoc();
         $userId = (int) $row['id'];
-        $updateSql = "UPDATE users SET username = '$usernameEsc', password = '$hashEsc', email = '$emailEsc', role = '$roleEsc', phone = '$phoneEsc', is_verified = 1 WHERE id = $userId";
+        if (empty($dealerCode) && !empty($row['dealer_id'])) {
+            $dealerCode = $row['dealer_id'];
+        }
+        if (($role === 'installer' || $role === 'dealer') && (empty($dealerCode) || preg_match('/^\d+$/', $dealerCode))) {
+            $dealerCode = 'IDX' . strtoupper(substr(md5($phone), 0, 5));
+        }
+
+        $dEsc = $conn->real_escape_string($dealerCode);
+        $updateSql = "UPDATE users SET username = '$usernameEsc', password = '$hashEsc', email = '$emailEsc', role = '$roleEsc', phone = '$phoneEsc', dealer_id = '$dEsc', is_verified = 1 WHERE id = $userId";
         $conn->query($updateSql);
     } else {
-        $insertSql = "INSERT INTO users (username, password, email, role, dealer_id, phone, is_verified) VALUES ('$usernameEsc', '$hashEsc', '$emailEsc', '$roleEsc', '', '$phoneEsc', 1)";
+        if (($role === 'installer' || $role === 'dealer') && (empty($dealerCode) || preg_match('/^\d+$/', $dealerCode))) {
+            $dealerCode = 'IDX' . strtoupper(substr(md5($phone), 0, 5));
+        }
+        $dEsc = $conn->real_escape_string($dealerCode);
+        $insertSql = "INSERT INTO users (username, password, email, role, dealer_id, phone, is_verified) VALUES ('$usernameEsc', '$hashEsc', '$emailEsc', '$roleEsc', '$dEsc', '$phoneEsc', 1)";
         $conn->query($insertSql);
+    }
+
+    // If role is installer/dealer, ensure row exists in dealer_data
+    if ($role === 'installer' || $role === 'dealer') {
+        $dEsc = $conn->real_escape_string($dealerCode);
+        $compName = !empty($name) ? $conn->real_escape_string($name) : $phoneEsc;
+        $suppPhone = !empty($phoneEsc) ? $phoneEsc : '';
+        $insDealerSql = "INSERT INTO dealer_data (dealer_code, phone, name, company_name, support_phone, password, email)
+                         VALUES ('$dEsc', '$phoneEsc', '$usernameEsc', '$compName', '$suppPhone', '$hashEsc', '$emailEsc')
+                         ON DUPLICATE KEY UPDATE 
+                            name = VALUES(name), 
+                            company_name = VALUES(company_name), 
+                            support_phone = VALUES(support_phone),
+                            password = VALUES(password),
+                            email = VALUES(email)";
+        $conn->query($insDealerSql);
     }
 } else if (!empty($name)) {
     // If name is passed without password update (e.g. rename plant from dashboard), update users username
