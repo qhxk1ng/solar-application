@@ -141,18 +141,19 @@ if ($res && $row = $res->fetch_assoc()) {
     }
 }
 
-// ── 5. Customer Cross-App Login: Check Index Care (Support Backend) ───
-// Allows a Customer with the same phone number from Index Care to log in
-// Password reset remains completely separate for each app.
+// ── 5. Cross-App Login: Check Cloud Backend ───────────────────────
+// Allows accounts from Index Care / Support Backend to seamlessly log in
+// and auto-provisions them into MySQL.
 try {
+    $e164Phone = '+91' . $raw10;
     $ch = curl_init('https://api.indexinformatics.in/api/auth/login');
-    $payload = json_encode(['phoneNumber' => $raw10, 'password' => $password]);
+    $payload = json_encode(['phoneNumber' => $e164Phone, 'password' => $password]);
     curl_setopt_array($ch, [
         CURLOPT_POST           => true,
         CURLOPT_POSTFIELDS     => $payload,
         CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
         CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_TIMEOUT        => 3,
+        CURLOPT_TIMEOUT        => 4,
         CURLOPT_SSL_VERIFYPEER => false,
     ]);
     $careResp = curl_exec($ch);
@@ -162,31 +163,57 @@ try {
         $careData = json_decode($careResp, true);
         if (($careData['success'] ?? false) === true) {
             $userObj = $careData['data']['user'] ?? $careData['user'] ?? [];
-            $role    = strtolower($userObj['activeRole'] ?? $userObj['role'] ?? 'customer');
-            
-            // Only permit customer accounts for cross-app login
-            if ($role === 'customer' || $role === 'user') {
-                $custName = $conn->real_escape_string($userObj['name'] ?? $raw10);
-                $custPhone = $conn->real_escape_string($raw10);
-                $hashedPwd = $conn->real_escape_string(password_hash($password, PASSWORD_BCRYPT));
-                $emailVal = $conn->real_escape_string($userObj['email'] ?? '');
+            $rolesList = is_array($userObj['roles'] ?? null) ? $userObj['roles'] : [];
+            $rawRole = strtolower($userObj['activeRole'] ?? $userObj['role'] ?? ($rolesList[0] ?? 'customer'));
 
-                // Auto-provision customer in Solar MySQL
+            $isInstaller = ($rawRole === 'installer' || $rawRole === 'dealer' || in_array('INSTALLER', $rolesList));
+            $role = $isInstaller ? 'installer' : 'customer';
+
+            $userName  = $conn->real_escape_string($userObj['name'] ?? $raw10);
+            $userPhone = $conn->real_escape_string($raw10);
+            $hashedPwd = $conn->real_escape_string(password_hash($password, PASSWORD_BCRYPT));
+            $emailVal  = $conn->real_escape_string($userObj['email'] ?? '');
+
+            $dealerCode = '';
+            if ($isInstaller) {
+                // Check if existing dealer code
+                $dRes = $conn->query("SELECT dealer_code FROM dealer_data WHERE phone = '$userPhone' LIMIT 1");
+                if ($dRes && $dRow = $dRes->fetch_assoc()) {
+                    $dealerCode = $dRow['dealer_code'];
+                }
+                if (empty($dealerCode)) {
+                    $chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+                    $newCode = 'IDX';
+                    for ($i = 0; $i < 5; $i++) $newCode .= $chars[random_int(0, strlen($chars)-1)];
+                    $dealerCode = $newCode;
+                }
+                $dcEsc = $conn->real_escape_string($dealerCode);
+
+                // Auto-create in users and dealer_data
+                $conn->query("INSERT INTO users (username, phone, email, password, role, dealer_id, is_verified)
+                              VALUES ('$userName', '$userPhone', '$emailVal', '$hashedPwd', 'installer', '$dcEsc', 1)
+                              ON DUPLICATE KEY UPDATE password = '$hashedPwd', role = 'installer', dealer_id = '$dcEsc'");
+
+                $conn->query("INSERT INTO dealer_data (dealer_code, phone, name, company_name, support_phone, password, email)
+                              VALUES ('$dcEsc', '$userPhone', '$userName', '$userName', '$userPhone', '$hashedPwd', '$emailVal')
+                              ON DUPLICATE KEY UPDATE password = '$hashedPwd', name = '$userName'");
+            } else {
+                // Auto-create customer in users
                 $conn->query("INSERT INTO users (username, phone, email, password, role, is_verified)
-                              VALUES ('$custName', '$custPhone', '$emailVal', '$hashedPwd', 'customer', 1)
+                              VALUES ('$userName', '$userPhone', '$emailVal', '$hashedPwd', 'customer', 1)
                               ON DUPLICATE KEY UPDATE password = '$hashedPwd'");
-
-                $conn->close();
-                echo json_encode([
-                    'success'     => true,
-                    'role'        => 'customer',
-                    'name'        => $userObj['name'] ?? $raw10,
-                    'phone'       => $raw10,
-                    'dealer_code' => '',
-                    'message'     => 'Login successful via Index Care account',
-                ]);
-                exit;
             }
+
+            $conn->close();
+            echo json_encode([
+                'success'     => true,
+                'role'        => $role,
+                'name'        => $userObj['name'] ?? $raw10,
+                'phone'       => $raw10,
+                'dealer_code' => $dealerCode,
+                'message'     => 'Login successful',
+            ]);
+            exit;
         }
     }
 } catch (Exception $e) {
