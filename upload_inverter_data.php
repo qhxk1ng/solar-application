@@ -101,69 +101,31 @@ $user_name      = !empty($data[0]['customer']) ? $mysqli->real_escape_string($da
 $user_email     = !empty($data[0]['email'])    ? $mysqli->real_escape_string($data[0]['email'])    : null;
 $serial_number  = !empty($data[0]['serial'])   ? $mysqli->real_escape_string($data[0]['serial'])   : null;
 
-// Create or update user if serial number is provided
+// Pure Serial-Number Binding: Map telemetry strictly by Serial Number
 if ($serial_number) {
-    // STEP 1: Check if device (serial) is already registered
-    $check_serial_sql = "SELECT id, phone, password FROM users WHERE serial = '$serial_number' LIMIT 1";
-    $serial_result = $mysqli->query($check_serial_sql);
+    // 1. Look up registered owner in customer_data
+    $owner_sql = "SELECT Phone, Customer, Appuser FROM customer_data WHERE Serial = '$serial_number' LIMIT 1";
+    $owner_res = $mysqli->query($owner_sql);
     
-    if ($serial_result && $serial_result->num_rows > 0) {
-        // Device already registered - INTERCEPT microcontroller data
-        $existing_user = $serial_result->fetch_assoc();
-        $registered_phone = $existing_user['phone'];
-        $registered_password = $existing_user['password'];
-        
-        error_log("[Account Interception] Serial $serial_number already registered to phone $registered_phone. Using registered phone instead of microcontroller phone $user_phone");
-        
-        // Use the REGISTERED phone and password
-        $user_phone = $registered_phone;
-        $user_password = $registered_password;
-        
-        // Update $data[0] so inverter_data_now table gets the registered phone number
-        $data[0]['phone'] = $registered_phone;
-        if (!empty($registered_password)) {
-            $data[0]['apppass'] = $registered_password;
+    if ($owner_res && $owner_res->num_rows > 0) {
+        $owner_row = $owner_res->fetch_assoc();
+        $user_phone = $owner_row['Phone'];
+        $data[0]['phone'] = $owner_row['Phone'];
+        if (!empty($owner_row['Customer'])) {
+            $data[0]['customer'] = $owner_row['Customer'];
         }
-        
-        // Update non-sensitive fields
-        $update_parts = [];
-        if ($user_email) $update_parts[] = "email = '$user_email'";
-        if ($user_name)  $update_parts[] = "username = '" . substr($user_name, 0, 15) . "'";
-        
-        if (!empty($update_parts)) {
-            $update_user_sql = "UPDATE users SET " . implode(", ", $update_parts) . " WHERE serial = '$serial_number'";
-            $mysqli->query($update_user_sql);
+        if (!empty($owner_row['Appuser'])) {
+            $data[0]['dealercode'] = $owner_row['Appuser'];
         }
-    } else if ($user_phone && $user_password) {
-        $cleanPhone10 = substr(preg_replace('/\D/', '', $user_phone), -10);
-        $check_del = $mysqli->query("SELECT id FROM deletion_requests WHERE phone LIKE '%$cleanPhone10%' LIMIT 1");
-        if ($check_del && $check_del->num_rows > 0) {
-            error_log("[Account Creation Suppressed] Phone $user_phone requested account deletion. Skipping auto-creation.");
-        } else {
-            // Device NOT registered yet - create new account with microcontroller's data
-            $username = $user_name ? substr($user_name, 0, 15) : substr($user_phone, 0, 15);
-            
-            $create_user_sql = "INSERT INTO users (username, password, serial, email, phone, role, is_verified) 
-                               VALUES ('$username', '$user_password', '$serial_number', '$user_email', '$user_phone', 'customer', 1)";
-        
-            if ($mysqli->query($create_user_sql)) {
-                error_log("[New Account] Created account for serial $serial_number with phone $user_phone");
-                
-                // Sync to Support app backend if helper exists
-                if (file_exists(__DIR__ . '/microcontroller_sync.php')) {
-                    require_once __DIR__ . '/microcontroller_sync.php';
-                    if (function_exists('processAccountSyncOnDataUpload')) {
-                        processAccountSyncOnDataUpload(
-                            $user_phone,
-                            $user_password,
-                            $user_name,
-                            $user_email,
-                            $serial_number
-                        );
-                    }
-                }
-            } else {
-                error_log("Failed to create user: " . $mysqli->error);
+    } else {
+        // 2. Fallback: Check users table for linked serial
+        $user_check = $mysqli->query("SELECT phone, username, dealer_id FROM users WHERE serial = '$serial_number' LIMIT 1");
+        if ($user_check && $user_check->num_rows > 0) {
+            $u_row = $user_check->fetch_assoc();
+            $user_phone = $u_row['phone'];
+            $data[0]['phone'] = $u_row['phone'];
+            if (!empty($u_row['dealer_id'])) {
+                $data[0]['dealercode'] = $u_row['dealer_id'];
             }
         }
     }
