@@ -28,9 +28,10 @@ if (empty($phone) || empty($password)) {
     exit;
 }
 
-$conn = new mysqli('192.168.1.10', 'admin', 'zeroday3259', 'dbsolar');
+@mysqli_report(MYSQLI_REPORT_OFF);
+$conn = @new mysqli('192.168.1.10', 'admin', 'zeroday3259', 'dbsolar');
 if ($conn->connect_error) {
-    echo json_encode(['success' => false, 'message' => 'Database connection failed']);
+    echo json_encode(['success' => false, 'message' => 'Database connection failed: ' . $conn->connect_error]);
     exit;
 }
 $conn->set_charset('utf8mb4');

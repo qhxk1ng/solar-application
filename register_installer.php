@@ -24,11 +24,12 @@ if ($conn->connect_error) {
     echo json_encode(['success' => false, 'message' => 'Database connection failed']);
     exit;
 }
+@mysqli_report(MYSQLI_REPORT_OFF);
 $conn->set_charset('utf8mb4');
 
-// Ensure extra dealer columns exist
-$conn->query("ALTER TABLE dealer_data ADD COLUMN IF NOT EXISTS company_name VARCHAR(150) DEFAULT NULL");
-$conn->query("ALTER TABLE dealer_data ADD COLUMN IF NOT EXISTS support_phone VARCHAR(50) DEFAULT NULL");
+// Ensure extra dealer columns exist safely
+@$conn->query("ALTER TABLE `dealer_data` ADD COLUMN `company_name` VARCHAR(150) DEFAULT NULL");
+@$conn->query("ALTER TABLE `dealer_data` ADD COLUMN `support_phone` VARCHAR(50) DEFAULT NULL");
 
 // ---------- Input ----------
 $phone        = trim($_POST['phone']         ?? ''); // Registration / Login phone number

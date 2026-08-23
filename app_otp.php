@@ -39,9 +39,10 @@ if (str_starts_with($digits, '0')) $digits = '91' . substr($digits, 1);
 
 $raw10 = substr($digits, -10);
 
-$conn = new mysqli('192.168.1.10', 'admin', 'zeroday3259', 'dbsolar');
+@mysqli_report(MYSQLI_REPORT_OFF);
+$conn = @new mysqli('192.168.1.10', 'admin', 'zeroday3259', 'dbsolar');
 if ($conn->connect_error) {
-    echo json_encode(['success' => false, 'message' => 'Database error']);
+    echo json_encode(['success' => false, 'message' => 'Database error: ' . $conn->connect_error]);
     exit;
 }
 $conn->set_charset('utf8mb4');

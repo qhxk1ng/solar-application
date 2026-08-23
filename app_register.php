@@ -47,10 +47,6 @@ if ($conn->connect_error) {
 }
 $conn->set_charset('utf8mb4');
 
-// ── Ensure extra columns exist safely ─────────────────────────────
-@$conn->query("ALTER TABLE `dealer_data` ADD COLUMN `company_name` VARCHAR(150) DEFAULT NULL");
-@$conn->query("ALTER TABLE `dealer_data` ADD COLUMN `support_phone` VARCHAR(50) DEFAULT NULL");
-
 // ── Phone normalise ───────────────────────────────────────────────
 $clean = preg_replace('/\D/', '', $phone);
 $raw10 = (strlen($clean) >= 10) ? substr($clean, -10) : $clean;
@@ -81,6 +77,8 @@ $nameEsc    = $conn->real_escape_string($name);
 $emailEsc   = $conn->real_escape_string($email);
 $hashEsc    = $conn->real_escape_string($hashedPwd);
 $roleEsc    = $conn->real_escape_string($role === 'installer' ? 'installer' : 'customer');
+$compEsc    = $conn->real_escape_string($companyName);
+$suppEsc    = $conn->real_escape_string($suppPhone ?: $raw10);
 
 // ── Generate dealer code for installers ──────────────────────────
 $dealerCode = '';
@@ -96,26 +94,72 @@ if ($role === 'installer' || $role === 'dealer') {
 
 $dcEsc = $conn->real_escape_string($dealerCode);
 
-// ── Insert into users ─────────────────────────────────────────────
-$insertUser = $conn->query("INSERT INTO users (username, phone, email, password, role, dealer_id, is_verified)
-              VALUES ('$nameEsc', '$phoneEsc', '$emailEsc', '$hashEsc', '$roleEsc', '$dcEsc', 1)");
-
-if (!$insertUser) {
-    // Fallback without dealer_id / is_verified in case users table schema is simpler
-    $conn->query("INSERT INTO users (username, phone, email, password, role)
-                  VALUES ('$nameEsc', '$phoneEsc', '$emailEsc', '$hashEsc', '$roleEsc')");
+// ── 1. Dynamic Insert into `users` table ─────────────────────────
+$userCols = [];
+$uRes = $conn->query("SHOW COLUMNS FROM `users`");
+if ($uRes) {
+    while ($uRow = $uRes->fetch_assoc()) {
+        $userCols[] = strtolower($uRow['Field']);
+    }
 }
 
-// ── Insert into dealer_data for installers ────────────────────────
+$uInsCols = ['username', 'phone', 'password', 'role'];
+$uInsVals = ["'$nameEsc'", "'$phoneEsc'", "'$hashEsc'", "'$roleEsc'"];
+
+if (in_array('email', $userCols)) {
+    $uInsCols[] = 'email';
+    $uInsVals[] = "'$emailEsc'";
+}
+if (in_array('dealer_id', $userCols)) {
+    $uInsCols[] = 'dealer_id';
+    $uInsVals[] = "'$dcEsc'";
+}
+if (in_array('is_verified', $userCols)) {
+    $uInsCols[] = 'is_verified';
+    $uInsVals[] = '1';
+}
+
+$uColSql = implode(',', $uInsCols);
+$uValSql = implode(',', $uInsVals);
+$conn->query("INSERT INTO `users` ($uColSql) VALUES ($uValSql)");
+
+// ── 2. Dynamic Insert into `dealer_data` for Installers ──────────
 if (!empty($dealerCode)) {
-    $compEsc  = $conn->real_escape_string($companyName);
-    $suppEsc  = $conn->real_escape_string($suppPhone ?: $raw10);
-    @$conn->query("INSERT INTO dealer_data (dealer_code, phone, name, company_name, support_phone, password, email)
-                  VALUES ('$dcEsc','$phoneEsc','$nameEsc','$compEsc','$suppEsc','$hashEsc','$emailEsc')
-                  ON DUPLICATE KEY UPDATE phone='$phoneEsc', name='$nameEsc'");
+    $dealerCols = [];
+    $cRes = $conn->query("SHOW COLUMNS FROM `dealer_data`");
+    if ($cRes) {
+        while ($cRow = $cRes->fetch_assoc()) {
+            $dealerCols[] = strtolower($cRow['Field']);
+        }
+    }
+
+    $dInsCols = ['dealer_code', 'phone', 'name', 'password'];
+    $dInsVals = ["'$dcEsc'", "'$phoneEsc'", "'$nameEsc'", "'$hashEsc'"];
+
+    if (in_array('email', $dealerCols)) {
+        $dInsCols[] = 'email';
+        $dInsVals[] = "'$emailEsc'";
+    }
+    if (in_array('company_name', $dealerCols)) {
+        $dInsCols[] = 'company_name';
+        $dInsVals[] = "'$compEsc'";
+    }
+    if (in_array('support_phone', $dealerCols)) {
+        $dInsCols[] = 'support_phone';
+        $dInsVals[] = "'$suppEsc'";
+    }
+    if (in_array('is_verified', $dealerCols)) {
+        $dInsCols[] = 'is_verified';
+        $dInsVals[] = '1';
+    }
+
+    $dColSql = implode(',', $dInsCols);
+    $dValSql = implode(',', $dInsVals);
+    $conn->query("INSERT INTO `dealer_data` ($dColSql) VALUES ($dValSql)
+                  ON DUPLICATE KEY UPDATE phone='$phoneEsc', name='$nameEsc', password='$hashEsc'");
 }
 
-// ── For Customers only: Sync phone number to Index Care ──────────
+// ── 3. For Customers only: Sync phone number to Index Care ───────
 if ($role === 'owner' || $role === 'customer') {
     try {
         $ch = curl_init('https://api.indexinformatics.in/api/auth/register');
