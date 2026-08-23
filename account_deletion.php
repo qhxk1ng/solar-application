@@ -99,15 +99,17 @@ function deleteFromMysql(string $phone, string $email, string $dealerCode, strin
             $inSql = implode(',', $vEscaped);
             $clean10 = substr(preg_replace('/\D/', '', $phone), -10);
 
-            // 1. Delete from users table unconditionally
+            // 1. DELETE user login account — this row is gone permanently
             $conn->query("DELETE FROM users WHERE phone IN ($inSql) OR username IN ($inSql) OR phone LIKE '%$clean10%' OR username LIKE '%$clean10%'");
 
-            // 2. Delete from dealer_data table
+            // 2. DELETE dealer/installer profile if applicable
             $conn->query("DELETE FROM dealer_data WHERE phone IN ($inSql) OR phone LIKE '%$clean10%'");
 
-            // 3. Unlink customer_data and inverter_data_now
-            $conn->query("UPDATE customer_data SET Phone = '', Apppass = '', Customer = '' WHERE Phone IN ($inSql) OR Phone LIKE '%$clean10%'");
-            $conn->query("UPDATE inverter_data_now SET phone = '', customer = '' WHERE phone IN ($inSql) OR phone LIKE '%$clean10%'");
+            // 3. CLEAR personal fields in inverter rows — do NOT delete rows
+            //    The inverter serial, telemetry, and production graph rows are
+            //    preserved so the hardware can be re-assigned to a new owner.
+            $conn->query("UPDATE customer_data SET Phone = '', Apppass = '', Customer = '', Email = '', Appuser = '' WHERE Phone IN ($inSql) OR Phone LIKE '%$clean10%'");
+            $conn->query("UPDATE inverter_data_now SET phone = '', customer = '', dealercode = '' WHERE phone IN ($inSql) OR phone LIKE '%$clean10%'");
         }
 
         if (!empty($email)) {

@@ -1,4 +1,15 @@
 <?php
+/**
+ * delete_account.php — Account Deletion Endpoint
+ *
+ * STRATEGY:
+ * - Tables that track USERS (users, dealer_data): DELETE the row
+ * - Tables that track INVERTER HARDWARE (customer_data, inverter_data_now,
+ *   graph tables): UPDATE to clear personal data only — the inverter serial,
+ *   telemetry, and production history rows are KEPT so the hardware can be
+ *   re-assigned to a new owner. Tables are NEVER dropped or truncated.
+ */
+
 header('Content-Type: application/json');
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -9,12 +20,9 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 $rawInput = file_get_contents('php://input');
 $data = json_decode($rawInput, true);
+if (!$data) $data = $_POST;
 
-if (!$data) {
-    $data = $_POST;
-}
-
-$type       = isset($data['type'])        ? trim((string)$data['type'])        : 'customer'; // 'dealer' or 'customer'
+$type       = isset($data['type'])        ? trim((string)$data['type'])        : 'customer';
 $dealerCode = isset($data['dealer_code']) ? trim((string)$data['dealer_code']) : '';
 $phone      = isset($data['phone'])       ? trim((string)$data['phone'])       : '';
 $serial     = isset($data['serial'])      ? trim((string)$data['serial'])      : '';
@@ -25,7 +33,20 @@ if ($conn->connect_error) {
     echo json_encode(['status' => 'error', 'message' => 'Database connection failed']);
     exit;
 }
+$conn->set_charset('utf8mb4');
 
+// ── Helper: phone variants ────────────────────────────────────────
+function buildPhoneSql(mysqli $conn, string $phone): array {
+    $clean = preg_replace('/\D/', '', $phone);
+    $raw10 = (strlen($clean) >= 10) ? substr($clean, -10) : $clean;
+    $variants = array_values(array_unique([
+        $phone, $raw10, '+91' . $raw10, '91' . $raw10, '0' . $raw10
+    ]));
+    $esc = array_map(fn($v) => "'" . $conn->real_escape_string($v) . "'", $variants);
+    return ['inSql' => implode(',', $esc), 'raw10' => $raw10];
+}
+
+// ── INSTALLER / DEALER DELETION ───────────────────────────────────
 if ($type === 'dealer' || $type === 'installer') {
     if (empty($dealerCode) && empty($phone)) {
         http_response_code(400);
@@ -33,94 +54,95 @@ if ($type === 'dealer' || $type === 'installer') {
         exit;
     }
 
-    $codeEsc  = $conn->real_escape_string($dealerCode);
-    $phoneEsc = $conn->real_escape_string($phone);
+    $codeEsc = $conn->real_escape_string($dealerCode);
 
-    // Completely delete from dealer_data
-    if (!empty($codeEsc)) {
+    if (!empty($dealerCode)) {
+        // Delete dealer identity rows
         $conn->query("DELETE FROM dealer_data WHERE dealer_code = '$codeEsc'");
-        $conn->query("DELETE FROM users WHERE dealer_id = '$codeEsc' OR username = '$codeEsc'");
+        $conn->query("DELETE FROM users WHERE dealer_id = '$codeEsc'");
+        // Unlink (don't delete) inverter assignments
         $conn->query("UPDATE inverter_data_now SET dealercode = '' WHERE dealercode = '$codeEsc'");
         $conn->query("UPDATE customer_data SET Appuser = '' WHERE Appuser = '$codeEsc'");
     }
 
-    if (!empty($phoneEsc)) {
-        $cleanPhone = preg_replace('/\D/', '', $phoneEsc);
-        $raw10 = (strlen($cleanPhone) >= 10) ? substr($cleanPhone, -10) : $cleanPhone;
-        $variants = array_values(array_unique([$phoneEsc, $raw10, '+91' . $raw10, '91' . $raw10, '0' . $raw10]));
-        $vEsc = array_map(fn($v) => "'" . $conn->real_escape_string($v) . "'", $variants);
-        $inSql = implode(',', $vEsc);
-
+    if (!empty($phone)) {
+        ['inSql' => $inSql] = buildPhoneSql($conn, $phone);
+        // Delete dealer identity rows only
         $conn->query("DELETE FROM dealer_data WHERE phone IN ($inSql)");
-        $conn->query("DELETE FROM users WHERE phone IN ($inSql) AND role = 'dealer'");
+        $conn->query("DELETE FROM users WHERE phone IN ($inSql) AND (role = 'dealer' OR role = 'installer')");
     }
 
-    echo json_encode(['status' => 'success', 'message' => 'Installer account deleted completely']);
+    echo json_encode(['status' => 'success', 'message' => 'Installer account deleted. Inverter assignments preserved.']);
     $conn->close();
     exit;
 }
 
-// Complete Customer Account Deletion
+// ── CUSTOMER / OWNER DELETION ─────────────────────────────────────
 if (empty($phone) && empty($serial)) {
     http_response_code(400);
-    echo json_encode(['status' => 'error', 'message' => 'Phone or serial number required for customer deletion']);
+    echo json_encode(['status' => 'error', 'message' => 'Phone or serial number required']);
     exit;
 }
 
-$serialsToDelete = [];
-if (!empty($serial)) {
-    $serialsToDelete[] = $serial;
-}
-
-$cleanPhone = preg_replace('/\D/', '', $phone);
-$raw10 = (strlen($cleanPhone) >= 10) ? substr($cleanPhone, -10) : $cleanPhone;
-$variants = array_values(array_unique([$phone, $raw10, '+91' . $raw10, '91' . $raw10, '0' . $raw10]));
-$vEsc = array_map(fn($v) => "'" . $conn->real_escape_string($v) . "'", $variants);
-$inSql = implode(',', $vEsc);
+['inSql' => $inSql, 'raw10' => $raw10] = buildPhoneSql($conn, $phone);
 $raw10Esc = $conn->real_escape_string($raw10);
 
+// 1. Collect serials linked to this phone
+$serialsLinked = [];
+if (!empty($serial)) $serialsLinked[] = $serial;
 if (!empty($raw10)) {
-    $resSerials = $conn->query("SELECT DISTINCT serial FROM inverter_data_now WHERE phone IN ($inSql) OR phone LIKE '%$raw10Esc%'");
-    if ($resSerials) {
-        while ($row = $resSerials->fetch_assoc()) {
-            if (!empty($row['serial'])) $serialsToDelete[] = $row['serial'];
+    $resS = $conn->query("SELECT DISTINCT serial FROM inverter_data_now WHERE phone IN ($inSql)");
+    if ($resS) {
+        while ($row = $resS->fetch_assoc()) {
+            if (!empty($row['serial'])) $serialsLinked[] = $row['serial'];
         }
     }
 }
+$serialsLinked = array_values(array_unique($serialsLinked));
 
-$serialsToDelete = array_values(array_unique($serialsToDelete));
-
-// 1. Delete from users table
+// 2. DELETE user login record — this row can go
 if (!empty($raw10)) {
-    $conn->query("DELETE FROM users WHERE phone IN ($inSql) OR phone LIKE '%$raw10Esc%'");
+    $conn->query("DELETE FROM users WHERE phone IN ($inSql) OR username IN ($inSql)");
 }
 
-// 2. Delete from inverter_data_now and customer_data
+// 3. CLEAR personal data in inverter_data_now — keep the row & serial alive
 if (!empty($raw10)) {
-    $conn->query("DELETE FROM inverter_data_now WHERE phone IN ($inSql) OR phone LIKE '%$raw10Esc%'");
-    $conn->query("DELETE FROM customer_data WHERE Phone IN ($inSql) OR Phone LIKE '%$raw10Esc%'");
+    $conn->query("UPDATE inverter_data_now 
+                  SET phone = '', customer = '', dealercode = ''
+                  WHERE phone IN ($inSql)");
 }
 
-// 3. Purge all graph data for identified serials
-foreach ($serialsToDelete as $s) {
+// 4. CLEAR personal data in customer_data — keep the row & serial alive
+if (!empty($raw10)) {
+    $conn->query("UPDATE customer_data 
+                  SET Phone = '', Customer = '', Apppass = '', Email = '', Appuser = ''
+                  WHERE Phone IN ($inSql)");
+}
+
+// 5. Also clear by specific serial if provided
+foreach ($serialsLinked as $s) {
     $sEsc = $conn->real_escape_string($s);
-    $conn->query("DELETE FROM inverter_data_now WHERE serial = '$sEsc'");
-    $conn->query("DELETE FROM customer_data WHERE Serial = '$sEsc'");
-    $conn->query("DELETE FROM inverter_data_graph_day WHERE serial_yymmdd LIKE '$sEsc%'");
-    $conn->query("DELETE FROM inverter_data_graph_month WHERE serial_yymm LIKE '$sEsc%'");
-    $conn->query("DELETE FROM inverter_data_graph_year WHERE serial_yy LIKE '$sEsc%'");
-    $conn->query("DELETE FROM inverter_data_graph_total WHERE serial = '$sEsc'");
+    $conn->query("UPDATE customer_data 
+                  SET Phone = '', Customer = '', Apppass = '', Email = '', Appuser = ''
+                  WHERE Serial = '$sEsc'");
+    $conn->query("UPDATE inverter_data_now 
+                  SET phone = '', customer = '', dealercode = ''
+                  WHERE serial = '$sEsc'");
+    // NOTE: Graph tables (inverter_data_graph_day/month/year, inverter_total_data)
+    // are intentionally NOT deleted — historical production data is preserved
+    // for the hardware device and can be viewed by the next owner.
 }
 
-// 4. Clear pending deletion requests
+// 6. Remove audit/deletion request log entries for this phone
 if (!empty($raw10)) {
-    $conn->query("DELETE FROM deletion_requests WHERE phone IN ($inSql) OR phone LIKE '%$raw10Esc%'");
+    $conn->query("DELETE FROM deletion_requests WHERE phone IN ($inSql)");
 }
 
 $conn->close();
 
 echo json_encode([
-    'status' => 'success',
-    'message' => 'Customer account and telemetry completely deleted'
+    'status'  => 'success',
+    'message' => 'Account deleted. Inverter data and production history preserved for hardware reassignment.',
+    'serials_unlinked' => $serialsLinked,
 ]);
 ?>
