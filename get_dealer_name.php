@@ -24,7 +24,8 @@ try {
         exit;
     }
 
-    $conn = new mysqli("192.168.1.10", "admin", "zeroday3259", "dbsolar");
+    @mysqli_report(MYSQLI_REPORT_OFF);
+    $conn = @new mysqli("192.168.1.10", "admin", "zeroday3259", "dbsolar");
     if ($conn->connect_error) {
         echo json_encode(["status" => "error", "message" => "Database connection failed"]);
         exit;
@@ -32,8 +33,8 @@ try {
     $conn->set_charset('utf8mb4');
 
     // Auto-migrate missing columns safely
-    $conn->query("ALTER TABLE dealer_data ADD COLUMN IF NOT EXISTS company_name VARCHAR(150) DEFAULT NULL");
-    $conn->query("ALTER TABLE dealer_data ADD COLUMN IF NOT EXISTS support_phone VARCHAR(50) DEFAULT NULL");
+    @$conn->query("ALTER TABLE `dealer_data` ADD COLUMN `company_name` VARCHAR(150) DEFAULT NULL");
+    @$conn->query("ALTER TABLE `dealer_data` ADD COLUMN `support_phone` VARCHAR(50) DEFAULT NULL");
 
     $codeClean = strtoupper(preg_replace('/[^A-Z0-9]/i', '', $dealer_code));
     $codeEsc = $conn->real_escape_string($dealer_code);
@@ -117,7 +118,7 @@ try {
             $supportPhone = $installerPhone;
         }
 
-        $addrParts = array_filter([$row['address'] ?? '', $row['city'] ?? '', $row['state'] ?? ''], fn($p) => !empty(trim((string)$p)));
+        $addrParts = array_filter([$row['address'] ?? '', $row['city'] ?? '', $row['state'] ?? ''], function($p) { return !empty(trim((string)$p)); });
         $fullAddress = implode(', ', $addrParts);
 
         echo json_encode([

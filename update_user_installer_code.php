@@ -23,10 +23,11 @@ if (empty($phone)) {
     exit;
 }
 
-$conn = new mysqli('192.168.1.10', 'admin', 'zeroday3259', 'dbsolar');
+@mysqli_report(MYSQLI_REPORT_OFF);
+$conn = @new mysqli('192.168.1.10', 'admin', 'zeroday3259', 'dbsolar');
 if ($conn->connect_error) {
     http_response_code(500);
-    echo json_encode(['status' => 'error', 'message' => 'Database connection failed']);
+    echo json_encode(['status' => 'error', 'message' => 'Database connection failed: ' . $conn->connect_error]);
     exit;
 }
 
