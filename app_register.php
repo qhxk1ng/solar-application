@@ -20,7 +20,8 @@ error_reporting(0);
 ini_set('display_errors', 0);
 
 $raw  = file_get_contents('php://input');
-$body = json_decode($raw, true) ?: [];
+$body = json_decode($raw, true);
+if (!is_array($body)) $body = [];
 
 $phone       = trim((string)($_POST['phone']        ?? $body['phone']        ?? ''));
 $password    = trim((string)($_POST['password']     ?? $body['password']     ?? ''));
@@ -38,16 +39,17 @@ if (!in_array($role, ['owner', 'installer', 'dealer', 'customer'])) {
     $role = 'owner';
 }
 
-$conn = new mysqli('192.168.1.10', 'admin', 'zeroday3259', 'dbsolar');
+@mysqli_report(MYSQLI_REPORT_OFF);
+$conn = @new mysqli('192.168.1.10', 'admin', 'zeroday3259', 'dbsolar');
 if ($conn->connect_error) {
-    echo json_encode(['success' => false, 'message' => 'Database connection failed']);
+    echo json_encode(['success' => false, 'message' => 'Database connection failed: ' . $conn->connect_error]);
     exit;
 }
 $conn->set_charset('utf8mb4');
 
-// ── Ensure extra columns exist ────────────────────────────────────
-$conn->query("ALTER TABLE dealer_data ADD COLUMN IF NOT EXISTS company_name VARCHAR(150) DEFAULT NULL");
-$conn->query("ALTER TABLE dealer_data ADD COLUMN IF NOT EXISTS support_phone VARCHAR(50) DEFAULT NULL");
+// ── Ensure extra columns exist safely ─────────────────────────────
+@$conn->query("ALTER TABLE `dealer_data` ADD COLUMN `company_name` VARCHAR(150) DEFAULT NULL");
+@$conn->query("ALTER TABLE `dealer_data` ADD COLUMN `support_phone` VARCHAR(50) DEFAULT NULL");
 
 // ── Phone normalise ───────────────────────────────────────────────
 $clean = preg_replace('/\D/', '', $phone);
@@ -95,14 +97,20 @@ if ($role === 'installer' || $role === 'dealer') {
 $dcEsc = $conn->real_escape_string($dealerCode);
 
 // ── Insert into users ─────────────────────────────────────────────
-$conn->query("INSERT INTO users (username, phone, email, password, role, dealer_id, is_verified)
+$insertUser = $conn->query("INSERT INTO users (username, phone, email, password, role, dealer_id, is_verified)
               VALUES ('$nameEsc', '$phoneEsc', '$emailEsc', '$hashEsc', '$roleEsc', '$dcEsc', 1)");
+
+if (!$insertUser) {
+    // Fallback without dealer_id / is_verified in case users table schema is simpler
+    $conn->query("INSERT INTO users (username, phone, email, password, role)
+                  VALUES ('$nameEsc', '$phoneEsc', '$emailEsc', '$hashEsc', '$roleEsc')");
+}
 
 // ── Insert into dealer_data for installers ────────────────────────
 if (!empty($dealerCode)) {
     $compEsc  = $conn->real_escape_string($companyName);
     $suppEsc  = $conn->real_escape_string($suppPhone ?: $raw10);
-    $conn->query("INSERT INTO dealer_data (dealer_code, phone, name, company_name, support_phone, password, email)
+    @$conn->query("INSERT INTO dealer_data (dealer_code, phone, name, company_name, support_phone, password, email)
                   VALUES ('$dcEsc','$phoneEsc','$nameEsc','$compEsc','$suppEsc','$hashEsc','$emailEsc')
                   ON DUPLICATE KEY UPDATE phone='$phoneEsc', name='$nameEsc'");
 }
@@ -112,7 +120,7 @@ if ($role === 'owner' || $role === 'customer') {
     try {
         $ch = curl_init('https://api.indexinformatics.in/api/auth/register');
         $payload = json_encode([
-            'phoneNumber' => $raw10,
+            'phoneNumber' => '+91' . $raw10,
             'name'        => $name,
             'email'       => $email,
             'role'        => 'CUSTOMER',
@@ -122,11 +130,11 @@ if ($role === 'owner' || $role === 'customer') {
             CURLOPT_POSTFIELDS     => $payload,
             CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
             CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT        => 2,
+            CURLOPT_TIMEOUT        => 3,
             CURLOPT_SSL_VERIFYPEER => false,
         ]);
-        curl_exec($ch);
-        curl_close($ch);
+        @curl_exec($ch);
+        @curl_close($ch);
     } catch (Exception $e) {}
 }
 
