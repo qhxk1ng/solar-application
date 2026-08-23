@@ -1,0 +1,168 @@
+<?php
+/**
+ * app_otp.php — Send & Verify OTP via 2Factor.in
+ * Used by the Flutter app for registration and password reset.
+ *
+ * Actions:
+ *   POST action=send   phone=...               → sends OTP, returns {success, session_id}
+ *   POST action=verify phone=... otp=... session_id=... → {success}
+ */
+
+header('Content-Type: application/json');
+header('Access-Control-Allow-Origin: *');
+header('Access-Control-Allow-Methods: POST, OPTIONS');
+header('Access-Control-Allow-Headers: Content-Type');
+
+if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { http_response_code(200); exit; }
+
+error_reporting(0);
+ini_set('display_errors', 0);
+
+define('TWO_FACTOR_API_KEY', '52672d8c-26ec-11f1-bcb0-0200cd936042');
+define('OTP_EXPIRY_MINUTES', 10);
+
+$raw  = file_get_contents('php://input');
+$body = json_decode($raw, true) ?: [];
+
+$action = trim((string)($_POST['action'] ?? $body['action'] ?? ''));
+$phone  = trim((string)($_POST['phone']  ?? $body['phone']  ?? ''));
+
+if (empty($phone)) {
+    echo json_encode(['success' => false, 'message' => 'Phone is required']);
+    exit;
+}
+
+// Normalise to 91XXXXXXXXXX for 2Factor
+$digits = preg_replace('/\D/', '', $phone);
+if (strlen($digits) === 10) $digits = '91' . $digits;
+if (str_starts_with($digits, '0')) $digits = '91' . substr($digits, 1);
+
+$raw10 = substr($digits, -10);
+
+$conn = new mysqli('192.168.1.10', 'admin', 'zeroday3259', 'dbsolar');
+if ($conn->connect_error) {
+    echo json_encode(['success' => false, 'message' => 'Database error']);
+    exit;
+}
+$conn->set_charset('utf8mb4');
+
+// Ensure OTP table exists
+$conn->query("CREATE TABLE IF NOT EXISTS `otp_codes` (
+    `id`         INT AUTO_INCREMENT PRIMARY KEY,
+    `phone`      VARCHAR(20)  NOT NULL,
+    `session_id` VARCHAR(100) NOT NULL,
+    `otp`        VARCHAR(10)  DEFAULT NULL,
+    `type`       VARCHAR(30)  NOT NULL DEFAULT 'registration',
+    `verified`   TINYINT(1)   NOT NULL DEFAULT 0,
+    `expires_at` DATETIME     NOT NULL,
+    `created_at` TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX `idx_phone_type` (`phone`, `type`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+// ── SEND OTP ──────────────────────────────────────────────────────
+if ($action === 'send') {
+    $type = trim((string)($_POST['type'] ?? $body['type'] ?? 'registration'));
+
+    // Call 2Factor AUTOGEN2 — it generates & sends the OTP for us
+    $template = urlencode('Registration OTP');
+    $url = "https://2factor.in/API/V1/" . TWO_FACTOR_API_KEY . "/SMS/$digits/AUTOGEN2/$template";
+
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT        => 10,
+        CURLOPT_SSL_VERIFYPEER => false,
+    ]);
+    $resp = curl_exec($ch);
+    $err  = curl_error($ch);
+    curl_close($ch);
+
+    if ($err) {
+        echo json_encode(['success' => false, 'message' => 'SMS send error: ' . $err]);
+        exit;
+    }
+
+    $data = json_decode($resp, true);
+    if (!$data || ($data['Status'] ?? '') !== 'Success') {
+        echo json_encode(['success' => false, 'message' => 'OTP send failed: ' . ($data['Details'] ?? $resp)]);
+        exit;
+    }
+
+    $sessionId = $conn->real_escape_string($data['Details']);
+    $phoneEsc  = $conn->real_escape_string($raw10);
+    $typeEsc   = $conn->real_escape_string($type);
+    $expires   = date('Y-m-d H:i:s', strtotime('+' . OTP_EXPIRY_MINUTES . ' minutes'));
+
+    // Invalidate previous OTPs for this phone+type
+    $conn->query("UPDATE otp_codes SET verified=1 WHERE phone='$phoneEsc' AND type='$typeEsc' AND verified=0");
+
+    // Store new session
+    $conn->query("INSERT INTO otp_codes (phone, session_id, type, expires_at)
+                  VALUES ('$phoneEsc', '$sessionId', '$typeEsc', '$expires')");
+
+    $conn->close();
+    echo json_encode([
+        'success'    => true,
+        'session_id' => $data['Details'],
+        'message'    => 'OTP sent successfully',
+    ]);
+    exit;
+}
+
+// ── VERIFY OTP ────────────────────────────────────────────────────
+if ($action === 'verify') {
+    $otp       = trim((string)($_POST['otp']        ?? $body['otp']        ?? ''));
+    $sessionId = trim((string)($_POST['session_id'] ?? $body['session_id'] ?? ''));
+    $type      = trim((string)($_POST['type']        ?? $body['type']       ?? 'registration'));
+
+    if (empty($otp)) {
+        echo json_encode(['success' => false, 'message' => 'OTP is required']);
+        exit;
+    }
+
+    $phoneEsc = $conn->real_escape_string($raw10);
+    $typeEsc  = $conn->real_escape_string($type);
+
+    // Find latest active session for this phone
+    $res = $conn->query("SELECT * FROM otp_codes
+                         WHERE phone='$phoneEsc' AND type='$typeEsc' AND verified=0
+                         AND expires_at > NOW()
+                         ORDER BY created_at DESC LIMIT 1");
+
+    if (!$res || $res->num_rows === 0) {
+        $conn->close();
+        echo json_encode(['success' => false, 'message' => 'OTP expired or not found. Please request a new one.']);
+        exit;
+    }
+
+    $row    = $res->fetch_assoc();
+    $sid    = $row['session_id'];
+    $recId  = (int)$row['id'];
+
+    // Verify via 2Factor API
+    $verUrl = "https://2factor.in/API/V1/" . TWO_FACTOR_API_KEY . "/SMS/VERIFY/$sid/$otp";
+    $ch = curl_init($verUrl);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT        => 10,
+        CURLOPT_SSL_VERIFYPEER => false,
+    ]);
+    $vResp = curl_exec($ch);
+    curl_close($ch);
+
+    $vData = json_decode($vResp, true);
+
+    if (($vData['Status'] ?? '') === 'Success' && stripos($vData['Details'] ?? '', 'OTP Matched') !== false) {
+        $conn->query("UPDATE otp_codes SET verified=1 WHERE id=$recId");
+        $conn->close();
+        echo json_encode(['success' => true, 'message' => 'OTP verified successfully']);
+    } else {
+        $conn->close();
+        echo json_encode(['success' => false, 'message' => 'Invalid OTP. Please try again.']);
+    }
+    exit;
+}
+
+$conn->close();
+echo json_encode(['success' => false, 'message' => 'Invalid action. Use send or verify.']);
+?>

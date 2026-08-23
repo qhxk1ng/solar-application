@@ -340,35 +340,62 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Delete Account — Index</title>
+    <title>Universal Account Deletion — Index Cloud & Care</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
         *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
         body {
-            font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
-            background: linear-gradient(135deg, #f0f4ff 0%, #dce6f5 100%);
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, #0a1128 0%, #1c2541 50%, #0f172a 100%);
             min-height: 100vh;
             display: flex;
             justify-content: center;
             align-items: center;
             padding: 20px;
+            color: #1e293b;
         }
         .card {
-            background: #fff;
-            border-radius: 20px;
-            box-shadow: 0 8px 40px rgba(0,0,0,.1);
+            background: #ffffff;
+            border-radius: 24px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.35);
             width: 100%;
-            max-width: 480px;
+            max-width: 500px;
             overflow: hidden;
-            animation: rise .4s ease;
+            animation: rise .45s cubic-bezier(0.16, 1, 0.3, 1);
         }
-        @keyframes rise { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:none} }
+        @keyframes rise { from{opacity:0;transform:translateY(18px)} to{opacity:1;transform:none} }
 
-        /* Step indicator */
+        .header {
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            padding: 24px 28px 20px;
+            color: #ffffff;
+            text-align: center;
+            border-bottom: 1px solid rgba(255,255,255,0.08);
+        }
+        .brand-badge {
+            display: inline-block;
+            background: rgba(239, 68, 68, 0.15);
+            color: #f87171;
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            padding: 4px 12px;
+            border-radius: 20px;
+            margin-bottom: 10px;
+            border: 1px solid rgba(239, 68, 68, 0.3);
+        }
+        .header h1 { font-size: 22px; font-weight: 800; letter-spacing: -0.5px; }
+        .header p { font-size: 13px; color: #94a3b8; margin-top: 4px; }
+
+        /* Steps */
         .steps {
             display: flex;
             background: #f8fafc;
-            border-bottom: 1px solid #eef0f4;
-            padding: 14px 24px;
+            border-bottom: 1px solid #e2e8f0;
+            padding: 14px 28px;
             gap: 8px;
             align-items: center;
         }
@@ -377,147 +404,170 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             align-items: center;
             gap: 6px;
             font-size: 12px;
-            font-weight: 600;
+            font-weight: 700;
             color: #94a3b8;
         }
-        .step.active { color: #e53e3e; }
-        .step.done   { color: #38a169; }
+        .step.active { color: #dc2626; }
+        .step.done   { color: #16a34a; }
         .step-dot {
-            width: 22px; height: 22px;
+            width: 24px; height: 24px;
             border-radius: 50%;
             display: flex; align-items: center; justify-content: center;
-            font-size: 11px; font-weight: 700;
-            background: #e2e8f0; color: #94a3b8;
+            font-size: 11px; font-weight: 800;
+            background: #e2e8f0; color: #64748b;
         }
-        .step.active .step-dot { background: #e53e3e; color: #fff; }
-        .step.done   .step-dot { background: #38a169; color: #fff; }
+        .step.active .step-dot { background: #dc2626; color: #fff; box-shadow: 0 0 10px rgba(220,38,38,0.35); }
+        .step.done   .step-dot { background: #16a34a; color: #fff; }
         .step-sep { flex: 1; height: 2px; background: #e2e8f0; border-radius: 2px; }
-        .step.done + .step-sep { background: #38a169; }
+        .step.done + .step-sep { background: #16a34a; }
 
         /* Body */
-        .body { padding: 28px 28px 24px; }
-        h2 { font-size: 20px; font-weight: 700; color: #1a202c; margin-bottom: 6px; }
-        .subtitle { font-size: 13px; color: #718096; margin-bottom: 20px; line-height: 1.5; }
+        .body { padding: 28px; }
+        h2 { font-size: 19px; font-weight: 800; color: #0f172a; margin-bottom: 6px; }
+        .subtitle { font-size: 13.5px; color: #64748b; margin-bottom: 20px; line-height: 1.55; }
 
         /* Alerts */
         .alert {
-            border-radius: 10px;
-            padding: 13px 16px;
+            border-radius: 12px;
+            padding: 14px 16px;
             font-size: 13px;
-            margin-bottom: 18px;
-            line-height: 1.5;
+            margin-bottom: 20px;
+            line-height: 1.55;
         }
-        .alert-error   { background:#fff5f5; border:1px solid #fed7d7; color:#742a2a; border-left:4px solid #e53e3e; }
-        .alert-warning { background:#fffbeb; border:1px solid #fde68a; color:#713f12; border-left:4px solid #f59e0b; }
-        .alert-success { background:#f0fff4; border:1px solid #c6f6d5; color:#22543d; border-left:4px solid #38a169; text-align:center; }
-        .alert-info    { background:#ebf8ff; border:1px solid #bee3f8; color:#2a4365; border-left:4px solid #3182ce; }
+        .alert-error   { background:#fef2f2; border:1px solid #fecaca; color:#991b1b; border-left:4px solid #dc2626; }
+        .alert-warning { background:#fffbeb; border:1px solid #fde68a; color:#92400e; border-left:4px solid #f59e0b; }
+        .alert-success { background:#f0fdf4; border:1px solid #bbf7d0; color:#166534; border-left:4px solid #16a34a; text-align:center; }
+        .alert-info    { background:#f0f9ff; border:1px solid #bae6fd; color:#0369a1; border-left:4px solid #0284c7; }
 
         /* Form elements */
-        .field { margin-bottom: 16px; }
-        .field label { display:block; font-size:13px; font-weight:600; color:#374151; margin-bottom:6px; }
+        .field { margin-bottom: 18px; }
+        .field label { display:block; font-size:13px; font-weight:700; color:#334155; margin-bottom:6px; }
         .field input, .field textarea {
             width: 100%;
-            padding: 11px 14px;
-            border: 1.5px solid #e2e8f0;
-            border-radius: 10px;
+            padding: 12px 14px;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 12px;
             font-size: 15px;
-            color: #1a202c;
+            color: #0f172a;
             background: #f8fafc;
-            transition: border-color .2s;
+            font-family: inherit;
+            transition: all .2s;
             outline: none;
         }
         .field input:focus, .field textarea:focus {
-            border-color: #667eea;
+            border-color: #3b82f6;
             background: #fff;
-            box-shadow: 0 0 0 3px rgba(102,126,234,.1);
+            box-shadow: 0 0 0 3.5px rgba(59,130,246,0.15);
         }
-        .field textarea { resize:vertical; min-height:72px; }
-        .field .hint { font-size:11.5px; color:#94a3b8; margin-top:4px; }
+        .field textarea { resize:vertical; min-height:80px; }
+        .field .hint { font-size:11.5px; color:#94a3b8; margin-top:5px; }
 
-        /* OTP big input */
+        /* OTP Input */
         .otp-input {
             width: 100%;
             padding: 16px;
-            border: 2px solid #e2e8f0;
-            border-radius: 12px;
-            font-size: 28px;
-            font-weight: 700;
-            letter-spacing: 12px;
+            border: 2px solid #cbd5e1;
+            border-radius: 14px;
+            font-size: 32px;
+            font-weight: 800;
+            letter-spacing: 14px;
             text-align: center;
-            color: #1a202c;
+            color: #0f172a;
             background: #f8fafc;
             outline: none;
-            transition: border-color .2s;
+            transition: all .2s;
         }
-        .otp-input:focus { border-color: #e53e3e; background:#fff; box-shadow: 0 0 0 3px rgba(229,62,62,.1); }
+        .otp-input:focus {
+            border-color: #dc2626;
+            background:#fff;
+            box-shadow: 0 0 0 4px rgba(220,38,38,0.15);
+        }
 
         /* Buttons */
         .btn {
             width: 100%;
-            padding: 13px;
+            padding: 14px;
             border: none;
-            border-radius: 10px;
+            border-radius: 12px;
             font-size: 15px;
-            font-weight: 600;
+            font-weight: 700;
+            font-family: inherit;
             cursor: pointer;
             transition: all .2s;
-            margin-top: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
         }
-        .btn-primary { background: #e53e3e; color: #fff; }
-        .btn-primary:hover { background: #c53030; box-shadow: 0 4px 12px rgba(229,62,62,.35); transform: translateY(-1px); }
-        .btn-primary:active { transform: none; }
+        .btn-primary {
+            background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
+            color: #ffffff;
+            box-shadow: 0 4px 14px rgba(220,38,38,0.3);
+        }
+        .btn-primary:hover {
+            background: linear-gradient(135deg, #b91c1c 0%, #991b1b 100%);
+            box-shadow: 0 6px 18px rgba(220,38,38,0.4);
+            transform: translateY(-1px);
+        }
         .btn-ghost {
             background: none;
-            color: #667eea;
+            color: #3b82f6;
             font-size: 13px;
+            font-weight: 600;
             padding: 8px;
             margin-top: 10px;
             width: auto;
+            display: inline-block;
         }
-        .btn-ghost:hover { text-decoration: underline; }
+        .btn-ghost:hover { text-decoration: underline; color: #1d4ed8; }
 
-        /* OTP sent info */
         .otp-info {
-            background: #f0fff4;
-            border-radius: 10px;
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            border-radius: 12px;
             padding: 12px 16px;
             font-size: 13px;
-            color: #276749;
-            margin-bottom: 18px;
+            color: #166534;
+            margin-bottom: 20px;
             text-align: center;
+            font-weight: 600;
         }
 
-        /* Success icon */
         .success-icon {
             text-align: center;
-            margin-bottom: 14px;
-            font-size: 52px;
+            margin: 10px 0 16px;
+            font-size: 56px;
             line-height: 1;
         }
 
-        /* Footer */
         .footer {
             text-align: center;
-            padding: 16px 28px 20px;
-            border-top: 1px solid #f0f4f8;
+            padding: 16px 28px 24px;
+            border-top: 1px solid #f1f5f9;
             font-size: 12px;
             color: #94a3b8;
             line-height: 1.8;
+            background: #f8fafc;
         }
-        .footer a { color: #667eea; text-decoration: none; }
+        .footer a { color: #3b82f6; text-decoration: none; font-weight: 600; }
         .footer a:hover { text-decoration: underline; }
 
         @media (max-width: 480px) {
-            .body { padding: 20px; }
-            .otp-input { font-size: 22px; letter-spacing: 8px; }
+            .body { padding: 22px; }
+            .otp-input { font-size: 24px; letter-spacing: 8px; }
         }
     </style>
 </head>
 <body>
 <div class="card">
 
+    <div class="header">
+        <span class="brand-badge">Data Privacy &amp; Security</span>
+        <h1>Account Deletion Portal</h1>
+        <p>Index Cloud (Solar) &amp; Index Care (Support)</p>
+    </div>
+
     <?php
-    // Determine step index for indicator (PHP 7.x/8.x compatible)
     $stepIdx = 1;
     if ($step === 'verify_otp') {
         $stepIdx = 2;
@@ -530,43 +580,43 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         . '<span>' . $label . '</span></div>';
     ?>
     <div class="steps">
-        <?= $s(1, 'Identify') ?>
+        <?= $s(1, 'Identity') ?>
         <div class="step-sep <?= $stepIdx >= 2 ? 'done' : '' ?>"></div>
         <?= $s(2, 'Verify OTP') ?>
         <div class="step-sep <?= $stepIdx >= 3 ? 'done' : '' ?>"></div>
-        <?= $s(3, 'Deleted') ?>
+        <?= $s(3, 'Purged') ?>
     </div>
 
     <div class="body">
 
         <?php if (!empty($error)): ?>
-            <div class="alert alert-error"><?= htmlspecialchars($error) ?></div>
+            <div class="alert alert-error">⚠ <?= htmlspecialchars($error) ?></div>
         <?php endif; ?>
 
         <?php /* ── STEP 1: Enter phone ── */ if ($step === 'enter_phone'): ?>
 
-            <h2>Delete Account</h2>
-            <p class="subtitle">Enter your registered phone number. We'll send an OTP to confirm it's you before deleting anything.</p>
+            <h2>Request Account Deletion</h2>
+            <p class="subtitle">Enter your registered mobile number. A one-time verification OTP will be sent to confirm your identity before wiping data.</p>
 
             <div class="alert alert-warning">
-                <strong>⚠ This is irreversible.</strong> All data including plant history, inverter settings, and personal information will be permanently removed.
+                <strong>⚠ Permanent Action:</strong> Deleting your account will immediately revoke all login access, wipe personal details, and unlink your solar plant profiles. Device telemetry remains preserved for hardware re-assignment.
             </div>
 
             <form method="POST">
                 <input type="hidden" name="action" value="send_otp">
 
                 <div class="field">
-                    <label for="phone">Registered Phone Number</label>
-                    <input type="tel" id="phone" name="phone" placeholder="e.g. 9349299199"
+                    <label for="phone">Registered Mobile Number</label>
+                    <input type="tel" id="phone" name="phone" placeholder="e.g. 9876543210"
                            value="<?= htmlspecialchars($prefillPhone ?: ($_POST['phone'] ?? '')) ?>"
-                           autocomplete="tel" required>
-                    <p class="hint">Include country code if needed (e.g. +91 for India)</p>
+                           autocomplete="tel" required autofocus>
+                    <p class="hint">10-digit mobile number registered with your account</p>
                 </div>
 
                 <?php if (empty($prefillPhone)): ?>
                 <div class="field">
                     <label for="email">Or Registered Email (optional)</label>
-                    <input type="email" id="email" name="email" placeholder="your@email.com"
+                    <input type="email" id="email" name="email" placeholder="name@example.com"
                            value="<?= htmlspecialchars($prefillEmail ?: ($_POST['email'] ?? '')) ?>">
                 </div>
                 <?php else: ?>
@@ -578,16 +628,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <?php endif; ?>
 
                 <div class="field">
-                    <label for="reason">Reason (optional)</label>
-                    <textarea id="reason" name="reason" placeholder="Help us improve…"><?= htmlspecialchars($_POST['reason'] ?? '') ?></textarea>
+                    <label for="reason">Reason for deletion (optional)</label>
+                    <textarea id="reason" name="reason" placeholder="Tell us why you are leaving…"><?= htmlspecialchars($_POST['reason'] ?? '') ?></textarea>
                 </div>
 
-                <button type="submit" class="btn btn-primary">Send OTP →</button>
+                <button type="submit" class="btn btn-primary">Send Verification OTP →</button>
             </form>
 
         <?php /* ── STEP 2: Verify OTP ── */ elseif ($step === 'verify_otp'): ?>
 
-            <h2>Verify OTP</h2>
+            <h2>Enter Verification OTP</h2>
             <?php
             $maskedPhone = '';
             if (!empty($_SESSION['deletion_send_phone'])) {
@@ -595,10 +645,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $maskedPhone = substr($sp, 0, 2) . str_repeat('*', max(0, strlen($sp) - 4)) . substr($sp, -2);
             }
             ?>
-            <p class="subtitle">A 6-digit OTP has been sent to <strong><?= htmlspecialchars($maskedPhone ?: 'your phone') ?></strong>. It expires in 10 minutes.</p>
+            <p class="subtitle">A 6-digit SMS OTP was sent to <strong><?= htmlspecialchars($maskedPhone ?: 'your phone') ?></strong>. It expires in 10 minutes.</p>
 
             <?php if (empty($error)): ?>
-            <div class="otp-info">✉ OTP sent — check your SMS inbox</div>
+            <div class="otp-info">✉ OTP sent successfully — please check your SMS</div>
             <?php endif; ?>
 
             <form method="POST">
@@ -610,48 +660,55 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <input type="hidden" name="send_phone" value="<?= htmlspecialchars($_SESSION['deletion_send_phone'] ?? '') ?>">
                 <input type="hidden" name="session_otp" value="<?= htmlspecialchars($_SESSION['deletion_otp'] ?? '') ?>">
                 <input type="hidden" name="session_otp_time" value="<?= htmlspecialchars($_SESSION['deletion_otp_time'] ?? 0) ?>">
+                
                 <div class="field">
-                    <label for="otp">Enter OTP</label>
-                    <input type="number" id="otp" name="otp" class="otp-input"
-                           placeholder="——————" maxlength="6" autocomplete="one-time-code"
+                    <label for="otp">6-Digit OTP</label>
+                    <input type="text" id="otp" name="otp" class="otp-input"
+                           placeholder="······" maxlength="6" autocomplete="one-time-code"
                            inputmode="numeric" required autofocus>
                 </div>
-                <button type="submit" class="btn btn-primary">Verify &amp; Delete Account</button>
+                <button type="submit" class="btn btn-primary">Confirm &amp; Permanently Delete Account</button>
             </form>
 
-            <form method="POST" style="text-align:center;">
-                <input type="hidden" name="action" value="resend_otp">
-                <button type="submit" class="btn btn-ghost">Resend OTP</button>
-            </form>
-
-            <form method="GET" style="text-align:center;">
-                <?php if (!empty($prefillPhone)): ?><input type="hidden" name="phone" value="<?= htmlspecialchars($prefillPhone) ?>"><?php endif; ?>
-                <?php if (!empty($prefillEmail)): ?><input type="hidden" name="email" value="<?= htmlspecialchars($prefillEmail) ?>"><?php endif; ?>
-                <button type="submit" class="btn btn-ghost" style="color:#718096;">← Start over</button>
-            </form>
+            <div style="text-align:center; margin-top:14px;">
+                <form method="POST" style="display:inline;">
+                    <input type="hidden" name="action" value="resend_otp">
+                    <button type="submit" class="btn btn-ghost">Resend OTP</button>
+                </form>
+                &nbsp;·&nbsp;
+                <form method="GET" style="display:inline;">
+                    <?php if (!empty($prefillPhone)): ?><input type="hidden" name="phone" value="<?= htmlspecialchars($prefillPhone) ?>"><?php endif; ?>
+                    <?php if (!empty($prefillEmail)): ?><input type="hidden" name="email" value="<?= htmlspecialchars($prefillEmail) ?>"><?php endif; ?>
+                    <button type="submit" class="btn btn-ghost" style="color:#64748b;">← Start over</button>
+                </form>
+            </div>
 
         <?php /* ── STEP 3: Done ── */ elseif ($step === 'done'): ?>
 
             <div class="success-icon">🗑️</div>
             <div class="alert alert-success">
-                <strong>Account Deleted</strong><br>
+                <strong>Account Permanently Deleted</strong><br>
                 <?= htmlspecialchars($success) ?>
             </div>
-            <p style="font-size:13px;color:#718096;text-align:center;line-height:1.6;margin-bottom:18px;">
-                Your account and all associated data have been permanently removed.
+            <p style="font-size:13.5px;color:#64748b;text-align:center;line-height:1.6;margin-bottom:20px;">
+                Your account credentials and personal records have been completely purged across Index Cloud &amp; Index Care platforms.
             </p>
             <button type="button" class="btn btn-primary" onclick="closeAccountDeletion()">Done / Log Out</button>
 
             <script>
                 function closeAccountDeletion() {
+                    // 1. Flutter InAppWebView Channel
                     if (window.AccountDeletion && window.AccountDeletion.postMessage) {
                         window.AccountDeletion.postMessage('deleted');
+                    } else if (window.flutter_inappwebview && window.flutter_inappwebview.callHandler) {
+                        window.flutter_inappwebview.callHandler('AccountDeletion', 'deleted');
                     } else {
-                        window.location.href = 'login_new.php';
+                        // 2. Web Browser Fallback
+                        window.location.href = 'https://indexinformatics.in/';
                     }
                 }
-                // Auto-close after 5 seconds so user can read the success message
-                setTimeout(closeAccountDeletion, 5000);
+                // Auto-close after 4 seconds
+                setTimeout(closeAccountDeletion, 4000);
             </script>
 
         <?php endif; ?>
@@ -660,23 +717,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     <div class="footer">
         Index Informatics Systems Pvt. Ltd. &nbsp;·&nbsp;
-        <a href="mailto:support@indexinformatics.com">support@indexinformatics.com</a> &nbsp;·&nbsp;
-        <a href="tel:+918086688188">+91-8086688188</a>
+        <a href="mailto:support@indexinformatics.com">support@indexinformatics.com</a><br>
+        <a href="https://indexinformatics.in/privacy_policy.html" target="_blank">Privacy Policy</a> &nbsp;·&nbsp;
+        <a href="https://indexinformatics.in/terms_and_conditions.html" target="_blank">Terms of Service</a>
     </div>
 
 </div><!-- /.card -->
+
 <script>
-    // Auto-format OTP input: digits only, max 6
+    // Auto-format OTP digits
     const otpEl = document.getElementById('otp');
     if (otpEl) {
         otpEl.addEventListener('input', function() {
             this.value = this.value.replace(/\D/g, '').slice(0, 6);
-        });
-        // Auto-submit when 6 digits entered
-        otpEl.addEventListener('input', function() {
-            if (this.value.length === 6) this.closest('form').submit();
+            if (this.value.length === 6) {
+                this.closest('form').submit();
+            }
         });
     }
-    </script>
+</script>
 </body>
 </html>
