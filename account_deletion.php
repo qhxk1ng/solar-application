@@ -574,17 +574,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($step === 'done') {
         $stepIdx = 3;
     }
-    $s = fn(int $n, string $label) =>
-        '<div class="step ' . ($stepIdx > $n ? 'done' : ($stepIdx === $n ? 'active' : '')) . '">'
-        . '<div class="step-dot">' . ($stepIdx > $n ? '✓' : $n) . '</div>'
-        . '<span>' . $label . '</span></div>';
+    function renderStep(int $n, string $label, int $stepIdx): string {
+        $cls = $stepIdx > $n ? 'done' : ($stepIdx === $n ? 'active' : '');
+        $dot = $stepIdx > $n ? '✓' : (string)$n;
+        return '<div class="step ' . $cls . '"><div class="step-dot">' . $dot . '</div><span>' . $label . '</span></div>';
+    }
     ?>
     <div class="steps">
-        <?= $s(1, 'Identity') ?>
+        <?= renderStep(1, 'Identity', $stepIdx) ?>
         <div class="step-sep <?= $stepIdx >= 2 ? 'done' : '' ?>"></div>
-        <?= $s(2, 'Verify OTP') ?>
+        <?= renderStep(2, 'Verify OTP', $stepIdx) ?>
         <div class="step-sep <?= $stepIdx >= 3 ? 'done' : '' ?>"></div>
-        <?= $s(3, 'Purged') ?>
+        <?= renderStep(3, 'Purged', $stepIdx) ?>
     </div>
 
     <div class="body">

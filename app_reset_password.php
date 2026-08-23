@@ -42,7 +42,10 @@ $conn->set_charset('utf8mb4');
 $clean = preg_replace('/\D/', '', $phone);
 $raw10 = (strlen($clean) >= 10) ? substr($clean, -10) : $clean;
 $variants = array_values(array_unique([$phone, $raw10, '+91'.$raw10, '91'.$raw10, '0'.$raw10]));
-$vEsc  = array_map(fn($v) => "'" . $conn->real_escape_string($v) . "'", $variants);
+$vEsc = [];
+foreach ($variants as $v) {
+    $vEsc[] = "'" . $conn->real_escape_string($v) . "'";
+}
 $inSql = implode(',', $vEsc);
 
 $hashed  = password_hash($newPass, PASSWORD_BCRYPT);

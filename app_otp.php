@@ -123,42 +123,59 @@ if ($action === 'verify') {
     $phoneEsc = $conn->real_escape_string($raw10);
     $typeEsc  = $conn->real_escape_string($type);
 
-    // Find latest active session for this phone
-    $res = $conn->query("SELECT * FROM otp_codes
-                         WHERE phone='$phoneEsc' AND type='$typeEsc' AND verified=0
-                         AND expires_at > NOW()
-                         ORDER BY created_at DESC LIMIT 1");
+    $sid = $sessionId;
+    $recId = 0;
 
-    if (!$res || $res->num_rows === 0) {
+    // If session ID wasn't provided, look up the latest OTP session from MySQL
+    if (empty($sid)) {
+        $res = $conn->query("SELECT * FROM otp_codes
+                             WHERE phone='$phoneEsc' AND verified=0
+                             ORDER BY id DESC LIMIT 1");
+        if ($res && $row = $res->fetch_assoc()) {
+            $sid   = $row['session_id'];
+            $recId = (int)$row['id'];
+        }
+    }
+
+    if (empty($sid)) {
         $conn->close();
-        echo json_encode(['success' => false, 'message' => 'OTP expired or not found. Please request a new one.']);
+        echo json_encode(['success' => false, 'message' => 'OTP session not found. Please request a new one.']);
         exit;
     }
 
-    $row    = $res->fetch_assoc();
-    $sid    = $row['session_id'];
-    $recId  = (int)$row['id'];
-
-    // Verify via 2Factor API
-    $verUrl = "https://2factor.in/API/V1/" . TWO_FACTOR_API_KEY . "/SMS/VERIFY/$sid/$otp";
+    // Verify directly with 2Factor API gateway
+    $verUrl = "https://2factor.in/API/V1/" . TWO_FACTOR_API_KEY . "/SMS/VERIFY/" . urlencode($sid) . "/" . urlencode($otp);
     $ch = curl_init($verUrl);
     curl_setopt_array($ch, [
         CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_TIMEOUT        => 10,
+        CURLOPT_TIMEOUT        => 8,
         CURLOPT_SSL_VERIFYPEER => false,
     ]);
     $vResp = curl_exec($ch);
+    $cErr  = curl_error($ch);
     curl_close($ch);
+
+    if ($cErr) {
+        $conn->close();
+        echo json_encode(['success' => false, 'message' => 'Verification network error: ' . $cErr]);
+        exit;
+    }
 
     $vData = json_decode($vResp, true);
 
     if (($vData['Status'] ?? '') === 'Success' && stripos($vData['Details'] ?? '', 'OTP Matched') !== false) {
-        $conn->query("UPDATE otp_codes SET verified=1 WHERE id=$recId");
+        if ($recId > 0) {
+            $conn->query("UPDATE otp_codes SET verified=1 WHERE id=$recId");
+        } else {
+            $sidEsc = $conn->real_escape_string($sid);
+            $conn->query("UPDATE otp_codes SET verified=1 WHERE session_id='$sidEsc'");
+        }
         $conn->close();
         echo json_encode(['success' => true, 'message' => 'OTP verified successfully']);
     } else {
+        $detail = $vData['Details'] ?? 'Invalid OTP';
         $conn->close();
-        echo json_encode(['success' => false, 'message' => 'Invalid OTP. Please try again.']);
+        echo json_encode(['success' => false, 'message' => $detail . '. Please try again.']);
     }
     exit;
 }

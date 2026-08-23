@@ -42,7 +42,10 @@ function buildPhoneSql(mysqli $conn, string $phone): array {
     $variants = array_values(array_unique([
         $phone, $raw10, '+91' . $raw10, '91' . $raw10, '0' . $raw10
     ]));
-    $esc = array_map(fn($v) => "'" . $conn->real_escape_string($v) . "'", $variants);
+    $esc = [];
+    foreach ($variants as $v) {
+        $esc[] = "'" . $conn->real_escape_string($v) . "'";
+    }
     return ['inSql' => implode(',', $esc), 'raw10' => $raw10];
 }
 
