@@ -62,27 +62,27 @@ if (!empty($appuser)) {
     }
 }
 
-// 2. If phone is provided, generate all 4 phone variants (+91, 91, 0, 10-digit) for thorough matching
+// 2. If phone is provided, generate all phone variants (+91, 91, 0, 10-digit) for instant indexed matching
 if (!empty($phone)) {
     $cleanPhone = preg_replace('/\D/', '', $phone);
     $raw10 = (strlen($cleanPhone) >= 10) ? substr($cleanPhone, -10) : $cleanPhone;
 
-    $variants = array_values(array_unique([
+    $variants = array_values(array_unique(array_filter([
         $phone,
+        $cleanPhone,
         $raw10,
         '+91' . $raw10,
         '91' . $raw10,
         '0' . $raw10,
-    ]));
+    ])));
 
     $vEscaped = array_map(function($v) use ($conn) {
         return "'" . $conn->real_escape_string($v) . "'";
     }, $variants);
     $inSql = implode(',', $vEscaped);
-    $raw10Esc = $conn->real_escape_string($raw10);
 
-    // Check inverter_data_now table
-    $sqlNowSerials = "SELECT DISTINCT serial FROM inverter_data_now WHERE phone IN ($inSql) OR phone LIKE '%$raw10Esc%'";
+    // Check inverter_data_now table (indexed IN query)
+    $sqlNowSerials = "SELECT DISTINCT serial FROM inverter_data_now WHERE phone IN ($inSql)";
     $resNowSerials = $conn->query($sqlNowSerials);
     if ($resNowSerials) {
         while ($row = $resNowSerials->fetch_assoc()) {
@@ -91,7 +91,7 @@ if (!empty($phone)) {
     }
 
     // Check users table (user account to serial binding)
-    $sqlUserSerials = "SELECT DISTINCT serial FROM users WHERE (phone IN ($inSql) OR phone LIKE '%$raw10Esc%') AND serial IS NOT NULL AND serial != ''";
+    $sqlUserSerials = "SELECT DISTINCT serial FROM users WHERE phone IN ($inSql) AND serial IS NOT NULL AND serial != ''";
     $resUserSerials = $conn->query($sqlUserSerials);
     if ($resUserSerials) {
         while ($row = $resUserSerials->fetch_assoc()) {
@@ -99,8 +99,8 @@ if (!empty($phone)) {
         }
     }
 
-    // Check customer_data table
-    $sqlCustSerials = "SELECT DISTINCT Serial FROM customer_data WHERE Phone IN ($inSql) OR Phone LIKE '%$raw10Esc%'";
+    // Check customer_data table (authoritative customer database)
+    $sqlCustSerials = "SELECT DISTINCT Serial FROM customer_data WHERE Phone IN ($inSql)";
     $resCustSerials = $conn->query($sqlCustSerials);
     if ($resCustSerials) {
         while ($row = $resCustSerials->fetch_assoc()) {
@@ -109,12 +109,34 @@ if (!empty($phone)) {
     }
 }
 
-// 3. Directly passed serial
+// 3. Directly passed serial(s) — handle single or comma-separated lists
 if (!empty($serial)) {
-    $serials[] = trim($serial);
+    $rawParts = explode(',', (string)$serial);
+    foreach ($rawParts as $p) {
+        $pTrim = trim($p);
+        if (!empty($pTrim)) {
+            $serials[] = $pTrim;
+        }
+    }
 }
 
-$serials = array_values(array_unique(array_filter($serials)));
+// Clean, split any nested commas, trim, and deduplicate case-insensitively
+$cleanSerials = [];
+$seenUpper = [];
+foreach ($serials as $s) {
+    $parts = explode(',', (string)$s);
+    foreach ($parts as $part) {
+        $trimmed = trim($part);
+        if (!empty($trimmed)) {
+            $upper = strtoupper($trimmed);
+            if (!isset($seenUpper[$upper])) {
+                $seenUpper[$upper] = true;
+                $cleanSerials[] = $trimmed;
+            }
+        }
+    }
+}
+$serials = $cleanSerials;
 
 if (empty($serials)) {
     echo json_encode(['status' => 'success', 'records' => 0, 'data' => []]);
@@ -180,12 +202,26 @@ foreach ($serials as $s) {
     $record = [];
     $record['serial'] = $sTrim;
 
-    // Customer Name: Customer database -> Users table -> Telemetry
-    $record['customer'] = !empty($cust['Customer']) ? $cust['Customer'] : (!empty($usr['username']) ? $usr['username'] : ($now['customer'] ?? 'Customer'));
-    $record['Customer'] = $record['customer'];
-    // site_name = the plant/site name stored in customer_data (used as dropdown group header)
-    $record['site_name'] = !empty($cust['Customer']) ? $cust['Customer'] : '';
-    $record['siteName']  = $record['site_name'];
+    // Customer Name & Site / Plant Name Separation
+    $rawCust = trim((string)($cust['Customer'] ?? ($usr['username'] ?? ($now['customer'] ?? ''))));
+    $rawPlant = trim((string)($cust['Addrl2'] ?? ''));
+    
+    // Plant / site name header
+    $siteName = !empty($rawPlant) ? $rawPlant : (!empty($rawCust) ? $rawCust : 'Solar Plant');
+    
+    // Specific Device Name
+    $deviceName = (!empty($rawCust) && $rawCust !== $siteName) 
+        ? $rawCust 
+        : (!empty($now['customer']) && $now['customer'] !== $siteName ? $now['customer'] : "Inverter $sTrim");
+
+    $record['customer']    = $rawCust;
+    $record['Customer']    = $rawCust;
+    $record['plant_name']  = $siteName;
+    $record['plantName']   = $siteName;
+    $record['site_name']   = $siteName;
+    $record['siteName']    = $siteName;
+    $record['device_name'] = $deviceName;
+    $record['deviceName']  = $deviceName;
 
     // Phone Number
     $record['phone'] = !empty($cust['Phone']) ? $cust['Phone'] : (!empty($usr['phone']) ? $usr['phone'] : ($now['phone'] ?? ''));
@@ -291,27 +327,49 @@ foreach ($serials as $s) {
     $record['echo']  = isset($now['echo']) ? $now['echo'] : (isset($cust['echo']) ? $cust['echo'] : '');
     $record['last_update'] = $now['last_update'] ?? '';
 
-    // Online Status Calculation
-    $ageSec = isset($now['last_update_age_sec']) ? (int)$now['last_update_age_sec'] : 999999;
+    // Online Status Calculation: Standby is ONLY for uncommunicated devices; Online is when communicating; Offline is when disconnected
+    $hasTelemetryDate = (!empty($record['date']) && !empty($record['time']) && $record['date'] !== '0000-00-00');
+    $hasLastUpdate = (!empty($now['last_update']) && $now['last_update'] !== '0000-00-00 00:00:00');
+    $hasEverCommunicated = $hasTelemetryDate || $hasLastUpdate;
+
+    $sqlAgeSec = isset($now['last_update_age_sec']) ? intval($now['last_update_age_sec']) : 999999;
     $dtAgeSec = 999999;
-    if (!empty($record['date']) && !empty($record['time'])) {
+    if ($hasTelemetryDate) {
         $parsedTs = strtotime(str_replace('/', '-', (string)$record['date']) . ' ' . (string)$record['time']);
         if ($parsedTs !== false) {
             $dtAgeSec = time() - $parsedTs;
         }
     }
-    $effectiveAge = min($ageSec, abs($dtAgeSec));
-    $isOnline = ($effectiveAge >= -120 && $effectiveAge <= 360);
 
-    $record['last_update_age_sec'] = $effectiveAge;
+    // Check if communication was received recently (within 300 seconds):
+    // 1. MySQL last_update age within 300 seconds
+    // 2. Parsed packet timestamp within 300 seconds
+    // 3. Parsed packet timestamp with 5.5h (19800s) timezone offset within 300 seconds
+    $isOnline = false;
+    if ($hasEverCommunicated) {
+        if ($sqlAgeSec >= -60 && $sqlAgeSec <= 300) {
+            $isOnline = true;
+        } else if ($hasTelemetryDate && $dtAgeSec >= -120 && $dtAgeSec <= 300) {
+            $isOnline = true;
+        } else if ($hasTelemetryDate && abs(abs($dtAgeSec) - 19800) <= 300) {
+            $isOnline = true;
+        }
+    }
+
+    $effectiveAgeSec = min(abs($sqlAgeSec), abs($dtAgeSec));
+    $record['last_update_age_sec'] = $effectiveAgeSec;
     $record['is_online']           = $isOnline;
     $record['isOnline']            = $isOnline;
+    $record['has_telemetry']       = $hasEverCommunicated;
+    $record['hasTelemetry']        = $hasEverCommunicated;
 
     $faultVal = trim((string)$record['fault']);
     if (!empty($faultVal) && $faultVal !== '0') {
         $record['status'] = 'Fault';
     } else if ($isOnline) {
         $record['status'] = 'Online';
+    } else if (!$hasEverCommunicated) {
+        $record['status'] = 'Standby';
     } else {
         $record['status'] = 'Offline';
     }

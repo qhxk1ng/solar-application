@@ -26,7 +26,11 @@ try {
 
     $serial      = trim((string)($data['serial'] ?? $data['Serial'] ?? $data['serial_number'] ?? ''));
     $phone       = trim((string)($data['phone'] ?? $data['Phone'] ?? $data['mobile'] ?? ''));
-    $plantName   = trim((string)($data['plant_name'] ?? $data['Customer'] ?? $data['customer_name'] ?? 'Solar Plant'));
+    $plantName   = trim((string)($data['plant_name'] ?? 'Solar Plant'));
+    $deviceName  = trim((string)($data['device_name'] ?? $data['customer_name'] ?? $data['Customer'] ?? ''));
+    if (empty($deviceName)) {
+        $deviceName = $plantName;
+    }
     $dealerCode  = trim((string)($data['dealer_code'] ?? $data['Appuser'] ?? $data['installer_code'] ?? ''));
     $email       = trim((string)($data['email'] ?? $data['Email'] ?? ''));
     $address     = trim((string)($data['address'] ?? $data['Addrl1'] ?? ''));
@@ -43,7 +47,8 @@ try {
         exit;
     }
 
-    $conn = new mysqli($servername, $dbuser, $dbpass, $dbname);
+    @mysqli_report(MYSQLI_REPORT_OFF);
+    $conn = @new mysqli($servername, $dbuser, $dbpass, $dbname);
     if ($conn->connect_error) {
         echo json_encode([
             'success' => false,
@@ -66,25 +71,27 @@ try {
     $vEscaped = array_map(function($v) use ($conn) { return "'" . $conn->real_escape_string($v) . "'"; }, $variants);
     $phoneInSql = implode(',', $vEscaped);
 
-    $sEsc = $conn->real_escape_string($serial);
-    $pEsc = $conn->real_escape_string($raw10);
-    $cEsc = $conn->real_escape_string($plantName);
-    $dEsc = $conn->real_escape_string($dealerCode);
-    $eEsc = $conn->real_escape_string($email);
-    $aEsc = $conn->real_escape_string($address);
-    $ciEsc = $conn->real_escape_string($city);
-    $diEsc = $conn->real_escape_string($district);
-    $stEsc = $conn->real_escape_string($state);
-    $piEsc = $conn->real_escape_string($pin);
+    $sEsc    = $conn->real_escape_string($serial);
+    $pEsc    = $conn->real_escape_string($raw10);
+    $plantEsc= $conn->real_escape_string($plantName);
+    $devEsc  = $conn->real_escape_string($deviceName);
+    $dEsc    = $conn->real_escape_string($dealerCode);
+    $eEsc    = $conn->real_escape_string($email);
+    $aEsc    = $conn->real_escape_string($address);
+    $ciEsc   = $conn->real_escape_string($city);
+    $diEsc   = $conn->real_escape_string($district);
+    $stEsc   = $conn->real_escape_string($state);
+    $piEsc   = $conn->real_escape_string($pin);
 
     $conn->begin_transaction();
 
-    // 1. Upsert customer_data table
-    $sql1 = "INSERT INTO customer_data (Serial, Phone, Customer, Appuser, Email, Addrl1, City, District, State, PIN)
-             VALUES ('$sEsc', '$pEsc', '$cEsc', '$dEsc', '$eEsc', '$aEsc', '$ciEsc', '$diEsc', '$stEsc', '$piEsc')
+    // 1. Upsert customer_data table: Customer = device name, Addrl2 = plant name header
+    $sql1 = "INSERT INTO customer_data (Serial, Phone, Customer, Addrl2, Appuser, Email, Addrl1, City, District, State, PIN)
+             VALUES ('$sEsc', '$pEsc', '$devEsc', '$plantEsc', '$dEsc', '$eEsc', '$aEsc', '$ciEsc', '$diEsc', '$stEsc', '$piEsc')
              ON DUPLICATE KEY UPDATE 
                 Phone = '$pEsc',
-                Customer = '$cEsc',
+                Customer = '$devEsc',
+                Addrl2 = '$plantEsc',
                 Appuser = IF('$dEsc' != '', '$dEsc', Appuser),
                 Email = IF('$eEsc' != '', '$eEsc', Email),
                 Addrl1 = IF('$aEsc' != '', '$aEsc', Addrl1),
@@ -94,13 +101,12 @@ try {
                 PIN = IF('$piEsc' != '', '$piEsc', PIN)";
     $conn->query($sql1);
 
-    // 2. Upsert inverter_data_now table
-    $sql2 = "INSERT INTO inverter_data_now (serial, phone, customer, dealercode)
-             VALUES ('$sEsc', '$pEsc', '$cEsc', '$dEsc')
-             ON DUPLICATE KEY UPDATE 
-                phone = '$pEsc',
-                customer = '$cEsc',
-                dealercode = IF('$dEsc' != '', '$dEsc', dealercode)";
+    // 2. Update existing telemetry record metadata if it exists
+    $sql2 = "UPDATE inverter_data_now 
+             SET phone = '$pEsc', 
+                 customer = '$devEsc', 
+                 dealercode = IF('$dEsc' != '', '$dEsc', dealercode)
+             WHERE serial = '$sEsc'";
     $conn->query($sql2);
 
     // 3. Update users table with serial

@@ -26,24 +26,12 @@ try {
 
     $paramEsc = $conn->real_escape_string($param);
 
-    // Dynamically detect table columns to prevent "Unknown column" SQL errors
-    $colRes = $conn->query("SHOW COLUMNS FROM inverter_data_graph_year");
-    $hasSerialCol = false;
-    $hasIdCol = false;
-    if ($colRes) {
-        while ($c = $colRes->fetch_assoc()) {
-            if (strcasecmp($c['Field'], 'serial_yy') === 0) $hasSerialCol = true;
-            if (strcasecmp($c['Field'], 'id') === 0) $hasIdCol = true;
-        }
-    }
-
-    $whereParts = [];
-    if ($hasSerialCol) $whereParts[] = "serial_yy = '$paramEsc'";
-    if ($hasIdCol) $whereParts[] = "id = '$paramEsc'";
-    if (empty($whereParts)) $whereParts[] = "1=1";
-
-    $sql = "SELECT * FROM inverter_data_graph_year WHERE " . implode(' OR ', $whereParts) . " LIMIT 1";
+    $sql = "SELECT * FROM inverter_data_graph_year WHERE serial_yy = '$paramEsc' LIMIT 1";
     $result = $conn->query($sql);
+    if (!$result || $result->num_rows === 0) {
+        $sqlAlt = "SELECT * FROM inverter_data_graph_year WHERE id = '$paramEsc' LIMIT 1";
+        $result = $conn->query($sqlAlt);
+    }
 
     if ($result && $row = $result->fetch_assoc()) {
         unset($row['serial_yy']);

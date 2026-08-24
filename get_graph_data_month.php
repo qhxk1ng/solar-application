@@ -44,24 +44,12 @@ try {
     }, $candidateKeys);
     $inClause = implode(',', $escapedKeys);
 
-    // Dynamically detect table columns to prevent "Unknown column" SQL errors
-    $colRes = $conn->query("SHOW COLUMNS FROM inverter_data_graph_month");
-    $hasSerialCol = false;
-    $hasIdCol = false;
-    if ($colRes) {
-        while ($c = $colRes->fetch_assoc()) {
-            if (strcasecmp($c['Field'], 'serial_yymm') === 0) $hasSerialCol = true;
-            if (strcasecmp($c['Field'], 'id') === 0) $hasIdCol = true;
-        }
-    }
-
-    $whereParts = [];
-    if ($hasSerialCol) $whereParts[] = "serial_yymm IN ($inClause)";
-    if ($hasIdCol) $whereParts[] = "id IN ($inClause)";
-    if (empty($whereParts)) $whereParts[] = "1=1";
-
-    $sql = "SELECT * FROM inverter_data_graph_month WHERE " . implode(' OR ', $whereParts) . " LIMIT 1";
+    $sql = "SELECT * FROM inverter_data_graph_month WHERE serial_yymm IN ($inClause) LIMIT 1";
     $result = $conn->query($sql);
+    if (!$result || $result->num_rows === 0) {
+        $sqlAlt = "SELECT * FROM inverter_data_graph_month WHERE id IN ($inClause) LIMIT 1";
+        $result = $conn->query($sqlAlt);
+    }
 
     if ($result && $row = $result->fetch_assoc()) {
         unset($row['serial_yymm']);
