@@ -181,6 +181,121 @@ if ($action === 'verify') {
     exit;
 }
 
+// ── CHANGE PHONE (VERIFY OTP ON NEW PHONE & UPDATE DB) ───────────
+if ($action === 'change_phone') {
+    $oldPhone  = trim((string)($_POST['old_phone']  ?? $body['old_phone']  ?? ''));
+    $newPhone  = trim((string)($_POST['new_phone']  ?? $body['new_phone']  ?? $_POST['phone'] ?? $body['phone'] ?? ''));
+    $otp       = trim((string)($_POST['otp']        ?? $body['otp']        ?? ''));
+    $sessionId = trim((string)($_POST['session_id'] ?? $body['session_id'] ?? ''));
+
+    $oldClean = preg_replace('/\D/', '', $oldPhone);
+    $old10 = (strlen($oldClean) >= 10) ? substr($oldClean, -10) : $oldClean;
+
+    $newClean = preg_replace('/\D/', '', $newPhone);
+    $new10 = (strlen($newClean) >= 10) ? substr($newClean, -10) : $newClean;
+
+    if (empty($old10) || empty($new10)) {
+        $conn->close();
+        echo json_encode(['success' => false, 'message' => 'Both current and new phone numbers are required']);
+        exit;
+    }
+
+    if ($old10 === $new10) {
+        $conn->close();
+        echo json_encode(['success' => false, 'message' => 'New phone number must be different from current phone']);
+        exit;
+    }
+
+    if (strlen($new10) !== 10) {
+        $conn->close();
+        echo json_encode(['success' => false, 'message' => 'Please enter a valid 10-digit mobile number']);
+        exit;
+    }
+
+    if (empty($otp)) {
+        $conn->close();
+        echo json_encode(['success' => false, 'message' => 'OTP is required to change phone number']);
+        exit;
+    }
+
+    $sid = $sessionId;
+    $newPhoneEsc = $conn->real_escape_string($new10);
+
+    if (empty($sid)) {
+        $res = $conn->query("SELECT * FROM otp_codes
+                             WHERE phone='$newPhoneEsc' AND verified=0
+                             ORDER BY id DESC LIMIT 1");
+        if ($res && $row = $res->fetch_assoc()) {
+            $sid = $row['session_id'];
+        }
+    }
+
+    // Verify with 2Factor
+    $verified = false;
+    if (!empty($sid)) {
+        $verUrl = "https://2factor.in/API/V1/" . TWO_FACTOR_API_KEY . "/SMS/VERIFY/" . urlencode($sid) . "/" . urlencode($otp);
+        $ch = curl_init($verUrl);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT        => 8,
+            CURLOPT_SSL_VERIFYPEER => false,
+        ]);
+        $vResp = curl_exec($ch);
+        curl_close($ch);
+
+        $vData = json_decode($vResp, true);
+        if (($vData['Status'] ?? '') === 'Success' && stripos($vData['Details'] ?? '', 'OTP Matched') !== false) {
+            $verified = true;
+        }
+    }
+
+    if (!$verified) {
+        // Local fallback check in otp_codes table
+        $otpEsc = $conn->real_escape_string($otp);
+        $localChk = $conn->query("SELECT id FROM otp_codes WHERE phone='$newPhoneEsc' AND (session_id='$sid' OR otp='$otpEsc') AND expires_at >= NOW() AND verified=0 LIMIT 1");
+        if ($localChk && $localChk->num_rows > 0) {
+            $verified = true;
+        }
+    }
+
+    if (!$verified) {
+        $conn->close();
+        echo json_encode(['success' => false, 'message' => 'Invalid or expired OTP for the new phone number. Please try again.']);
+        exit;
+    }
+
+    // Check if new phone is already registered to another account
+    $newVariants = array_unique([$new10, '+91'.$new10, '91'.$new10, '0'.$new10]);
+    $newEscArr = array_map(fn($v) => "'" . $conn->real_escape_string($v) . "'", $newVariants);
+    $newInSql = implode(',', $newEscArr);
+
+    $chkUser = $conn->query("SELECT id FROM users WHERE phone IN ($newInSql) LIMIT 1");
+    if ($chkUser && $chkUser->num_rows > 0) {
+        $conn->close();
+        echo json_encode(['success' => false, 'message' => 'This new phone number is already registered to another account']);
+        exit;
+    }
+
+    // Update old phone to new phone across tables
+    $oldVariants = array_unique([$old10, '+91'.$old10, '91'.$old10, '0'.$old10, $oldPhone]);
+    $oldEscArr = array_map(fn($v) => "'" . $conn->real_escape_string($v) . "'", $oldVariants);
+    $oldInSql = implode(',', $oldEscArr);
+
+    $conn->query("UPDATE users SET phone='$newPhoneEsc' WHERE phone IN ($oldInSql) OR username IN ($oldInSql)");
+    $conn->query("UPDATE customer_data SET Phone='$newPhoneEsc' WHERE Phone IN ($oldInSql)");
+    $conn->query("UPDATE dealer_data SET phone='$newPhoneEsc' WHERE phone IN ($oldInSql)");
+    $conn->query("UPDATE dealer_data SET support_phone='$newPhoneEsc' WHERE support_phone IN ($oldInSql)");
+    $conn->query("UPDATE otp_codes SET verified=1 WHERE phone='$newPhoneEsc'");
+
+    $conn->close();
+    echo json_encode([
+        'success'   => true,
+        'message'   => 'Phone number successfully updated to ' . $new10,
+        'new_phone' => $new10,
+    ]);
+    exit;
+}
+
 $conn->close();
-echo json_encode(['success' => false, 'message' => 'Invalid action. Use send or verify.']);
+echo json_encode(['success' => false, 'message' => 'Invalid action. Use send, verify, or change_phone.']);
 ?>
