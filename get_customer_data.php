@@ -210,13 +210,11 @@ foreach ($serials as $s) {
     $rawCust = trim((string)($cust['Customer'] ?? ($usr['username'] ?? ($now['customer'] ?? ''))));
     $rawPlant = trim((string)($cust['Addrl2'] ?? ''));
     
-    // Plant / site name header
-    $siteName = !empty($rawPlant) ? $rawPlant : (!empty($rawCust) ? $rawCust : 'Solar Plant');
+    // Plant / site name header: use Addrl2 if set, otherwise default to "Solar Plant"
+    $siteName = !empty($rawPlant) ? $rawPlant : 'Solar Plant';
     
-    // Specific Device Name
-    $deviceName = (!empty($rawCust) && $rawCust !== $siteName) 
-        ? $rawCust 
-        : (!empty($now['customer']) && $now['customer'] !== $siteName ? $now['customer'] : "Inverter $sTrim");
+    // Specific Device Name: use Customer name if set, otherwise fallback to inverter serial
+    $deviceName = !empty($rawCust) ? $rawCust : (!empty($now['customer']) ? $now['customer'] : "Inverter $sTrim");
 
     $record['customer']    = $rawCust;
     $record['Customer']    = $rawCust;
@@ -230,6 +228,11 @@ foreach ($serials as $s) {
     // Phone Number
     $record['phone'] = !empty($cust['Phone']) ? $cust['Phone'] : (!empty($usr['phone']) ? $usr['phone'] : ($now['phone'] ?? ''));
     $record['Phone'] = $record['phone'];
+
+    // Owner / Customer Registered Account Name from users table
+    $ownerName = !empty($usr['username']) ? trim($usr['username']) : (!empty($cust['Customer']) ? trim($cust['Customer']) : '');
+    $record['owner_name'] = $ownerName;
+    $record['username']   = $ownerName;
 
     // Address & Location from customer_data / users
     $addr1 = trim((string)($cust['Addrl1'] ?? ($cust['address'] ?? ($cust['Address'] ?? ''))));

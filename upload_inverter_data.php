@@ -171,17 +171,25 @@ foreach ($tables as $i => $info) {
     $values = [];
     $updates = [];
 
-    $profileFieldsToPreserve = ['phone', 'customer', 'email', 'addrl1', 'addrl2', 'city', 'district', 'state', 'pincode', 'dealercode', 'apppass'];
+    // Fields that must NEVER be modified by microcontroller payloads
+    $disallowedFromMicrocontroller = [
+        'customer', 'plant_name', 'site_name', 'device_name',
+        'addrl1', 'addrl2', 'city', 'district', 'state', 'pincode',
+        'apppass'
+    ];
 
     foreach ($row as $key => $value) {
+        $keyLower = strtolower($key);
+        // Strictly ignore any name or address fields sent by microcontroller
+        if (in_array($keyLower, $disallowedFromMicrocontroller)) {
+            continue;
+        }
+
         $safe_key = $mysqli->real_escape_string($key);
         $safe_val = $mysqli->real_escape_string((string)$value);
         $columns[] = "`$safe_key`";
         $values[] = "'$safe_val'";
         if ($key !== $keyName) {
-            if (in_array($key, $profileFieldsToPreserve) && trim($safe_val) === '') {
-                continue;
-            }
             $updates[] = "`$safe_key`='$safe_val'";
         }
     }

@@ -372,26 +372,8 @@ if (isset($dataArray['Serial'])) {
     $hasExistingRow = ($checkOwner && $checkOwner->num_rows > 0);
     $existingRow = $hasExistingRow ? $checkOwner->fetch_assoc() : null;
 
-    // If no row exists in customer_data, populate initial metadata if not deleted
-    if (!$hasExistingRow) {
-        $ownerFields = ['Customer', 'Addrl1', 'Addrl2', 'City', 'District', 'State', 'PIN', 'Phone', 'Email', 'Appuser'];
-        foreach ($ownerFields as $of) {
-            if (isset($dataArray[$of]) && trim((string)$dataArray[$of]) !== '') {
-                $val = trim((string)$dataArray[$of]);
-                // Suppress if phone matches deletion_requests
-                if ($of === 'Phone') {
-                    $cleanP = substr(preg_replace('/\D/', '', $val), -10);
-                    if (!empty($cleanP)) {
-                        $chkDel = $conn->query("SELECT id FROM deletion_requests WHERE phone LIKE '%$cleanP%' LIMIT 1");
-                        if ($chkDel && $chkDel->num_rows > 0) continue;
-                    }
-                }
-                $esc = "'" . $conn->real_escape_string($val) . "'";
-                $columns[] = "`$of`";
-                $values[] = $esc;
-            }
-        }
-    }
+    // Strictly ignore any Customer / Plant names from microcontroller payload
+    // All account ownership and names are server-authoritative and managed via App / Cloud Database
 
     if (!empty($setClauses)) {
         $updateCustomerSQL = "

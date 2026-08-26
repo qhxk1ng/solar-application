@@ -26,18 +26,16 @@ try {
 
     $serial      = trim((string)($data['serial'] ?? $data['Serial'] ?? $data['serial_number'] ?? ''));
     $phone       = trim((string)($data['phone'] ?? $data['Phone'] ?? $data['mobile'] ?? ''));
-    $plantName   = trim((string)($data['plant_name'] ?? 'Solar Plant'));
-    $deviceName  = trim((string)($data['device_name'] ?? $data['customer_name'] ?? $data['Customer'] ?? ''));
-    if (empty($deviceName)) {
-        $deviceName = $plantName;
-    }
-    $dealerCode  = trim((string)($data['dealer_code'] ?? $data['Appuser'] ?? $data['installer_code'] ?? ''));
-    $email       = trim((string)($data['email'] ?? $data['Email'] ?? ''));
-    $address     = trim((string)($data['address'] ?? $data['Addrl1'] ?? ''));
-    $city        = trim((string)($data['city'] ?? $data['City'] ?? ''));
-    $district    = trim((string)($data['district'] ?? $data['District'] ?? ''));
-    $state       = trim((string)($data['state'] ?? $data['State'] ?? ''));
-    $pin         = trim((string)($data['pin'] ?? $data['PIN'] ?? $data['pincode'] ?? ''));
+    $plantName   = isset($data['plant_name']) ? trim((string)$data['plant_name']) : (isset($data['site_name']) ? trim((string)$data['site_name']) : '');
+    $deviceName  = isset($data['device_name']) ? trim((string)$data['device_name']) : (isset($data['customer_name']) ? trim((string)$data['customer_name']) : (isset($data['Customer']) ? trim((string)$data['Customer']) : ''));
+    $capacity    = isset($data['capacity']) ? trim((string)$data['capacity']) : (isset($data['model']) ? trim((string)$data['model']) : '');
+    $dealerCode  = isset($data['dealer_code']) ? trim((string)$data['dealer_code']) : (isset($data['Appuser']) ? trim((string)$data['Appuser']) : (isset($data['installer_code']) ? trim((string)$data['installer_code']) : ''));
+    $email       = isset($data['email']) ? trim((string)$data['email']) : (isset($data['Email']) ? trim((string)$data['Email']) : '');
+    $address     = isset($data['address']) ? trim((string)$data['address']) : (isset($data['Addrl1']) ? trim((string)$data['Addrl1']) : '');
+    $city        = isset($data['city']) ? trim((string)$data['city']) : (isset($data['City']) ? trim((string)$data['City']) : '');
+    $district    = isset($data['district']) ? trim((string)$data['district']) : (isset($data['District']) ? trim((string)$data['District']) : '');
+    $state       = isset($data['state']) ? trim((string)$data['state']) : (isset($data['State']) ? trim((string)$data['State']) : '');
+    $pin         = isset($data['pin']) ? trim((string)$data['pin']) : (isset($data['PIN']) ? trim((string)$data['PIN']) : (isset($data['pincode']) ? trim((string)$data['pincode']) : ''));
 
     if (empty($serial) || empty($phone)) {
         echo json_encode([
@@ -75,6 +73,7 @@ try {
     $pEsc    = $conn->real_escape_string($raw10);
     $plantEsc= $conn->real_escape_string($plantName);
     $devEsc  = $conn->real_escape_string($deviceName);
+    $capEsc  = $conn->real_escape_string($capacity);
     $dEsc    = $conn->real_escape_string($dealerCode);
     $eEsc    = $conn->real_escape_string($email);
     $aEsc    = $conn->real_escape_string($address);
@@ -83,29 +82,35 @@ try {
     $stEsc   = $conn->real_escape_string($state);
     $piEsc   = $conn->real_escape_string($pin);
 
+    $initialDev   = !empty($devEsc) ? $devEsc : (!empty($plantEsc) ? $plantEsc : "Inverter $sEsc");
+    $initialPlant = !empty($plantEsc) ? $plantEsc : "My Solar Plant";
+    $initialCap   = !empty($capEsc) ? $capEsc : "3.3";
+
     $conn->begin_transaction();
 
-    // 1. Upsert customer_data table: Customer = device name, Addrl2 = plant name header
-    $sql1 = "INSERT INTO customer_data (Serial, Phone, Customer, Addrl2, Appuser, Email, Addrl1, City, District, State, PIN)
-             VALUES ('$sEsc', '$pEsc', '$devEsc', '$plantEsc', '$dEsc', '$eEsc', '$aEsc', '$ciEsc', '$diEsc', '$stEsc', '$piEsc')
+    // 1. Upsert customer_data table: Customer = device name, Addrl2 = plant name header, model = capacity
+    $sql1 = "INSERT INTO customer_data (Serial, Phone, Customer, Addrl2, model, Appuser, Email, Addrl1, City, District, State, PIN)
+             VALUES ('$sEsc', '$pEsc', '$initialDev', '$initialPlant', '$initialCap', '$dEsc', '$eEsc', '$aEsc', '$ciEsc', '$diEsc', '$stEsc', '$piEsc')
              ON DUPLICATE KEY UPDATE 
-                Phone = '$pEsc',
-                Customer = '$devEsc',
-                Addrl2 = '$plantEsc',
-                Appuser = IF('$dEsc' != '', '$dEsc', Appuser),
-                Email = IF('$eEsc' != '', '$eEsc', Email),
-                Addrl1 = IF('$aEsc' != '', '$aEsc', Addrl1),
-                City = IF('$ciEsc' != '', '$ciEsc', City),
+                Phone    = IF('$pEsc' != '', '$pEsc', Phone),
+                Customer = IF('$devEsc' != '', '$devEsc', Customer),
+                Addrl2   = IF('$plantEsc' != '', '$plantEsc', Addrl2),
+                model    = IF('$capEsc' != '', '$capEsc', model),
+                Appuser  = IF('$dEsc' != '', '$dEsc', Appuser),
+                Email    = IF('$eEsc' != '', '$eEsc', Email),
+                Addrl1   = IF('$aEsc' != '', '$aEsc', Addrl1),
+                City     = IF('$ciEsc' != '', '$ciEsc', City),
                 District = IF('$diEsc' != '', '$diEsc', District),
-                State = IF('$stEsc' != '', '$stEsc', State),
-                PIN = IF('$piEsc' != '', '$piEsc', PIN)";
+                State    = IF('$stEsc' != '', '$stEsc', State),
+                PIN      = IF('$piEsc' != '', '$piEsc', PIN)";
     $conn->query($sql1);
 
     // 2. Update existing telemetry record metadata if it exists
     $sql2 = "UPDATE inverter_data_now 
-             SET phone = '$pEsc', 
-                 customer = '$devEsc', 
-                 dealercode = IF('$dEsc' != '', '$dEsc', dealercode)
+             SET phone = IF('$pEsc' != '', '$pEsc', phone), 
+                 customer = IF('$devEsc' != '', '$devEsc', customer), 
+                 dealercode = IF('$dEsc' != '', '$dEsc', dealercode),
+                 model = IF('$capEsc' != '', '$capEsc', model)
              WHERE serial = '$sEsc'";
     $conn->query($sql2);
 

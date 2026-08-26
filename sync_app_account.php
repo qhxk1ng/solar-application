@@ -138,7 +138,7 @@ if (!empty($password)) {
 
 // 1. Update customer_data table (authoritative plant & address database)
 $custUpdates = [];
-if (!empty($name))     $custUpdates[] = "Customer = '$nameEsc'";
+if (!empty($serial) && !empty($name)) $custUpdates[] = "Customer = '$nameEsc'";
 if (!empty($email))    $custUpdates[] = "Email = '$emailEsc'";
 if (!empty($addr1))    $custUpdates[] = "Addrl1 = '" . $conn->real_escape_string($addr1) . "'";
 if (!empty($city))     $custUpdates[] = "City = '" . $conn->real_escape_string($city) . "'";
@@ -159,7 +159,7 @@ if (!empty($custUpdates)) {
 
 // 2. Update inverter_data_now with customer profile & address directly from the App
 $nowUpdates = [];
-if (!empty($name))     $nowUpdates[] = "customer = '$nameEsc'";
+if (!empty($serial) && !empty($name)) $nowUpdates[] = "customer = '$nameEsc'";
 if (!empty($email))    $nowUpdates[] = "email = '$emailEsc'";
 if (!empty($phone))    $nowUpdates[] = "phone = '$phoneEsc'";
 if (!empty($addr1))    $nowUpdates[] = "addrl1 = '" . $conn->real_escape_string($addr1) . "'";
@@ -172,11 +172,11 @@ if (!empty($capacity)) $nowUpdates[] = "model = '" . $conn->real_escape_string($
 
 if (!empty($nowUpdates)) {
     if (!empty($serial)) {
-        $where = "serial = '" . $conn->real_escape_string($serial) . "'";
+        $whereNow = "serial = '" . $conn->real_escape_string($serial) . "'";
     } else {
-        $where = "phone IN ($inSql)";
+        $whereNow = "phone IN ($inSql)";
     }
-    $updateNowSql = "UPDATE inverter_data_now SET " . implode(", ", $nowUpdates) . " WHERE $where";
+    $updateNowSql = "UPDATE inverter_data_now SET " . implode(", ", $nowUpdates) . " WHERE $whereNow";
     $conn->query($updateNowSql);
 }
 
