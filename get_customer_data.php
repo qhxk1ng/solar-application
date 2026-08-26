@@ -207,14 +207,14 @@ foreach ($serials as $s) {
     $record['serial'] = $sTrim;
 
     // Customer Name & Site / Plant Name Separation
-    $rawCust = trim((string)($cust['Customer'] ?? ($usr['username'] ?? ($now['customer'] ?? ''))));
+    $rawCust = trim((string)($cust['Customer'] ?? ($now['customer'] ?? '')));
     $rawPlant = trim((string)($cust['Addrl2'] ?? ''));
     
     // Plant / site name header: use Addrl2 if set, otherwise default to "Solar Plant"
     $siteName = !empty($rawPlant) ? $rawPlant : 'Solar Plant';
     
     // Specific Device Name: use Customer name if set, otherwise fallback to inverter serial
-    $deviceName = !empty($rawCust) ? $rawCust : (!empty($now['customer']) ? $now['customer'] : "Inverter $sTrim");
+    $deviceName = !empty($rawCust) ? $rawCust : "Inverter $sTrim";
 
     $record['customer']    = $rawCust;
     $record['Customer']    = $rawCust;
