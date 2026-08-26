@@ -62,17 +62,21 @@ if (!empty($appuser)) {
     }
 }
 
-// 2. If phone is provided, generate all phone variants (+91, 91, 0, 10-digit) for instant indexed matching
+// 2. If phone is provided, generate all phone variants (+91, 91, 0, 10-digit, spaced, hyphens) for instant matching
 if (!empty($phone)) {
     $cleanPhone = preg_replace('/\D/', '', $phone);
     $raw10 = (strlen($cleanPhone) >= 10) ? substr($cleanPhone, -10) : $cleanPhone;
+    $raw10Esc = $conn->real_escape_string($raw10);
 
     $variants = array_values(array_unique(array_filter([
         $phone,
         $cleanPhone,
         $raw10,
         '+91' . $raw10,
+        '+91 ' . $raw10,
+        '+91-' . $raw10,
         '91' . $raw10,
+        '91 ' . $raw10,
         '0' . $raw10,
     ])));
 
@@ -81,8 +85,8 @@ if (!empty($phone)) {
     }, $variants);
     $inSql = implode(',', $vEscaped);
 
-    // Check inverter_data_now table (indexed IN query)
-    $sqlNowSerials = "SELECT DISTINCT serial FROM inverter_data_now WHERE phone IN ($inSql)";
+    // Check inverter_data_now table (indexed IN query + fallback)
+    $sqlNowSerials = "SELECT DISTINCT serial FROM inverter_data_now WHERE phone IN ($inSql) OR phone LIKE '%$raw10Esc'";
     $resNowSerials = $conn->query($sqlNowSerials);
     if ($resNowSerials) {
         while ($row = $resNowSerials->fetch_assoc()) {
@@ -91,7 +95,7 @@ if (!empty($phone)) {
     }
 
     // Check users table (user account to serial binding)
-    $sqlUserSerials = "SELECT DISTINCT serial FROM users WHERE phone IN ($inSql) AND serial IS NOT NULL AND serial != ''";
+    $sqlUserSerials = "SELECT DISTINCT serial FROM users WHERE (phone IN ($inSql) OR phone LIKE '%$raw10Esc') AND serial IS NOT NULL AND serial != ''";
     $resUserSerials = $conn->query($sqlUserSerials);
     if ($resUserSerials) {
         while ($row = $resUserSerials->fetch_assoc()) {
@@ -100,7 +104,7 @@ if (!empty($phone)) {
     }
 
     // Check customer_data table (authoritative customer database)
-    $sqlCustSerials = "SELECT DISTINCT Serial FROM customer_data WHERE Phone IN ($inSql)";
+    $sqlCustSerials = "SELECT DISTINCT Serial FROM customer_data WHERE Phone IN ($inSql) OR Phone LIKE '%$raw10Esc'";
     $resCustSerials = $conn->query($sqlCustSerials);
     if ($resCustSerials) {
         while ($row = $resCustSerials->fetch_assoc()) {
