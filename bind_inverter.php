@@ -24,18 +24,19 @@ try {
     $data = json_decode($rawInput, true);
     if (!$data || !is_array($data)) $data = $_REQUEST;
 
-    $serial      = trim((string)($data['serial'] ?? $data['Serial'] ?? $data['serial_number'] ?? ''));
-    $phone       = trim((string)($data['phone'] ?? $data['Phone'] ?? $data['mobile'] ?? ''));
-    $plantName   = isset($data['plant_name']) ? trim((string)$data['plant_name']) : (isset($data['site_name']) ? trim((string)$data['site_name']) : '');
-    $deviceName  = isset($data['device_name']) ? trim((string)$data['device_name']) : (isset($data['customer_name']) ? trim((string)$data['customer_name']) : (isset($data['Customer']) ? trim((string)$data['Customer']) : ''));
-    $capacity    = isset($data['capacity']) ? trim((string)$data['capacity']) : (isset($data['model']) ? trim((string)$data['model']) : '');
-    $dealerCode  = isset($data['dealer_code']) ? trim((string)$data['dealer_code']) : (isset($data['Appuser']) ? trim((string)$data['Appuser']) : (isset($data['installer_code']) ? trim((string)$data['installer_code']) : ''));
-    $email       = isset($data['email']) ? trim((string)$data['email']) : (isset($data['Email']) ? trim((string)$data['Email']) : '');
-    $address     = isset($data['address']) ? trim((string)$data['address']) : (isset($data['Addrl1']) ? trim((string)$data['Addrl1']) : '');
-    $city        = isset($data['city']) ? trim((string)$data['city']) : (isset($data['City']) ? trim((string)$data['City']) : '');
-    $district    = isset($data['district']) ? trim((string)$data['district']) : (isset($data['District']) ? trim((string)$data['District']) : '');
-    $state       = isset($data['state']) ? trim((string)$data['state']) : (isset($data['State']) ? trim((string)$data['State']) : '');
-    $pin         = isset($data['pin']) ? trim((string)$data['pin']) : (isset($data['PIN']) ? trim((string)$data['PIN']) : (isset($data['pincode']) ? trim((string)$data['pincode']) : ''));
+    $serial       = trim((string)($data['serial'] ?? $data['Serial'] ?? $data['serial_number'] ?? ''));
+    $phone        = trim((string)($data['phone'] ?? $data['Phone'] ?? $data['mobile'] ?? ''));
+    $customerName = isset($data['customer_name']) ? trim((string)$data['customer_name']) : (isset($data['user_name']) ? trim((string)$data['user_name']) : (isset($data['owner_name']) ? trim((string)$data['owner_name']) : ''));
+    $plantName    = isset($data['plant_name']) ? trim((string)$data['plant_name']) : (isset($data['site_name']) ? trim((string)$data['site_name']) : '');
+    $deviceName   = isset($data['device_name']) ? trim((string)$data['device_name']) : (isset($data['inverter_name']) ? trim((string)$data['inverter_name']) : (isset($data['Customer']) ? trim((string)$data['Customer']) : ''));
+    $capacity     = isset($data['capacity']) ? trim((string)$data['capacity']) : (isset($data['model']) ? trim((string)$data['model']) : '');
+    $dealerCode   = isset($data['dealer_code']) ? trim((string)$data['dealer_code']) : (isset($data['Appuser']) ? trim((string)$data['Appuser']) : (isset($data['installer_code']) ? trim((string)$data['installer_code']) : ''));
+    $email        = isset($data['email']) ? trim((string)$data['email']) : (isset($data['Email']) ? trim((string)$data['Email']) : '');
+    $address      = isset($data['address']) ? trim((string)$data['address']) : (isset($data['Addrl1']) ? trim((string)$data['Addrl1']) : '');
+    $city         = isset($data['city']) ? trim((string)$data['city']) : (isset($data['City']) ? trim((string)$data['City']) : '');
+    $district     = isset($data['district']) ? trim((string)$data['district']) : (isset($data['District']) ? trim((string)$data['District']) : '');
+    $state        = isset($data['state']) ? trim((string)$data['state']) : (isset($data['State']) ? trim((string)$data['State']) : '');
+    $pin          = isset($data['pin']) ? trim((string)$data['pin']) : (isset($data['PIN']) ? trim((string)$data['PIN']) : (isset($data['pincode']) ? trim((string)$data['pincode']) : ''));
 
     if (empty($serial) || empty($phone)) {
         echo json_encode([
@@ -71,6 +72,7 @@ try {
 
     $sEsc    = $conn->real_escape_string($serial);
     $pEsc    = $conn->real_escape_string($raw10);
+    $custEsc = $conn->real_escape_string($customerName);
     $plantEsc= $conn->real_escape_string($plantName);
     $devEsc  = $conn->real_escape_string($deviceName);
     $capEsc  = $conn->real_escape_string($capacity);
@@ -82,8 +84,8 @@ try {
     $stEsc   = $conn->real_escape_string($state);
     $piEsc   = $conn->real_escape_string($pin);
 
-    $initialDev   = !empty($devEsc) ? $devEsc : (!empty($plantEsc) ? $plantEsc : "Inverter $sEsc");
-    $initialPlant = !empty($plantEsc) ? $plantEsc : "My Solar Plant";
+    $initialDev   = !empty($devEsc) ? $devEsc : "Inverter $sEsc";
+    $initialPlant = !empty($plantEsc) ? $plantEsc : "All Solar Plants";
     $initialCap   = !empty($capEsc) ? $capEsc : "3.3";
 
     $conn->begin_transaction();
@@ -114,8 +116,12 @@ try {
              WHERE serial = '$sEsc'";
     $conn->query($sql2);
 
-    // 3. Update users table with serial
-    $sql3 = "UPDATE users SET serial = '$sEsc' WHERE phone IN ($phoneInSql) OR username IN ($phoneInSql)";
+    // 3. Update users table with serial and customer name if provided
+    $usrUpdates = ["serial = '$sEsc'"];
+    if (!empty($custEsc)) {
+        $usrUpdates[] = "username = '$custEsc'";
+    }
+    $sql3 = "UPDATE users SET " . implode(', ', $usrUpdates) . " WHERE phone IN ($phoneInSql) OR username IN ($phoneInSql)";
     $conn->query($sql3);
 
     $conn->commit();

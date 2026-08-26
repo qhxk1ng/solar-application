@@ -181,12 +181,15 @@ if ($resCust) {
     }
 }
 
-// 3. Fetch user accounts from users table
-$sqlUsr = "SELECT serial, username, phone, dealer_id FROM users WHERE serial IN ($serialList)";
+// 3. Fetch user accounts from users table by serial or phone
+$phoneClause = !empty($inSql) ? " OR phone IN ($inSql)" : "";
+$sqlUsr = "SELECT serial, username, phone, dealer_id FROM users WHERE serial IN ($serialList)$phoneClause";
 $resUsr = $conn->query($sqlUsr);
 $usrMap = [];
+$defaultUserRow = null;
 if ($resUsr) {
     while ($r = $resUsr->fetch_assoc()) {
+        if ($defaultUserRow === null) $defaultUserRow = $r;
         if (!empty($r['serial'])) {
             $sKey = trim($r['serial']);
             $usrMap[$sKey] = $r;
@@ -201,7 +204,7 @@ foreach ($serials as $s) {
     $sTrim = trim($s);
     $now = $nowMap[$sTrim] ?? ($nowMap[strtoupper($sTrim)] ?? ($nowMap[strtolower($sTrim)] ?? []));
     $cust = $custMap[$sTrim] ?? ($custMap[strtoupper($sTrim)] ?? ($custMap[strtolower($sTrim)] ?? []));
-    $usr = $usrMap[$sTrim] ?? ($usrMap[strtoupper($sTrim)] ?? ($usrMap[strtolower($sTrim)] ?? []));
+    $usr = $usrMap[$sTrim] ?? ($usrMap[strtoupper($sTrim)] ?? ($usrMap[strtolower($sTrim)] ?? $defaultUserRow));
 
     $record = [];
     $record['serial'] = $sTrim;
@@ -230,9 +233,13 @@ foreach ($serials as $s) {
     $record['Phone'] = $record['phone'];
 
     // Owner / Customer Registered Account Name from users table
-    $ownerName = !empty($usr['username']) ? trim($usr['username']) : (!empty($cust['Customer']) ? trim($cust['Customer']) : '');
-    $record['owner_name'] = $ownerName;
-    $record['username']   = $ownerName;
+    $ownerName = !empty($usr['username']) ? trim($usr['username']) : (!empty($cust['Customer']) ? trim($cust['Customer']) : 'Customer');
+    $record['owner_name']    = $ownerName;
+    $record['username']      = $ownerName;
+    $record['customer_name'] = $ownerName;
+    $record['customerName']  = $ownerName;
+    $record['user_name']     = $ownerName;
+    $record['userName']      = $ownerName;
 
     // Address & Location from customer_data / users
     $addr1 = trim((string)($cust['Addrl1'] ?? ($cust['address'] ?? ($cust['Address'] ?? ''))));

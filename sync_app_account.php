@@ -68,24 +68,25 @@ if ($conn->connect_error) {
 
 $phoneEsc = $conn->real_escape_string($phone);
 $usernameEsc = $conn->real_escape_string($username);
+$nameEsc = $conn->real_escape_string($name);
 $emailEsc = $conn->real_escape_string($email);
 $roleEsc = $conn->real_escape_string($role);
+
+$raw10 = (strlen($phone) >= 10) ? substr($phone, -10) : $phone;
+$vEsc = array_map(fn($v) => "'" . $conn->real_escape_string($v) . "'", array_unique([
+    $phone,
+    $raw10,
+    '+91' . $raw10,
+    '91' . $raw10,
+    '0' . $raw10,
+    $phoneEsc
+]));
+$inSql = implode(',', $vEsc);
 
 // Update or insert into users table if password is provided
 if (!empty($password)) {
     $hashedPassword = password_hash($password, PASSWORD_BCRYPT);
     $hashEsc = $conn->real_escape_string($hashedPassword);
-
-    $raw10 = (strlen($phone) >= 10) ? substr($phone, -10) : $phone;
-    $vEsc = array_map(fn($v) => "'" . $conn->real_escape_string($v) . "'", array_unique([
-        $phone,
-        $raw10,
-        '+91' . $raw10,
-        '91' . $raw10,
-        '0' . $raw10,
-        $usernameEsc
-    ]));
-    $inSql = implode(',', $vEsc);
 
     // Auto-migrate columns
     $conn->query("ALTER TABLE dealer_data ADD COLUMN IF NOT EXISTS company_name VARCHAR(150) DEFAULT NULL");
@@ -133,7 +134,7 @@ if (!empty($password)) {
     }
 } else if (!empty($name)) {
     // If name is passed without password update (e.g. rename plant from dashboard), update users username
-    $conn->query("UPDATE users SET username = '$usernameEsc' WHERE phone IN ($inSql)");
+    $conn->query("UPDATE users SET username = '$nameEsc' WHERE phone IN ($inSql)");
 }
 
 // 1. Update customer_data table (authoritative plant & address database)

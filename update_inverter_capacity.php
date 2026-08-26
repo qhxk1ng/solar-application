@@ -23,11 +23,13 @@ if (!empty($rawInput)) {
     if (is_array($decoded)) $body = $decoded;
 }
 
-$serial   = trim((string)($_POST['serial'] ?? ($body['serial'] ?? ($_GET['serial'] ?? ''))));
-$capacity = trim((string)($_POST['capacity'] ?? ($body['capacity'] ?? ($_GET['capacity'] ?? ''))));
-$plantName= trim((string)($_POST['plant_name'] ?? ($body['plant_name'] ?? ($_GET['plant_name'] ?? ($_POST['name'] ?? ($body['name'] ?? ''))))));
-$phone    = trim((string)($_POST['phone'] ?? ($body['phone'] ?? ($_GET['phone'] ?? ''))));
-$dealerCode= trim((string)($_POST['dealer_code'] ?? ($body['dealer_code'] ?? ($_POST['appuser'] ?? ($body['appuser'] ?? '')))));
+$serial       = trim((string)($_POST['serial'] ?? ($body['serial'] ?? ($_GET['serial'] ?? ''))));
+$capacity     = trim((string)($_POST['capacity'] ?? ($body['capacity'] ?? ($_GET['capacity'] ?? ''))));
+$customerName = trim((string)($_POST['customer_name'] ?? ($body['customer_name'] ?? ($_GET['customer_name'] ?? ($_POST['user_name'] ?? ($body['user_name'] ?? ''))))));
+$plantName    = trim((string)($_POST['plant_name'] ?? ($body['plant_name'] ?? ($_GET['plant_name'] ?? ($_POST['site_name'] ?? ($body['site_name'] ?? ''))))));
+$deviceName   = trim((string)($_POST['device_name'] ?? ($body['device_name'] ?? ($_GET['device_name'] ?? ($_POST['inverter_name'] ?? ($body['inverter_name'] ?? ($_POST['name'] ?? ($body['name'] ?? ''))))))));
+$phone        = trim((string)($_POST['phone'] ?? ($body['phone'] ?? ($_GET['phone'] ?? ''))));
+$dealerCode   = trim((string)($_POST['dealer_code'] ?? ($body['dealer_code'] ?? ($_POST['appuser'] ?? ($body['appuser'] ?? '')))));
 
 if (empty($serial) && empty($phone)) {
     http_response_code(400);
@@ -36,7 +38,9 @@ if (empty($serial) && empty($phone)) {
 
 $serialEsc   = $conn->real_escape_string($serial);
 $capacityEsc = $conn->real_escape_string($capacity);
-$nameEsc     = $conn->real_escape_string($plantName);
+$custEsc     = $conn->real_escape_string($customerName);
+$plantEsc    = $conn->real_escape_string($plantName);
+$devEsc      = $conn->real_escape_string($deviceName);
 $phoneEsc    = $conn->real_escape_string($phone);
 $dealerEsc   = $conn->real_escape_string($dealerCode);
 
@@ -62,7 +66,8 @@ if (!empty($serial)) {
 
 $custUpdates = [];
 if (!empty($capacity))  $custUpdates[] = "model = '$capacityEsc'";
-if (!empty($plantName)) $custUpdates[] = "Customer = '$nameEsc'";
+if (!empty($deviceName))$custUpdates[] = "Customer = '$devEsc'";
+if (!empty($plantName)) $custUpdates[] = "Addrl2 = '$plantEsc'";
 if (!empty($dealerCode))$custUpdates[] = "Appuser = '$dealerEsc'";
 if (!empty($phone))     $custUpdates[] = "Phone = '$phoneEsc'";
 
@@ -72,8 +77,8 @@ if (!empty($custUpdates)) {
         $sqlCustUpdate = "UPDATE customer_data SET " . implode(", ", $custUpdates) . " WHERE $whereCust";
         $conn->query($sqlCustUpdate);
     } else if (!empty($serial)) {
-        $sqlCustInsert = "INSERT INTO customer_data (Serial, Customer, model, Phone, Appuser) 
-            VALUES ('$serialEsc', '$nameEsc', '$capacityEsc', '$phoneEsc', '$dealerEsc')
+        $sqlCustInsert = "INSERT INTO customer_data (Serial, Customer, Addrl2, model, Phone, Appuser) 
+            VALUES ('$serialEsc', '$devEsc', '$plantEsc', '$capacityEsc', '$phoneEsc', '$dealerEsc')
             ON DUPLICATE KEY UPDATE " . implode(", ", $custUpdates);
         $conn->query($sqlCustInsert);
     }
@@ -88,7 +93,7 @@ if (!empty($serial)) {
 
 $nowUpdates = [];
 if (!empty($capacity))  $nowUpdates[] = "model = '$capacityEsc'";
-if (!empty($plantName)) $nowUpdates[] = "customer = '$nameEsc'";
+if (!empty($deviceName))$nowUpdates[] = "customer = '$devEsc'";
 if (!empty($dealerCode))$nowUpdates[] = "dealercode = '$dealerEsc'";
 if (!empty($phone))     $nowUpdates[] = "phone = '$phoneEsc'";
 
@@ -97,18 +102,20 @@ if (!empty($nowUpdates)) {
     $conn->query($sqlNowUpdate);
 }
 
-// 3. Update users table if plantName is given
-if (!empty($plantName) && !empty($phone)) {
-    $conn->query("UPDATE users SET username = '$nameEsc' WHERE phone IN ($inSql)");
+// 3. Update users table if customerName is given
+if (!empty($customerName) && !empty($phone)) {
+    $conn->query("UPDATE users SET username = '$custEsc' WHERE phone IN ($inSql)");
 }
 
 $conn->close();
 
 echo json_encode([
-    'status'   => 'success',
-    'message'  => 'Inverter capacity and plant details updated successfully',
-    'serial'   => $serial,
-    'capacity' => $capacity,
-    'plant_name'=> $plantName,
+    'status'        => 'success',
+    'message'       => 'Inverter details updated successfully',
+    'serial'        => $serial,
+    'capacity'      => $capacity,
+    'customer_name' => $customerName,
+    'plant_name'    => $plantName,
+    'device_name'   => $deviceName,
 ]);
 ?>
