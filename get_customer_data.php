@@ -169,7 +169,7 @@ if ($resNow) {
 }
 
 // 2. Fetch customer records from customer_data table (authoritative customer database)
-$sqlCust = "SELECT * FROM customer_data WHERE Serial IN ($serialList)";
+$sqlCust = "SELECT *, COALESCE(given_name, '') AS given_name FROM customer_data WHERE Serial IN ($serialList)";
 $resCust = $conn->query($sqlCust);
 $custMap = [];
 if ($resCust) {
@@ -271,6 +271,11 @@ foreach ($serials as $s) {
     $record['siteName']    = $siteName;
     $record['device_name'] = $deviceName;
     $record['deviceName']  = $deviceName;
+
+    // Original installer-assigned name (preserved, never overwritten by customer renames)
+    $rawGiven = trim((string)($cust['given_name'] ?? ''));
+    $record['given_name']  = $rawGiven;
+    $record['givenName']   = $rawGiven;
 
     // Phone Number
     $record['phone'] = !empty($cust['Phone']) ? $cust['Phone'] : (!empty($usr['phone']) ? $usr['phone'] : ($now['phone'] ?? ''));

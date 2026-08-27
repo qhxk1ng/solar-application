@@ -88,11 +88,18 @@ try {
     $initialPlant = !empty($plantEsc) ? $plantEsc : "All Solar Plants";
     $initialCap   = !empty($capEsc) ? $capEsc : "3.3";
 
+    // Ensure given_name column exists (safe auto-migration)
+    @$conn->query("ALTER TABLE customer_data ADD COLUMN IF NOT EXISTS given_name VARCHAR(100) DEFAULT NULL");
+
     $conn->begin_transaction();
 
-    // 1. Upsert customer_data table: Customer = device name, Addrl2 = plant name header, model = capacity
-    $sql1 = "INSERT INTO customer_data (Serial, Phone, Customer, Addrl2, model, Appuser, Email, Addrl1, City, District, State, PIN)
-             VALUES ('$sEsc', '$pEsc', '$initialDev', '$initialPlant', '$initialCap', '$dEsc', '$eEsc', '$aEsc', '$ciEsc', '$diEsc', '$stEsc', '$piEsc')
+    // 1. Upsert customer_data table:
+    //    Customer   = device display name (can be changed by both customer & installer)
+    //    Addrl2     = plant/site name header
+    //    model      = capacity in kW
+    //    given_name = original installer-assigned name (only set once; never overwritten by customer)
+    $sql1 = "INSERT INTO customer_data (Serial, Phone, Customer, Addrl2, model, Appuser, Email, Addrl1, City, District, State, PIN, given_name)
+             VALUES ('$sEsc', '$pEsc', '$initialDev', '$initialPlant', '$initialCap', '$dEsc', '$eEsc', '$aEsc', '$ciEsc', '$diEsc', '$stEsc', '$piEsc', '$initialDev')
              ON DUPLICATE KEY UPDATE 
                 Phone    = IF('$pEsc' != '', '$pEsc', Phone),
                 Customer = IF('$devEsc' != '', '$devEsc', Customer),
@@ -104,7 +111,8 @@ try {
                 City     = IF('$ciEsc' != '', '$ciEsc', City),
                 District = IF('$diEsc' != '', '$diEsc', District),
                 State    = IF('$stEsc' != '', '$stEsc', State),
-                PIN      = IF('$piEsc' != '', '$piEsc', PIN)";
+                PIN      = IF('$piEsc' != '', '$piEsc', PIN),
+                given_name = IF(given_name IS NULL OR given_name = '', '$initialDev', given_name)";
     $conn->query($sql1);
 
     // 2. Update existing telemetry record metadata if it exists

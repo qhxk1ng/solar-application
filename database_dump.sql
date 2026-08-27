@@ -113,6 +113,7 @@ CREATE TABLE `customer_data` (
   `Host`         varchar(100)   DEFAULT NULL,
   `File`         varchar(100)   DEFAULT NULL,
   `echo`         text           DEFAULT NULL,
+  `given_name`   varchar(100)   DEFAULT NULL,   -- Original installer-assigned device name. Never overwritten by customer renames.
   PRIMARY KEY (`Serial`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
