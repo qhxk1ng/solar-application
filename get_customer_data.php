@@ -182,36 +182,36 @@ if ($resCust) {
 }
 
 // Collect all customer phones from customer_data and inverter_data_now
-$allPhones = [];
+$raw10Phones = [];
 foreach ($custMap as $c) {
     if (!empty($c['Phone'])) {
-        $cleanP = preg_replace('/\D/', '', (string)$c['Phone']);
-        $raw10P = strlen($cleanP) >= 10 ? substr($cleanP, -10) : $cleanP;
-        if (!empty($raw10P)) {
-            $allPhones[] = $raw10P;
-            $allPhones[] = '91' . $raw10P;
-            $allPhones[] = '+91' . $raw10P;
-            $allPhones[] = '0' . $raw10P;
-            $allPhones[] = (string)$c['Phone'];
-        }
+        $clean = preg_replace('/\D/', '', (string)$c['Phone']);
+        if (strlen($clean) >= 10) $raw10Phones[] = substr($clean, -10);
+        else if (!empty($clean)) $raw10Phones[] = $clean;
     }
 }
 foreach ($nowMap as $n) {
     if (!empty($n['phone'])) {
-        $cleanP = preg_replace('/\D/', '', (string)$n['phone']);
-        $raw10P = strlen($cleanP) >= 10 ? substr($cleanP, -10) : $cleanP;
-        if (!empty($raw10P)) {
-            $allPhones[] = $raw10P;
-            $allPhones[] = '91' . $raw10P;
-            $allPhones[] = '+91' . $raw10P;
-            $allPhones[] = '0' . $raw10P;
-            $allPhones[] = (string)$n['phone'];
-        }
+        $clean = preg_replace('/\D/', '', (string)$n['phone']);
+        if (strlen($clean) >= 10) $raw10Phones[] = substr($clean, -10);
+        else if (!empty($clean)) $raw10Phones[] = $clean;
     }
 }
 
-$phoneListEsc = array_map(fn($p) => "'" . $conn->real_escape_string($p) . "'", array_unique(array_filter($allPhones)));
-$phoneClause = !empty($phoneListEsc) ? " OR phone IN (" . implode(',', $phoneListEsc) . ")" : (!empty($inSql) ? " OR phone IN ($inSql)" : "");
+$allVariants = [];
+foreach (array_unique(array_filter($raw10Phones)) as $p10) {
+    $allVariants[] = $p10;
+    $allVariants[] = '+91' . $p10;
+    $allVariants[] = '91' . $p10;
+    $allVariants[] = '0' . $p10;
+}
+$allVariants = array_unique(array_filter($allVariants));
+
+$phoneClause = '';
+if (!empty($allVariants)) {
+    $vEsc = array_map(fn($p) => "'" . $conn->real_escape_string($p) . "'", $allVariants);
+    $phoneClause = " OR phone IN (" . implode(',', $vEsc) . ")";
+}
 
 // 3. Fetch user accounts from users table by serial or phone
 $sqlUsr = "SELECT serial, username, phone, dealer_id FROM users WHERE serial IN ($serialList)$phoneClause";
