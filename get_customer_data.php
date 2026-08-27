@@ -181,20 +181,57 @@ if ($resCust) {
     }
 }
 
+// Collect all customer phones from customer_data and inverter_data_now
+$allPhones = [];
+foreach ($custMap as $c) {
+    if (!empty($c['Phone'])) {
+        $cleanP = preg_replace('/\D/', '', (string)$c['Phone']);
+        $raw10P = strlen($cleanP) >= 10 ? substr($cleanP, -10) : $cleanP;
+        if (!empty($raw10P)) {
+            $allPhones[] = $raw10P;
+            $allPhones[] = '91' . $raw10P;
+            $allPhones[] = '+91' . $raw10P;
+            $allPhones[] = '0' . $raw10P;
+            $allPhones[] = (string)$c['Phone'];
+        }
+    }
+}
+foreach ($nowMap as $n) {
+    if (!empty($n['phone'])) {
+        $cleanP = preg_replace('/\D/', '', (string)$n['phone']);
+        $raw10P = strlen($cleanP) >= 10 ? substr($cleanP, -10) : $cleanP;
+        if (!empty($raw10P)) {
+            $allPhones[] = $raw10P;
+            $allPhones[] = '91' . $raw10P;
+            $allPhones[] = '+91' . $raw10P;
+            $allPhones[] = '0' . $raw10P;
+            $allPhones[] = (string)$n['phone'];
+        }
+    }
+}
+
+$phoneListEsc = array_map(fn($p) => "'" . $conn->real_escape_string($p) . "'", array_unique(array_filter($allPhones)));
+$phoneClause = !empty($phoneListEsc) ? " OR phone IN (" . implode(',', $phoneListEsc) . ")" : (!empty($inSql) ? " OR phone IN ($inSql)" : "");
+
 // 3. Fetch user accounts from users table by serial or phone
-$phoneClause = !empty($inSql) ? " OR phone IN ($inSql)" : "";
 $sqlUsr = "SELECT serial, username, phone, dealer_id FROM users WHERE serial IN ($serialList)$phoneClause";
 $resUsr = $conn->query($sqlUsr);
-$usrMap = [];
-$defaultUserRow = null;
+$usrMapBySerial = [];
+$usrMapByPhone  = [];
 if ($resUsr) {
     while ($r = $resUsr->fetch_assoc()) {
-        if ($defaultUserRow === null) $defaultUserRow = $r;
         if (!empty($r['serial'])) {
             $sKey = trim($r['serial']);
-            $usrMap[$sKey] = $r;
-            $usrMap[strtoupper($sKey)] = $r;
-            $usrMap[strtolower($sKey)] = $r;
+            $usrMapBySerial[$sKey] = $r;
+            $usrMapBySerial[strtoupper($sKey)] = $r;
+            $usrMapBySerial[strtolower($sKey)] = $r;
+        }
+        if (!empty($r['phone'])) {
+            $cleanP = preg_replace('/\D/', '', (string)$r['phone']);
+            $raw10P = strlen($cleanP) >= 10 ? substr($cleanP, -10) : $cleanP;
+            $usrMapByPhone[$r['phone']] = $r;
+            $usrMapByPhone[$cleanP] = $r;
+            $usrMapByPhone[$raw10P] = $r;
         }
     }
 }
@@ -204,7 +241,14 @@ foreach ($serials as $s) {
     $sTrim = trim($s);
     $now = $nowMap[$sTrim] ?? ($nowMap[strtoupper($sTrim)] ?? ($nowMap[strtolower($sTrim)] ?? []));
     $cust = $custMap[$sTrim] ?? ($custMap[strtoupper($sTrim)] ?? ($custMap[strtolower($sTrim)] ?? []));
-    $usr = $usrMap[$sTrim] ?? ($usrMap[strtoupper($sTrim)] ?? ($usrMap[strtolower($sTrim)] ?? $defaultUserRow));
+
+    // Resolve phone
+    $phone = !empty($cust['Phone']) ? $cust['Phone'] : (!empty($now['phone']) ? $now['phone'] : '');
+    $cleanP = preg_replace('/\D/', '', (string)$phone);
+    $raw10P = strlen($cleanP) >= 10 ? substr($cleanP, -10) : $cleanP;
+
+    // Resolve user account by serial or phone
+    $usr = $usrMapBySerial[$sTrim] ?? ($usrMapBySerial[strtoupper($sTrim)] ?? ($usrMapBySerial[strtolower($sTrim)] ?? ($usrMapByPhone[$phone] ?? ($usrMapByPhone[$cleanP] ?? ($usrMapByPhone[$raw10P] ?? [])))));
 
     $record = [];
     $record['serial'] = $sTrim;
