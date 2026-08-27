@@ -169,8 +169,17 @@ if ($resNow) {
 }
 
 // 2. Fetch customer records from customer_data table (authoritative customer database)
+// Ensure given_name column exists (safe auto-migration — no-op if already present)
+@$conn->query("ALTER TABLE customer_data ADD COLUMN IF NOT EXISTS given_name VARCHAR(100) DEFAULT NULL");
+
+// Try SELECT with given_name first; fall back to '' if column is missing
 $sqlCust = "SELECT *, COALESCE(given_name, '') AS given_name FROM customer_data WHERE Serial IN ($serialList)";
 $resCust = $conn->query($sqlCust);
+if (!$resCust) {
+    // Column may not exist on this DB version — retry without it
+    $sqlCust = "SELECT *, '' AS given_name FROM customer_data WHERE Serial IN ($serialList)";
+    $resCust = $conn->query($sqlCust);
+}
 $custMap = [];
 if ($resCust) {
     while ($r = $resCust->fetch_assoc()) {

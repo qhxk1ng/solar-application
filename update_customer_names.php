@@ -72,8 +72,13 @@ try {
     $phoneEsc = $conn->real_escape_string($phone);
     $dealerEsc= $conn->real_escape_string($dealerCode);
 
-    // ── Ensure the `given_name` column exists (auto-create if DB was not migrated) ──
-    $conn->query("ALTER TABLE customer_data ADD COLUMN IF NOT EXISTS given_name VARCHAR(100) DEFAULT NULL");
+    // ── Ensure the `given_name` column exists (safe check via INFORMATION_SCHEMA) ──
+    $colCheck = $conn->query("SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'customer_data' AND COLUMN_NAME = 'given_name' LIMIT 1");
+    $givenNameColExists = ($colCheck && $colCheck->num_rows > 0);
+    if (!$givenNameColExists) {
+        $alterResult = @$conn->query("ALTER TABLE customer_data ADD COLUMN given_name VARCHAR(100) DEFAULT NULL");
+        $givenNameColExists = ($alterResult === true);
+    }
 
     $conn->begin_transaction();
 
@@ -85,7 +90,7 @@ try {
     if (!empty($pltEsc))  $custUpdates[] = "Addrl2 = '$pltEsc'";
 
     // Only installer can update the given_name (original installer-assigned label)
-    if ($callerType === 'installer') {
+    if ($callerType === 'installer' && $givenNameColExists) {
         // If installer provides a new device name and given_name is empty, auto-set given_name too
         if (!empty($devEsc) && empty($gvnEsc)) {
             // Only set given_name if it wasn't already set (preserve original)
@@ -104,6 +109,11 @@ try {
         if (!empty($gvnEsc)) {
             $custUpdates[] = "given_name = '$gvnEsc'";
         }
+        if (!empty($dealerEsc)) {
+            $custUpdates[] = "Appuser = '$dealerEsc'";
+        }
+    } elseif ($callerType === 'installer' && !$givenNameColExists) {
+        // given_name column not available yet; still allow dealer code update
         if (!empty($dealerEsc)) {
             $custUpdates[] = "Appuser = '$dealerEsc'";
         }
