@@ -290,7 +290,7 @@ foreach ($serials as $s) {
     $record['Phone'] = $record['phone'];
 
     // Owner / Customer Registered Account Name from users table
-    $ownerName = !empty($usr['username']) ? trim($usr['username']) : (!empty($cust['Customer']) ? trim($cust['Customer']) : 'Customer');
+    $ownerName = !empty($usr['username']) ? trim($usr['username']) : 'Customer';
     $record['owner_name']    = $ownerName;
     $record['username']      = $ownerName;
     $record['customer_name'] = $ownerName;
