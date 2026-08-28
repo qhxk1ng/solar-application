@@ -135,13 +135,23 @@ if (!empty($password)) {
         $conn->query($insDealerSql);
     }
 } else if (!empty($name)) {
-    // If name is passed without password update (e.g. rename plant from dashboard), update users username
-    $conn->query("UPDATE users SET username = '$nameEsc' WHERE phone IN ($inSql)");
+    // If name is passed without password update (e.g. rename owner from profile), update or insert into users table
+    $chkUser = $conn->query("SELECT id FROM users WHERE phone IN ($inSql) OR phone LIKE '%$raw10' OR username IN ($inSql) LIMIT 1");
+    if ($chkUser && $chkUser->num_rows > 0) {
+        $rowU = $chkUser->fetch_assoc();
+        $uId = (int)$rowU['id'];
+        $conn->query("UPDATE users SET username = '$nameEsc' WHERE id = $uId");
+    } else {
+        $conn->query("INSERT INTO users (username, phone, role, is_verified) VALUES ('$nameEsc', '$phoneEsc', 'customer', 1)");
+    }
+    // Also update customer_data and inverter_data_now customer name column for this phone
+    $conn->query("UPDATE customer_data SET Customer = '$nameEsc' WHERE Phone IN ($inSql) OR Phone LIKE '%$raw10'");
+    $conn->query("UPDATE inverter_data_now SET customer = '$nameEsc' WHERE phone IN ($inSql) OR phone LIKE '%$raw10'");
 }
 
 // 1. Update customer_data table (authoritative plant & address database)
 $custUpdates = [];
-if (!empty($serial) && !empty($name)) $custUpdates[] = "Customer = '$nameEsc'";
+if (!empty($name))     $custUpdates[] = "Customer = '$nameEsc'";
 if (!empty($email))    $custUpdates[] = "Email = '$emailEsc'";
 if (!empty($addr1))    $custUpdates[] = "Addrl1 = '" . $conn->real_escape_string($addr1) . "'";
 if (!empty($city))     $custUpdates[] = "City = '" . $conn->real_escape_string($city) . "'";
@@ -154,7 +164,7 @@ if (!empty($custUpdates)) {
     if (!empty($serial)) {
         $whereCust = "Serial = '" . $conn->real_escape_string($serial) . "'";
     } else {
-        $whereCust = "Phone IN ($inSql)";
+        $whereCust = "Phone IN ($inSql) OR Phone LIKE '%$raw10'";
     }
     $updateCustSql = "UPDATE customer_data SET " . implode(", ", $custUpdates) . " WHERE $whereCust";
     $conn->query($updateCustSql);
@@ -162,7 +172,7 @@ if (!empty($custUpdates)) {
 
 // 2. Update inverter_data_now with customer profile & address directly from the App
 $nowUpdates = [];
-if (!empty($serial) && !empty($name)) $nowUpdates[] = "customer = '$nameEsc'";
+if (!empty($name))     $nowUpdates[] = "customer = '$nameEsc'";
 if (!empty($email))    $nowUpdates[] = "email = '$emailEsc'";
 if (!empty($phone))    $nowUpdates[] = "phone = '$phoneEsc'";
 if (!empty($addr1))    $nowUpdates[] = "addrl1 = '" . $conn->real_escape_string($addr1) . "'";
@@ -177,7 +187,7 @@ if (!empty($nowUpdates)) {
     if (!empty($serial)) {
         $whereNow = "serial = '" . $conn->real_escape_string($serial) . "'";
     } else {
-        $whereNow = "phone IN ($inSql)";
+        $whereNow = "phone IN ($inSql) OR phone LIKE '%$raw10'";
     }
     $updateNowSql = "UPDATE inverter_data_now SET " . implode(", ", $nowUpdates) . " WHERE $whereNow";
     $conn->query($updateNowSql);

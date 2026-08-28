@@ -148,7 +148,9 @@ try {
                 (string)$phone, $cleanPhone, $raw10,
                 '+91' . $raw10, '91' . $raw10, '0' . $raw10,
             ]));
-            $vEsc = array_map(fn($v) => "'" . $conn->real_escape_string($v) . "'", $variants);
+            $vEsc = array_map(function($v) use ($conn) {
+                return "'" . $conn->real_escape_string($v) . "'";
+            }, $variants);
             $inSql = implode(',', $vEsc);
             $conn->query("UPDATE users SET username = '$custEsc' WHERE phone IN ($inSql)");
         } elseif (!empty($sEsc)) {
@@ -164,7 +166,9 @@ try {
                         $dbPhone, $cleanPhone, $raw10,
                         '+91' . $raw10, '91' . $raw10, '0' . $raw10,
                     ]));
-                    $vEsc = array_map(fn($v) => "'" . $conn->real_escape_string($v) . "'", $variants);
+                    $vEsc = array_map(function($v) use ($conn) {
+                        return "'" . $conn->real_escape_string($v) . "'";
+                    }, $variants);
                     $inSql = implode(',', $vEsc);
                     $conn->query("UPDATE users SET username = '$custEsc' WHERE phone IN ($inSql)");
                 }
