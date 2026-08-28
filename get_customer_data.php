@@ -267,8 +267,9 @@ foreach ($serials as $s) {
     // Plant / site name header: use Addrl2 if set, otherwise default to "Solar Plant"
     $siteName = !empty($rawPlant) ? $rawPlant : 'Solar Plant';
     
-    // Specific Device Name: use Customer name if set, otherwise fallback to inverter serial
-    $deviceName = !empty($rawCust) ? $rawCust : "Inverter $sTrim";
+    // Specific Device Name: use Customer name if set, otherwise send empty string
+    // (Never send 'Inverter SERIAL' — that pattern gets stored back and overwrites real names)
+    $deviceName = !empty($rawCust) ? $rawCust : '';
 
     $record['customer']    = $rawCust;
     $record['Customer']    = $rawCust;

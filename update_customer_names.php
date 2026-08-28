@@ -125,7 +125,7 @@ try {
 
         // If no row was updated and we have a serial, insert minimal record
         if ($conn->affected_rows === 0 && !empty($serial)) {
-            $initialDev   = !empty($devEsc) ? $devEsc : "Inverter $sEsc";
+            $initialDev   = !empty($devEsc) ? $devEsc : '';
             $initialPlant = !empty($pltEsc) ? $pltEsc : 'All Solar Plants';
             $initialGiven = ($callerType === 'installer' && !empty($devEsc)) ? $devEsc : '';
             $conn->query("INSERT INTO customer_data (Serial, Customer, Addrl2, given_name, Phone, Appuser)
