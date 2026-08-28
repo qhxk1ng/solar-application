@@ -73,7 +73,9 @@ $emailEsc = $conn->real_escape_string($email);
 $roleEsc = $conn->real_escape_string($role);
 
 $raw10 = (strlen($phone) >= 10) ? substr($phone, -10) : $phone;
-$vEsc = array_map(fn($v) => "'" . $conn->real_escape_string($v) . "'", array_unique([
+$vEsc = array_map(function($v) use ($conn) {
+    return "'" . $conn->real_escape_string($v) . "'";
+}, array_unique([
     $phone,
     $raw10,
     '+91' . $raw10,

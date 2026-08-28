@@ -148,7 +148,9 @@ if (empty($serials)) {
     exit;
 }
 
-$quotedSerials = array_map(fn($s) => "'" . $conn->real_escape_string($s) . "'", $serials);
+$quotedSerials = array_map(function($s) use ($conn) {
+    return "'" . $conn->real_escape_string($s) . "'";
+}, $serials);
 $serialList = implode(",", $quotedSerials);
 
 // 1. Fetch real-time telemetry from inverter_data_now
@@ -169,17 +171,8 @@ if ($resNow) {
 }
 
 // 2. Fetch customer records from customer_data table (authoritative customer database)
-// Ensure given_name column exists (safe auto-migration — no-op if already present)
-@$conn->query("ALTER TABLE customer_data ADD COLUMN IF NOT EXISTS given_name VARCHAR(100) DEFAULT NULL");
-
-// Try SELECT with given_name first; fall back to '' if column is missing
-$sqlCust = "SELECT *, COALESCE(given_name, '') AS given_name FROM customer_data WHERE Serial IN ($serialList)";
+$sqlCust = "SELECT * FROM customer_data WHERE Serial IN ($serialList)";
 $resCust = $conn->query($sqlCust);
-if (!$resCust) {
-    // Column may not exist on this DB version — retry without it
-    $sqlCust = "SELECT *, '' AS given_name FROM customer_data WHERE Serial IN ($serialList)";
-    $resCust = $conn->query($sqlCust);
-}
 $custMap = [];
 if ($resCust) {
     while ($r = $resCust->fetch_assoc()) {
@@ -206,6 +199,9 @@ foreach ($nowMap as $n) {
         else if (!empty($clean)) $raw10Phones[] = $clean;
     }
 }
+if (!empty($raw10)) {
+    $raw10Phones[] = $raw10;
+}
 
 $allVariants = [];
 foreach (array_unique(array_filter($raw10Phones)) as $p10) {
@@ -218,7 +214,9 @@ $allVariants = array_unique(array_filter($allVariants));
 
 $phoneClause = '';
 if (!empty($allVariants)) {
-    $vEsc = array_map(fn($p) => "'" . $conn->real_escape_string($p) . "'", $allVariants);
+    $vEsc = array_map(function($p) use ($conn) {
+        return "'" . $conn->real_escape_string($p) . "'";
+    }, $allVariants);
     $phoneClause = " OR phone IN (" . implode(',', $vEsc) . ")";
 }
 
@@ -306,7 +304,7 @@ foreach ($serials as $s) {
     $state = trim((string)($cust['State']  ?? ($cust['state'] ?? ($cust['country'] ?? ($cust['Country'] ?? '')))));
     $pin   = trim((string)($cust['PIN']    ?? ($cust['pin'] ?? ($cust['postal_code'] ?? ''))));
 
-    $addrParts = array_filter([$addr1, $city, $dist, $state, $pin], fn($p) => !empty($p));
+    $addrParts = array_filter([$addr1, $city, $dist, $state, $pin], function($p) { return !empty($p); });
     $fullAddress = implode(', ', $addrParts);
 
     $record['address']     = $addr1;
