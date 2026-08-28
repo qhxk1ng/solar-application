@@ -84,18 +84,9 @@ try {
     $stEsc   = $conn->real_escape_string($state);
     $piEsc   = $conn->real_escape_string($pin);
 
-    $initialDev   = !empty($devEsc) ? $devEsc : "Inverter $sEsc";
+    $initialDev   = !empty($devEsc) ? $devEsc : '';
     $initialPlant = !empty($plantEsc) ? $plantEsc : "All Solar Plants";
     $initialCap   = !empty($capEsc) ? $capEsc : "3.3";
-
-    // Ensure given_name column exists (safe auto-migration)
-    // Check if column already exists before trying ALTER TABLE
-    $colCheck = $conn->query("SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'customer_data' AND COLUMN_NAME = 'given_name' LIMIT 1");
-    $givenNameColExists = ($colCheck && $colCheck->num_rows > 0);
-    if (!$givenNameColExists) {
-        $alterResult = @$conn->query("ALTER TABLE customer_data ADD COLUMN given_name VARCHAR(100) DEFAULT NULL");
-        $givenNameColExists = ($alterResult === true);
-    }
 
     $conn->begin_transaction();
 
@@ -104,39 +95,21 @@ try {
     //    Addrl2     = plant/site name header
     //    model      = capacity in kW
     //    given_name = original installer-assigned name (only set once; never overwritten by customer)
-    if ($givenNameColExists) {
-        $sql1 = "INSERT INTO customer_data (Serial, Phone, Customer, Addrl2, model, Appuser, Email, Addrl1, City, District, State, PIN, given_name)
-                 VALUES ('$sEsc', '$pEsc', '$initialDev', '$initialPlant', '$initialCap', '$dEsc', '$eEsc', '$aEsc', '$ciEsc', '$diEsc', '$stEsc', '$piEsc', '$initialDev')
-                 ON DUPLICATE KEY UPDATE 
-                    Phone    = IF('$pEsc' != '', '$pEsc', Phone),
-                    Customer = IF('$devEsc' != '', '$devEsc', Customer),
-                    Addrl2   = IF('$plantEsc' != '', '$plantEsc', Addrl2),
-                    model    = IF('$capEsc' != '', '$capEsc', model),
-                    Appuser  = IF('$dEsc' != '', '$dEsc', Appuser),
-                    Email    = IF('$eEsc' != '', '$eEsc', Email),
-                    Addrl1   = IF('$aEsc' != '', '$aEsc', Addrl1),
-                    City     = IF('$ciEsc' != '', '$ciEsc', City),
-                    District = IF('$diEsc' != '', '$diEsc', District),
-                    State    = IF('$stEsc' != '', '$stEsc', State),
-                    PIN      = IF('$piEsc' != '', '$piEsc', PIN),
-                    given_name = IF(given_name IS NULL OR given_name = '', '$initialDev', given_name)";
-    } else {
-        // Fallback: column not available, insert without given_name
-        $sql1 = "INSERT INTO customer_data (Serial, Phone, Customer, Addrl2, model, Appuser, Email, Addrl1, City, District, State, PIN)
-                 VALUES ('$sEsc', '$pEsc', '$initialDev', '$initialPlant', '$initialCap', '$dEsc', '$eEsc', '$aEsc', '$ciEsc', '$diEsc', '$stEsc', '$piEsc')
-                 ON DUPLICATE KEY UPDATE 
-                    Phone    = IF('$pEsc' != '', '$pEsc', Phone),
-                    Customer = IF('$devEsc' != '', '$devEsc', Customer),
-                    Addrl2   = IF('$plantEsc' != '', '$plantEsc', Addrl2),
-                    model    = IF('$capEsc' != '', '$capEsc', model),
-                    Appuser  = IF('$dEsc' != '', '$dEsc', Appuser),
-                    Email    = IF('$eEsc' != '', '$eEsc', Email),
-                    Addrl1   = IF('$aEsc' != '', '$aEsc', Addrl1),
-                    City     = IF('$ciEsc' != '', '$ciEsc', City),
-                    District = IF('$diEsc' != '', '$diEsc', District),
-                    State    = IF('$stEsc' != '', '$stEsc', State),
-                    PIN      = IF('$piEsc' != '', '$piEsc', PIN)";
-    }
+    $sql1 = "INSERT INTO customer_data (Serial, Phone, Customer, Addrl2, model, Appuser, Email, Addrl1, City, District, State, PIN, given_name)
+             VALUES ('$sEsc', '$pEsc', '$initialDev', '$initialPlant', '$initialCap', '$dEsc', '$eEsc', '$aEsc', '$ciEsc', '$diEsc', '$stEsc', '$piEsc', '$initialDev')
+             ON DUPLICATE KEY UPDATE 
+                Phone    = IF('$pEsc' != '', '$pEsc', Phone),
+                Customer = IF('$devEsc' != '', '$devEsc', Customer),
+                Addrl2   = IF('$plantEsc' != '', '$plantEsc', Addrl2),
+                model    = IF('$capEsc' != '', '$capEsc', model),
+                Appuser  = IF('$dEsc' != '', '$dEsc', Appuser),
+                Email    = IF('$eEsc' != '', '$eEsc', Email),
+                Addrl1   = IF('$aEsc' != '', '$aEsc', Addrl1),
+                City     = IF('$ciEsc' != '', '$ciEsc', City),
+                District = IF('$diEsc' != '', '$diEsc', District),
+                State    = IF('$stEsc' != '', '$stEsc', State),
+                PIN      = IF('$piEsc' != '', '$piEsc', PIN),
+                given_name = IF(given_name IS NULL OR given_name = '', '$initialDev', given_name)";
     $conn->query($sql1);
 
     // 2. Update existing telemetry record metadata if it exists

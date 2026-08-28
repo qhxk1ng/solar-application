@@ -90,11 +90,6 @@ if (!empty($password)) {
     $hashedPassword = password_hash($password, PASSWORD_BCRYPT);
     $hashEsc = $conn->real_escape_string($hashedPassword);
 
-    // Auto-migrate columns
-    $conn->query("ALTER TABLE dealer_data ADD COLUMN IF NOT EXISTS company_name VARCHAR(150) DEFAULT NULL");
-    $conn->query("ALTER TABLE dealer_data ADD COLUMN IF NOT EXISTS support_phone VARCHAR(50) DEFAULT NULL");
-
-    $result = $conn->query("SELECT id, dealer_id FROM users WHERE phone IN ($inSql) OR username IN ($inSql) LIMIT 1");
     $dealerCode = trim((string)($_POST['dealer_code'] ?? $_GET['dealer_code'] ?? ''));
 
     if ($result && $result->num_rows > 0) {
@@ -144,14 +139,14 @@ if (!empty($password)) {
     } else {
         $conn->query("INSERT INTO users (username, phone, role, is_verified) VALUES ('$nameEsc', '$phoneEsc', 'customer', 1)");
     }
-    // Also update customer_data and inverter_data_now customer name column for this phone
-    $conn->query("UPDATE customer_data SET Customer = '$nameEsc' WHERE Phone IN ($inSql) OR Phone LIKE '%$raw10'");
-    $conn->query("UPDATE inverter_data_now SET customer = '$nameEsc' WHERE phone IN ($inSql) OR phone LIKE '%$raw10'");
 }
 
 // 1. Update customer_data table (authoritative plant & address database)
 $custUpdates = [];
-if (!empty($name))     $custUpdates[] = "Customer = '$nameEsc'";
+$devName = trim((string)($_POST['device_name'] ?? $_GET['device_name'] ?? ''));
+$plantName = trim((string)($_POST['plant_name'] ?? $_GET['plant_name'] ?? ($_POST['site_name'] ?? $_GET['site_name'] ?? '')));
+if (!empty($devName))   $custUpdates[] = "Customer = '" . $conn->real_escape_string($devName) . "'";
+if (!empty($plantName)) $custUpdates[] = "Addrl2 = '" . $conn->real_escape_string($plantName) . "'";
 if (!empty($email))    $custUpdates[] = "Email = '$emailEsc'";
 if (!empty($addr1))    $custUpdates[] = "Addrl1 = '" . $conn->real_escape_string($addr1) . "'";
 if (!empty($city))     $custUpdates[] = "City = '" . $conn->real_escape_string($city) . "'";
@@ -172,7 +167,7 @@ if (!empty($custUpdates)) {
 
 // 2. Update inverter_data_now with customer profile & address directly from the App
 $nowUpdates = [];
-if (!empty($name))     $nowUpdates[] = "customer = '$nameEsc'";
+if (!empty($devName))  $nowUpdates[] = "customer = '" . $conn->real_escape_string($devName) . "'";
 if (!empty($email))    $nowUpdates[] = "email = '$emailEsc'";
 if (!empty($phone))    $nowUpdates[] = "phone = '$phoneEsc'";
 if (!empty($addr1))    $nowUpdates[] = "addrl1 = '" . $conn->real_escape_string($addr1) . "'";
