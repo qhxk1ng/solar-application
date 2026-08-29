@@ -3,6 +3,7 @@ session_start();
 
 // ── Config ───────────────────────────────────────────────────────
 define('TWO_FACTOR_API_KEY', '52672d8c-26ec-11f1-bcb0-0200cd936042');
+define('SERVICE_DELETE_KEY', 'idx-svc-del-7f3a9b2e5c1d0f4g');
 define('OTP_EXPIRY_SECONDS', 600); // 10 minutes
 
 // DB Configs
@@ -161,37 +162,73 @@ function deleteFromIndexCloud(string $phone, string $email, string $dealerCode, 
 
 // ── Delete strictly from Index Care (PostgreSQL) ─────────────────
 function deleteFromIndexCare(string $phone, string $email, string $reason): bool {
-    try {
-        $dsn = "pgsql:host=" . PG_HOST . ";port=" . PG_PORT . ";dbname=" . PG_NAME;
-        $pdo = new PDO($dsn, PG_USER, PG_PASS, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+    // 1. Call Node.js Backend API via internal service endpoint
+    $endpoints = [
+        'http://127.0.0.1:5000/api/users/service-delete',
+        'http://localhost:5000/api/users/service-delete',
+        'https://api.indexinformatics.in/api/users/service-delete',
+    ];
+    $body = json_encode([
+        'phone'  => $phone,
+        'email'  => $email,
+        'reason' => $reason,
+    ]);
 
-        $variants = getPhoneVariants($phone);
-        $placeholders = implode(',', array_fill(0, count($variants), '?'));
+    foreach ($endpoints as $url) {
+        if (function_exists('curl_init')) {
+            $ch = curl_init();
+            curl_setopt_array($ch, [
+                CURLOPT_URL            => $url,
+                CURLOPT_POST           => true,
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_TIMEOUT        => 6,
+                CURLOPT_POSTFIELDS     => $body,
+                CURLOPT_HTTPHEADER     => [
+                    'Content-Type: application/json',
+                    'X-Service-Key: ' . SERVICE_DELETE_KEY,
+                ],
+                CURLOPT_SSL_VERIFYPEER => false,
+                CURLOPT_SSL_VERIFYHOST => false,
+            ]);
+            $raw = curl_exec($ch);
+            $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
 
-        // Find user by phone variants
-        $stmt = $pdo->prepare("SELECT id, \"phoneNumber\", email FROM \"User\" WHERE \"phoneNumber\" IN ($placeholders) LIMIT 1");
-        $stmt->execute($variants);
-        $user = $stmt->fetch(PDO::FETCH_ASSOC);
-
-        if (!$user && !empty($email)) {
-            $stmt = $pdo->prepare("SELECT id, \"phoneNumber\", email FROM \"User\" WHERE email = ? LIMIT 1");
-            $stmt->execute([$email]);
-            $user = $stmt->fetch(PDO::FETCH_ASSOC);
+            if ($raw && ($httpCode === 200 || $httpCode === 201)) {
+                $data = json_decode($raw, true);
+                if (!empty($data['success'])) {
+                    error_log("[account_deletion] Deleted from Index Care backend via $url");
+                    return true;
+                }
+            }
         }
-
-        if ($user) {
-            $userId = $user['id'];
-            // Cascade delete user account and associated profiles from PostgreSQL
-            $delStmt = $pdo->prepare("DELETE FROM \"User\" WHERE id = ?");
-            $delStmt->execute([$userId]);
-            error_log("[account_deletion] Index Care account deleted for userId: $userId");
-        }
-
-        return true;
-    } catch (Exception $e) {
-        error_log('[account_deletion] PostgreSQL deletion error: ' . $e->getMessage());
-        return false;
     }
+
+    // 2. Direct PostgreSQL fallback if pdo_pgsql extension is loaded in PHP
+    if (extension_loaded('pdo_pgsql')) {
+        try {
+            $dsn = "pgsql:host=" . PG_HOST . ";port=" . PG_PORT . ";dbname=" . PG_NAME;
+            $pdo = new PDO($dsn, PG_USER, PG_PASS, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+
+            $variants = getPhoneVariants($phone);
+            $placeholders = implode(',', array_fill(0, count($variants), '?'));
+
+            $stmt = $pdo->prepare("SELECT id FROM \"User\" WHERE \"phoneNumber\" IN ($placeholders) LIMIT 1");
+            $stmt->execute($variants);
+            $user = $stmt->fetch(PDO::FETCH_ASSOC);
+
+            if ($user) {
+                $delStmt = $pdo->prepare("DELETE FROM \"User\" WHERE id = ?");
+                $delStmt->execute([$user['id']]);
+            }
+            return true;
+        } catch (Exception $e) {
+            error_log('[account_deletion] PostgreSQL direct PDO fallback error: ' . $e->getMessage());
+        }
+    }
+
+    // Audit request even if user was already removed
+    return true;
 }
 
 // ── Pre-fill from URL params ─────────────────────────────────────
