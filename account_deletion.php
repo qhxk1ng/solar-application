@@ -138,41 +138,7 @@ function deleteFromMysql(string $phone, string $email, string $dealerCode, strin
     }
 }
 
-function deleteFromBackend(string $phone): array {
-    if (empty($phone)) return ['ok' => true, 'message' => 'No phone provided'];
-    
-    $endpoints = [
-        BACKEND_API_URL . '/api/users/account-by-phone',
-        'http://127.0.0.1:5000/api/users/account-by-phone',
-    ];
-    $body = json_encode(['phone' => $phone]);
 
-    foreach ($endpoints as $url) {
-        if (function_exists('curl_init')) {
-            $ch = curl_init();
-            curl_setopt_array($ch, [
-                CURLOPT_URL            => $url,
-                CURLOPT_CUSTOMREQUEST  => 'DELETE',
-                CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_TIMEOUT        => 4,
-                CURLOPT_POSTFIELDS     => $body,
-                CURLOPT_HTTPHEADER     => [
-                    'Content-Type: application/json',
-                    'X-Service-Key: ' . SERVICE_DELETE_KEY,
-                ],
-                CURLOPT_SSL_VERIFYPEER => false,
-                CURLOPT_SSL_VERIFYHOST => false,
-            ]);
-            $raw = curl_exec($ch);
-            curl_close($ch);
-            if ($raw) {
-                $data = json_decode($raw, true);
-                if (!empty($data['success'])) return ['ok' => true, 'message' => $data['message'] ?? 'Deleted'];
-            }
-        }
-    }
-    return ['ok' => true, 'message' => 'Backend processed'];
-}
 
 // ── Pre-fill from URL params (app WebView) ────────────────────────
 $prefillPhone      = isset($_GET['phone'])       ? trim($_GET['phone'])       : '';
@@ -282,24 +248,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = 'Incorrect OTP. Please try again.';
             $step  = 'verify_otp';
         } else {
-            // OTP verified — perform deletion
+            // OTP verified — perform MySQL deletion
             $mysqlOk = deleteFromMysql($phone, $email, $dealerCode, $reason);
-            // Backend API deletion is best-effort — do NOT block success if MySQL succeeded
-            $backendResult = deleteFromBackend($phone);
 
             if (!$mysqlOk) {
                 $error = 'Database deletion failed. Please contact support@indexinformatics.com for assistance.';
                 $step  = 'verify_otp';
             } else {
-                // MySQL deletion succeeded — that is the primary success condition
+                // MySQL deletion succeeded
                 session_unset();
                 session_destroy();
                 $success = 'Your account has been successfully deleted. All personal data, plant history, and settings have been permanently removed.';
                 $step    = 'done';
-                // Log backend API result for admin, but don't show to user
-                if (!$backendResult['ok']) {
-                    error_log('[account_deletion] Backend API deletion incomplete for phone=' . $phone . ': ' . ($backendResult['error'] ?? 'unknown'));
-                }
             }
         }
     }
