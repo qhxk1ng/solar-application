@@ -159,29 +159,6 @@ if (!empty($dealerCode)) {
                   ON DUPLICATE KEY UPDATE phone='$phoneEsc', name='$nameEsc', password='$hashEsc'");
 }
 
-// ── 3. For Customers only: Sync phone number to Index Care ───────
-if ($role === 'owner' || $role === 'customer') {
-    try {
-        $ch = curl_init('https://api.indexinformatics.in/api/auth/register');
-        $payload = json_encode([
-            'phoneNumber' => '+91' . $raw10,
-            'name'        => $name,
-            'email'       => $email,
-            'role'        => 'CUSTOMER',
-        ]);
-        curl_setopt_array($ch, [
-            CURLOPT_POST           => true,
-            CURLOPT_POSTFIELDS     => $payload,
-            CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT        => 3,
-            CURLOPT_SSL_VERIFYPEER => false,
-        ]);
-        @curl_exec($ch);
-        @curl_close($ch);
-    } catch (Exception $e) {}
-}
-
 $conn->close();
 
 echo json_encode([
