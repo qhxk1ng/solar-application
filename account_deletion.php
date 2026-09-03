@@ -30,7 +30,18 @@ $error   = '';
 // ── Helpers ──────────────────────────────────────────────────────
 function normalisePhone(string $phone): string {
     $digits = preg_replace('/[^0-9]/', '', $phone);
-    if (strlen($digits) === 10) $digits = '91' . $digits;
+    if (str_starts_with($digits, '91') && strlen($digits) >= 12) {
+        $digits = substr($digits, 2);
+    }
+    if (str_starts_with($digits, '0') && strlen($digits) === 11) {
+        $digits = substr($digits, 1);
+    }
+    if (strlen($digits) > 10) {
+        $digits = substr($digits, -10);
+    }
+    if (strlen($digits) === 10) {
+        $digits = '91' . $digits;
+    }
     return $digits;
 }
 
@@ -80,14 +91,22 @@ function verifyOtpWithGateway(string $sessionOrOtp, string $enteredOtp): bool {
 }
 
 function getPhoneVariants(string $phone): array {
-    $cleanPhone = preg_replace('/\D/', '', $phone);
-    $raw10 = (strlen($cleanPhone) >= 10) ? substr($cleanPhone, -10) : $cleanPhone;
+    $digits = preg_replace('/\D/', '', $phone);
+    if (str_starts_with($digits, '91') && strlen($digits) >= 12) {
+        $digits = substr($digits, 2);
+    }
+    if (str_starts_with($digits, '0') && strlen($digits) === 11) {
+        $digits = substr($digits, 1);
+    }
+    $raw10 = (strlen($digits) >= 10) ? substr($digits, -10) : $digits;
     return array_values(array_unique([
         (string)$phone,
         $raw10,
         '+91' . $raw10,
         '91' . $raw10,
         '0' . $raw10,
+        '+91 ' . $raw10,
+        '+91-' . $raw10,
     ]));
 }
 
@@ -200,6 +219,8 @@ function deleteFromIndexCare(string $phone, string $email, string $reason): bool
                     error_log("[account_deletion] Deleted from Index Care backend via $url");
                     return true;
                 }
+            } else {
+                error_log("[account_deletion] Backend call to $url failed with HTTP $httpCode: $raw");
             }
         }
     }
@@ -220,6 +241,7 @@ function deleteFromIndexCare(string $phone, string $email, string $reason): bool
             if ($user) {
                 $delStmt = $pdo->prepare("DELETE FROM \"User\" WHERE id = ?");
                 $delStmt->execute([$user['id']]);
+                error_log("[account_deletion] Deleted via PDO direct pgsql for phone: $phone");
             }
             return true;
         } catch (Exception $e) {
@@ -227,8 +249,8 @@ function deleteFromIndexCare(string $phone, string $email, string $reason): bool
         }
     }
 
-    // Audit request even if user was already removed
-    return true;
+    error_log("[account_deletion] Could not complete Index Care deletion for phone: $phone");
+    return false;
 }
 
 // ── Pre-fill from URL params ─────────────────────────────────────
