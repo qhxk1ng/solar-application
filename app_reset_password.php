@@ -65,6 +65,25 @@ $conn->query("UPDATE inverter_data_now SET password = NULL WHERE phone IN ($inSq
 $affected = $conn->affected_rows;
 $conn->close();
 
+// ── Sync updated password to Index Care Backend ──
+$supportBackendUrl = getenv('SUPPORT_APP_API_URL') ?: 'http://127.0.0.1:5000/api';
+$syncPayload = json_encode([
+    'phone'    => $raw10,
+    'password' => $newPass,
+]);
+
+$ch = curl_init($supportBackendUrl . '/auth/sync-from-solar');
+if ($ch) {
+    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($ch, CURLOPT_POST, true);
+    curl_setopt($ch, CURLOPT_POSTFIELDS, $syncPayload);
+    curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
+    curl_setopt($ch, CURLOPT_TIMEOUT, 3);
+    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 2);
+    @curl_exec($ch);
+    @curl_close($ch);
+}
+
 echo json_encode([
     'success' => true,
     'message' => 'Password updated successfully',

@@ -92,6 +92,7 @@ if (!empty($password)) {
 
     $dealerCode = trim((string)($_POST['dealer_code'] ?? $_GET['dealer_code'] ?? ''));
 
+    $result = $conn->query("SELECT id, dealer_id FROM users WHERE phone IN ($inSql) OR phone LIKE '%$raw10' OR username IN ($inSql) LIMIT 1");
     if ($result && $result->num_rows > 0) {
         $row = $result->fetch_assoc();
         $userId = (int) $row['id'];

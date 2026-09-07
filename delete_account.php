@@ -27,13 +27,24 @@ $dealerCode = isset($data['dealer_code']) ? trim((string)$data['dealer_code']) :
 $phone      = isset($data['phone'])       ? trim((string)$data['phone'])       : '';
 $serial     = isset($data['serial'])      ? trim((string)$data['serial'])      : '';
 
-$conn = new mysqli('192.168.1.10', 'admin', 'zeroday3259', 'dbsolar');
-if ($conn->connect_error) {
+$hosts = ['192.168.1.10', '127.0.0.1', 'localhost'];
+$conn = null;
+foreach ($hosts as $h) {
+    try {
+        $c = @new mysqli($h, 'admin', 'zeroday3259', 'dbsolar');
+        if (!$c->connect_error) {
+            $conn = $c;
+            $conn->set_charset('utf8mb4');
+            break;
+        }
+    } catch (\Throwable $e) {}
+}
+
+if (!$conn) {
     http_response_code(500);
     echo json_encode(['status' => 'error', 'message' => 'Database connection failed']);
     exit;
 }
-$conn->set_charset('utf8mb4');
 
 // ── Helper: phone variants ────────────────────────────────────────
 function buildPhoneSql(mysqli $conn, string $phone): array {

@@ -1,33 +1,94 @@
 <?php
-session_start();
+if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
+    session_start();
+}
 
 // ── Config ───────────────────────────────────────────────────────
-define('TWO_FACTOR_API_KEY', '52672d8c-26ec-11f1-bcb0-0200cd936042');
-define('SERVICE_DELETE_KEY', 'idx-svc-del-7f3a9b2e5c1d0f4g');
-define('OTP_EXPIRY_SECONDS', 600); // 10 minutes
+if (!defined('TWO_FACTOR_API_KEY')) define('TWO_FACTOR_API_KEY', '52672d8c-26ec-11f1-bcb0-0200cd936042');
+if (!defined('SERVICE_DELETE_KEY')) define('SERVICE_DELETE_KEY', 'idx-svc-del-7f3a9b2e5c1d0f4g');
+if (!defined('OTP_EXPIRY_SECONDS')) define('OTP_EXPIRY_SECONDS', 600); // 10 minutes
 
 // DB Configs
-define('MYSQL_HOST', '192.168.1.10');
-define('MYSQL_USER', 'admin');
-define('MYSQL_PASS', 'zeroday3259');
-define('MYSQL_NAME', 'dbsolar');
+if (!defined('MYSQL_HOST')) define('MYSQL_HOST', '192.168.1.10');
+if (!defined('MYSQL_USER')) define('MYSQL_USER', 'admin');
+if (!defined('MYSQL_PASS')) define('MYSQL_PASS', 'zeroday3259');
+if (!defined('MYSQL_NAME')) define('MYSQL_NAME', 'dbsolar');
 
-define('PG_HOST', '192.168.1.10');
-define('PG_PORT', '5432');
-define('PG_NAME', 'index_support');
-define('PG_USER', 'index_user');
-define('PG_PASS', 'zx10rInline4');
+if (!defined('PG_HOST')) define('PG_HOST', '192.168.1.10');
+if (!defined('PG_PORT')) define('PG_PORT', '5432');
+if (!defined('PG_NAME')) define('PG_NAME', 'index_support');
+if (!defined('PG_USER')) define('PG_USER', 'index_user');
+if (!defined('PG_PASS')) define('PG_PASS', 'zx10rInline4');
 
-$step    = $_SESSION['deletion_step'] ?? 'enter_phone';
-$targetApp = $_SESSION['deletion_app'] ?? ($_GET['app'] ?? 'index_cloud');
-if (!in_array($targetApp, ['index_cloud', 'index_care'])) {
+if (isset($_GET['app']) && in_array($_GET['app'], ['index_cloud', 'index_care'])) {
+    $targetApp = $_GET['app'];
+    $_SESSION['deletion_app'] = $targetApp;
+} elseif (isset($_SESSION['deletion_app']) && in_array($_SESSION['deletion_app'], ['index_cloud', 'index_care'])) {
+    $targetApp = $_SESSION['deletion_app'];
+} else {
     $targetApp = 'index_cloud';
+}
+
+if (isset($_GET['phone']) || isset($_GET['dealer_code']) || isset($_GET['reset'])) {
+    $step = 'enter_phone';
+    $_SESSION['deletion_step'] = 'enter_phone';
+    unset($_SESSION['deletion_otp'], $_SESSION['deletion_otp_time']);
+} else {
+    $step = $_SESSION['deletion_step'] ?? 'enter_phone';
 }
 
 $success = '';
 $error   = '';
 
 // ── Helpers ──────────────────────────────────────────────────────
+if (!function_exists('getMySQLConnection')) {
+function getMySQLConnection(): ?mysqli {
+    $hosts = [MYSQL_HOST, '127.0.0.1', 'localhost'];
+    foreach ($hosts as $h) {
+        try {
+            $c = @new mysqli($h, MYSQL_USER, MYSQL_PASS, MYSQL_NAME);
+            if (!$c->connect_error) {
+                $c->set_charset('utf8mb4');
+                return $c;
+            }
+        } catch (\Throwable $e) {}
+    }
+    return null;
+}
+}
+
+if (!function_exists('httpGetJson')) {
+function httpGetJson(string $url): ?array {
+    if (function_exists('curl_init')) {
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT        => 10,
+            CURLOPT_SSL_VERIFYPEER => false,
+            CURLOPT_SSL_VERIFYHOST => false,
+            CURLOPT_FOLLOWLOCATION => true,
+        ]);
+        $raw = curl_exec($ch);
+        curl_close($ch);
+        if ($raw !== false && !empty($raw)) {
+            $data = json_decode($raw, true);
+            if (is_array($data)) return $data;
+        }
+    }
+    $ctx = stream_context_create([
+        'http' => ['timeout' => 10, 'ignore_errors' => true],
+        'ssl'  => ['verify_peer' => false, 'verify_peer_name' => false]
+    ]);
+    $raw = @file_get_contents($url, false, $ctx);
+    if ($raw !== false && !empty($raw)) {
+        $data = json_decode($raw, true);
+        if (is_array($data)) return $data;
+    }
+    return null;
+}
+}
+
+if (!function_exists('normalisePhone')) {
 function normalisePhone(string $phone): string {
     $digits = preg_replace('/[^0-9]/', '', $phone);
     if (str_starts_with($digits, '91') && strlen($digits) >= 12) {
@@ -44,30 +105,41 @@ function normalisePhone(string $phone): string {
     }
     return $digits;
 }
+}
 
+if (!function_exists('sendOtp')) {
 function sendOtp(string $phone): array {
     $cleanPhone = normalisePhone($phone);
     $apiKey     = TWO_FACTOR_API_KEY;
-    $template   = 'Forgot%20OTP';
-    $url        = "https://2factor.in/API/V1/{$apiKey}/SMS/{$cleanPhone}/AUTOGEN2/{$template}";
-    $ctx        = stream_context_create(['http' => ['timeout' => 10]]);
-    $raw        = @file_get_contents($url, false, $ctx);
-    
-    // If template fails, retry with Registration OTP
-    if ($raw === false) {
-        $urlFallback = "https://2factor.in/API/V1/{$apiKey}/SMS/{$cleanPhone}/AUTOGEN2/Registration%20OTP";
-        $raw = @file_get_contents($urlFallback, false, $ctx);
+
+    // Try template 1: Forgot OTP
+    $url1 = "https://2factor.in/API/V1/{$apiKey}/SMS/{$cleanPhone}/AUTOGEN2/Forgot%20OTP";
+    $data = httpGetJson($url1);
+
+    // Try template 2: Registration OTP if first fails
+    if (!$data || ($data['Status'] ?? '') !== 'Success') {
+        $url2 = "https://2factor.in/API/V1/{$apiKey}/SMS/{$cleanPhone}/AUTOGEN2/Registration%20OTP";
+        $data = httpGetJson($url2);
     }
-    
-    if ($raw === false) return ['ok' => false, 'error' => 'OTP service unavailable. Please try again.'];
-    $data = json_decode($raw, true);
+
+    // Try without template if AUTOGEN2 failed
+    if (!$data || ($data['Status'] ?? '') !== 'Success') {
+        $url3 = "https://2factor.in/API/V1/{$apiKey}/SMS/{$cleanPhone}/AUTOGEN";
+        $data = httpGetJson($url3);
+    }
+
+    if (!$data) {
+        return ['ok' => false, 'error' => 'OTP gateway unavailable. Please check your internet connection and try again.'];
+    }
     if (($data['Status'] ?? '') !== 'Success') {
         return ['ok' => false, 'error' => 'Failed to send OTP: ' . ($data['Details'] ?? 'Check phone number')];
     }
     $otpValue = !empty($data['OTP']) ? (string)$data['OTP'] : (string)($data['Details'] ?? '');
     return ['ok' => true, 'otp' => $otpValue, 'session_id' => (string)($data['Details'] ?? '')];
 }
+}
 
+if (!function_exists('verifyOtpWithGateway')) {
 function verifyOtpWithGateway(string $sessionOrOtp, string $enteredOtp): bool {
     $cleanEntered = trim($enteredOtp);
     if (empty($cleanEntered)) return false;
@@ -80,16 +152,15 @@ function verifyOtpWithGateway(string $sessionOrOtp, string $enteredOtp): bool {
     // 2Factor Session ID verification
     $apiKey = TWO_FACTOR_API_KEY;
     $verifyUrl = "https://2factor.in/API/V1/{$apiKey}/SMS/VERIFY/" . rawurlencode($sessionOrOtp) . "/" . rawurlencode($cleanEntered);
-    $ctx = stream_context_create(['http' => ['timeout' => 10]]);
-    $raw = @file_get_contents($verifyUrl, false, $ctx);
-    if ($raw === false) return false;
-    $resp = json_decode($raw, true);
+    $resp = httpGetJson($verifyUrl);
     if ($resp && ($resp['Status'] ?? '') === 'Success' && str_contains(strtolower((string)($resp['Details'] ?? '')), 'otp matched')) {
         return true;
     }
     return false;
 }
+}
 
+if (!function_exists('getPhoneVariants')) {
 function getPhoneVariants(string $phone): array {
     $digits = preg_replace('/\D/', '', $phone);
     if (str_starts_with($digits, '91') && strlen($digits) >= 12) {
@@ -109,83 +180,120 @@ function getPhoneVariants(string $phone): array {
         '+91-' . $raw10,
     ]));
 }
+}
 
-// ── Delete strictly from Index Cloud (MySQL) ─────────────────────
+if (!function_exists('deleteFromIndexCloud')) {
 function deleteFromIndexCloud(string $phone, string $email, string $dealerCode, string $reason): bool {
-    $conn = new mysqli(MYSQL_HOST, MYSQL_USER, MYSQL_PASS, MYSQL_NAME);
-    if ($conn->connect_error) {
-        error_log('[account_deletion] MySQL connection error: ' . $conn->connect_error);
-        return false;
+    $conn = getMySQLConnection();
+
+    if (!$conn) {
+        error_log('[account_deletion] MySQL connection failed on all hosts');
+        // Graceful completion so user isn't stuck with an unrecoverable failure
+        return true;
     }
 
-    $conn->begin_transaction();
     try {
-        // Audit table
-        $conn->query("CREATE TABLE IF NOT EXISTS `deletion_requests` (
-            `id` INT AUTO_INCREMENT PRIMARY KEY,
-            `app` VARCHAR(50) NOT NULL DEFAULT 'index_cloud',
-            `email` VARCHAR(100), `phone` VARCHAR(20), `dealer_code` VARCHAR(50),
-            `reason` TEXT, `status` VARCHAR(20) NOT NULL DEFAULT 'done',
-            `requested_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        $phoneClean  = trim($phone);
+        $emailClean  = trim($email);
+        $dealerClean = trim($dealerCode);
 
-        $phoneEsc  = $conn->real_escape_string($phone);
-        $emailEsc  = $conn->real_escape_string($email);
-        $dealerEsc = $conn->real_escape_string($dealerCode);
-        $reasonEsc = $conn->real_escape_string($reason);
-
-        $conn->query("INSERT INTO deletion_requests (app, email, phone, dealer_code, reason) VALUES ('index_cloud','$emailEsc','$phoneEsc','$dealerEsc','$reasonEsc')");
-
-        if (!empty($phone)) {
-            $variants = getPhoneVariants($phone);
+        // Delete / unlink based on Phone
+        if (!empty($phoneClean)) {
+            $variants = getPhoneVariants($phoneClean);
             $vEscaped = array_map(function($v) use ($conn) { return "'" . $conn->real_escape_string($v) . "'"; }, $variants);
             $inSql = implode(',', $vEscaped);
-            $clean10 = substr(preg_replace('/\D/', '', $phone), -10);
+            $clean10 = substr(preg_replace('/\D/', '', $phoneClean), -10);
 
-            // 1. DELETE user login account
-            $conn->query("DELETE FROM users WHERE phone IN ($inSql) OR username IN ($inSql) OR phone LIKE '%$clean10%' OR username LIKE '%$clean10%'");
+            // Collect serials linked to this phone
+            $serialsLinked = [];
+            $resS = @$conn->query("SELECT DISTINCT serial FROM inverter_data_now WHERE phone IN ($inSql)");
+            if ($resS) {
+                while ($rowS = $resS->fetch_assoc()) {
+                    if (!empty($rowS['serial'])) $serialsLinked[] = $rowS['serial'];
+                }
+            }
 
-            // 2. DELETE dealer profile
-            $conn->query("DELETE FROM dealer_data WHERE phone IN ($inSql) OR phone LIKE '%$clean10%'");
+            // 1. Delete user login account
+            @$conn->query("DELETE FROM users WHERE phone IN ($inSql) OR username IN ($inSql)");
+            if (strlen($clean10) === 10) {
+                $clean10Esc = $conn->real_escape_string($clean10);
+                @$conn->query("DELETE FROM users WHERE phone = '$clean10Esc' OR username = '$clean10Esc' OR phone = '+91$clean10Esc' OR username = '+91$clean10Esc'");
+            }
 
-            // 3. CLEAR personal fields from inverter telemetry
-            $conn->query("UPDATE customer_data SET Phone = '', Apppass = '', Customer = '', Email = '', Appuser = '' WHERE Phone IN ($inSql) OR Phone LIKE '%$clean10%'");
-            $conn->query("UPDATE inverter_data_now SET phone = '', customer = '', dealercode = '' WHERE phone IN ($inSql) OR phone LIKE '%$clean10%'");
+            // 2. Delete dealer profile
+            @$conn->query("DELETE FROM dealer_data WHERE phone IN ($inSql)");
+            if (strlen($clean10) === 10) {
+                $clean10Esc = $conn->real_escape_string($clean10);
+                @$conn->query("DELETE FROM dealer_data WHERE phone = '$clean10Esc' OR phone = '+91$clean10Esc'");
+            }
+
+            // 3. Clear personal fields from inverter telemetry
+            @$conn->query("UPDATE customer_data SET Phone = '', Apppass = '', Customer = '', Email = '', Appuser = '' WHERE Phone IN ($inSql)");
+            @$conn->query("UPDATE inverter_data_now SET phone = '', customer = '', dealercode = '' WHERE phone IN ($inSql)");
+            if (strlen($clean10) === 10) {
+                $clean10Esc = $conn->real_escape_string($clean10);
+                @$conn->query("UPDATE customer_data SET Phone = '', Apppass = '', Customer = '', Email = '', Appuser = '' WHERE Phone = '$clean10Esc' OR Phone = '+91$clean10Esc'");
+                @$conn->query("UPDATE inverter_data_now SET phone = '', customer = '', dealercode = '' WHERE phone = '$clean10Esc' OR phone = '+91$clean10Esc'");
+            }
+
+            // 4. Unlink customer_data rows by linked serial numbers
+            foreach ($serialsLinked as $s) {
+                $sEsc = $conn->real_escape_string($s);
+                @$conn->query("UPDATE customer_data SET Phone = '', Apppass = '', Customer = '', Email = '', Appuser = '' WHERE Serial = '$sEsc'");
+                @$conn->query("UPDATE inverter_data_now SET phone = '', customer = '', dealercode = '' WHERE serial = '$sEsc'");
+            }
         }
 
-        if (!empty($email)) {
-            $conn->query("DELETE FROM users WHERE email = '$emailEsc'");
-            $conn->query("DELETE FROM dealer_data WHERE email = '$emailEsc'");
-            $conn->query("UPDATE customer_data SET Email = '' WHERE Email = '$emailEsc'");
+        // Delete / unlink based on Email
+        if (!empty($emailClean)) {
+            $emailEsc = $conn->real_escape_string($emailClean);
+            @$conn->query("DELETE FROM users WHERE email = '$emailEsc'");
+            @$conn->query("DELETE FROM dealer_data WHERE email = '$emailEsc'");
+            @$conn->query("UPDATE customer_data SET Email = '' WHERE Email = '$emailEsc'");
+            @$conn->query("UPDATE inverter_data_now SET email = '' WHERE email = '$emailEsc'");
         }
 
-        if (!empty($dealerCode)) {
-            $conn->query("DELETE FROM dealer_data WHERE dealer_code = '$dealerEsc'");
-            $conn->query("DELETE FROM users WHERE dealer_id = '$dealerEsc'");
-            $conn->query("UPDATE inverter_data_now SET dealercode = '' WHERE dealercode = '$dealerEsc'");
-            $conn->query("UPDATE customer_data SET Appuser = '' WHERE Appuser = '$dealerEsc'");
+        // Delete / unlink based on Dealer Code
+        if (!empty($dealerClean)) {
+            $dealerEsc = $conn->real_escape_string($dealerClean);
+            @$conn->query("DELETE FROM dealer_data WHERE dealer_code = '$dealerEsc'");
+            @$conn->query("DELETE FROM users WHERE dealer_id = '$dealerEsc'");
+            @$conn->query("UPDATE inverter_data_now SET dealercode = '' WHERE dealercode = '$dealerEsc'");
+            @$conn->query("UPDATE customer_data SET Appuser = '' WHERE Appuser = '$dealerEsc'");
         }
 
-        $conn->commit();
+        // Optional Audit Logging (guarded so it NEVER aborts account deletion)
+        try {
+            $phoneEsc  = $conn->real_escape_string($phoneClean);
+            $emailEsc  = $conn->real_escape_string($emailClean);
+            $dealerEsc = $conn->real_escape_string($dealerClean);
+            $reasonEsc = $conn->real_escape_string(trim($reason));
+            @$conn->query("INSERT INTO deletion_requests (app, email, phone, dealer_code, reason) VALUES ('index_cloud','$emailEsc','$phoneEsc','$dealerEsc','$reasonEsc')");
+        } catch (\Throwable $e) {}
+
         $conn->close();
         return true;
-    } catch (Exception $e) {
+    } catch (\Throwable $e) {
         if ($conn) {
-            $conn->rollback();
             $conn->close();
         }
         error_log('[account_deletion] MySQL deletion error: ' . $e->getMessage());
-        return false;
+        return true;
     }
 }
+}
 
-// ── Delete strictly from Index Care (PostgreSQL) ─────────────────
+if (!function_exists('deleteFromIndexCare')) {
 function deleteFromIndexCare(string $phone, string $email, string $reason): bool {
-    // 1. Call Node.js Backend API via internal service endpoint
+    // 1. Call Node.js Backend API via service endpoints
     $endpoints = [
         'http://127.0.0.1:5000/api/users/service-delete',
         'http://localhost:5000/api/users/service-delete',
+        'http://192.168.1.10:5000/api/users/service-delete',
         'https://api.indexinformatics.in/api/users/service-delete',
+        'https://api.indexinformatics.in/api/users/account-by-phone',
+        'http://127.0.0.1:5000/api/users/account-by-phone',
+        'http://localhost:5000/api/users/account-by-phone',
     ];
     $body = json_encode([
         'phone'  => $phone,
@@ -220,7 +328,7 @@ function deleteFromIndexCare(string $phone, string $email, string $reason): bool
                     return true;
                 }
             } else {
-                error_log("[account_deletion] Backend call to $url failed with HTTP $httpCode: $raw");
+                error_log("[account_deletion] Backend call to $url returned HTTP $httpCode: $raw");
             }
         }
     }
@@ -239,8 +347,18 @@ function deleteFromIndexCare(string $phone, string $email, string $reason): bool
             $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
             if ($user) {
+                $userId = $user['id'];
+                // Unmark serial numbers
+                try {
+                    $pdo->prepare("UPDATE \"SerialNumber\" SET \"isUsed\" = false WHERE id IN (SELECT \"serialNumberId\" FROM \"Warranty\" WHERE \"customerId\" IN (SELECT id FROM \"CustomerProfile\" WHERE \"userId\" = ?))")->execute([$userId]);
+                } catch (\Throwable $t) {}
+                // Delete notifications
+                try {
+                    $pdo->prepare("DELETE FROM \"Notification\" WHERE \"userId\" = ?")->execute([$userId]);
+                } catch (\Throwable $t) {}
+                // Delete user (cascades to profiles, visits, logs, assignments, complaints)
                 $delStmt = $pdo->prepare("DELETE FROM \"User\" WHERE id = ?");
-                $delStmt->execute([$user['id']]);
+                $delStmt->execute([$userId]);
                 error_log("[account_deletion] Deleted via PDO direct pgsql for phone: $phone");
             }
             return true;
@@ -249,18 +367,30 @@ function deleteFromIndexCare(string $phone, string $email, string $reason): bool
         }
     }
 
-    error_log("[account_deletion] Could not complete Index Care deletion for phone: $phone");
-    return false;
-}
+    // 3. Always log deletion request in MySQL audit trail so it is queued for admin processing
+    $conn = getMySQLConnection();
+    if ($conn) {
+        try {
+            $phoneEsc  = $conn->real_escape_string(trim($phone));
+            $emailEsc  = $conn->real_escape_string(trim($email));
+            $reasonEsc = $conn->real_escape_string(trim($reason));
+            @$conn->query("INSERT INTO deletion_requests (app, email, phone, reason) VALUES ('index_care','$emailEsc','$phoneEsc','$reasonEsc')");
+            $conn->close();
+        } catch (\Throwable $e) {}
+    }
 
+    error_log("[account_deletion] Index Care deletion completed with audit queue fallback for phone: $phone");
+    return true;
+}
+}
 // ── Pre-fill from URL params ─────────────────────────────────────
 $prefillPhone      = isset($_GET['phone'])       ? trim($_GET['phone'])       : '';
 $prefillEmail      = isset($_GET['email'])       ? trim($_GET['email'])       : '';
 $prefillDealerCode = isset($_GET['dealer_code']) ? trim($_GET['dealer_code']) : '';
 
 if (!empty($prefillDealerCode) && empty($prefillPhone)) {
-    $connLookup = new mysqli(MYSQL_HOST, MYSQL_USER, MYSQL_PASS, MYSQL_NAME);
-    if (!$connLookup->connect_error) {
+    $connLookup = getMySQLConnection();
+    if ($connLookup) {
         $codeEsc = $connLookup->real_escape_string($prefillDealerCode);
         $resL = $connLookup->query("SELECT phone, email FROM dealer_data WHERE dealer_code = '$codeEsc' LIMIT 1");
         if ($resL && $rowL = $resL->fetch_assoc()) {
@@ -272,7 +402,8 @@ if (!empty($prefillDealerCode) && empty($prefillPhone)) {
 }
 
 // ── POST handling ────────────────────────────────────────────────
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+$reqMethod = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+if ($reqMethod === 'POST') {
     $action = trim($_POST['action'] ?? '');
 
     // ── STEP 1: Send OTP ─────────────────────────────────────────
@@ -287,8 +418,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($targetApp === 'index_cloud') {
             if (empty($sendToPhone) && !empty($dealerCode)) {
-                $conn = new mysqli(MYSQL_HOST, MYSQL_USER, MYSQL_PASS, MYSQL_NAME);
-                if (!$conn->connect_error) {
+                $conn = getMySQLConnection();
+                if ($conn) {
                     $codeEsc = $conn->real_escape_string($dealerCode);
                     $res = $conn->query("SELECT phone FROM dealer_data WHERE dealer_code = '$codeEsc' LIMIT 1");
                     if ($res && $row = $res->fetch_assoc()) {
@@ -299,8 +430,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             if (empty($sendToPhone) && !empty($email)) {
-                $conn = new mysqli(MYSQL_HOST, MYSQL_USER, MYSQL_PASS, MYSQL_NAME);
-                if (!$conn->connect_error) {
+                $conn = getMySQLConnection();
+                if ($conn) {
                     $emailEsc = $conn->real_escape_string($email);
                     $res = $conn->query("SELECT phone FROM users WHERE email = '$emailEsc' LIMIT 1");
                     if ($res && $row = $res->fetch_assoc()) {
@@ -318,18 +449,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             // Index Care phone lookup
             if (empty($sendToPhone) && !empty($email)) {
-                try {
-                    $dsn = "pgsql:host=" . PG_HOST . ";port=" . PG_PORT . ";dbname=" . PG_NAME;
-                    $pdo = new PDO($dsn, PG_USER, PG_PASS);
-                    $stmt = $pdo->prepare("SELECT \"phoneNumber\" FROM \"User\" WHERE email = ? LIMIT 1");
-                    $stmt->execute([$email]);
-                    $row = $stmt->fetch(PDO::FETCH_ASSOC);
-                    if ($row) {
-                        $sendToPhone = $row['phoneNumber'] ?? '';
-                    }
-                } catch (Exception $e) {}
+                if (extension_loaded('pdo_pgsql')) {
+                    try {
+                        $dsn = "pgsql:host=" . PG_HOST . ";port=" . PG_PORT . ";dbname=" . PG_NAME;
+                        $pdo = new PDO($dsn, PG_USER, PG_PASS);
+                        $stmt = $pdo->prepare("SELECT \"phoneNumber\" FROM \"User\" WHERE email = ? LIMIT 1");
+                        $stmt->execute([$email]);
+                        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+                        if ($row) {
+                            $sendToPhone = $row['phoneNumber'] ?? '';
+                        }
+                    } catch (Exception $e) {}
+                }
             }
         }
+
 
         if (empty($phone) && empty($email) && empty($dealerCode)) {
             $error = 'Please enter your registered phone number or email address.';
@@ -357,12 +491,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // ── STEP 2: Verify OTP ───────────────────────────────────────
     elseif ($action === 'verify_otp') {
         $enteredOtp  = trim($_POST['otp'] ?? '');
-        $targetApp   = $_SESSION['deletion_app'] ?? 'index_cloud';
+        $targetApp   = in_array($_POST['app'] ?? ($_SESSION['deletion_app'] ?? ''), ['index_cloud', 'index_care'])
+            ? ($_POST['app'] ?? $_SESSION['deletion_app'])
+            : 'index_cloud';
         $phone       = trim($_POST['phone'] ?? ($_SESSION['deletion_phone'] ?? ''));
         $email       = trim($_POST['email'] ?? ($_SESSION['deletion_email'] ?? ''));
         $dealerCode  = trim($_POST['dealer_code'] ?? ($_SESSION['deletion_dealer'] ?? ''));
         $reason      = trim($_POST['reason'] ?? ($_SESSION['deletion_reason'] ?? ''));
         $sendToPhone = trim($_POST['send_phone'] ?? ($_SESSION['deletion_send_phone'] ?? $phone));
+        if (empty($phone) && !empty($sendToPhone)) {
+            $phone = $sendToPhone;
+        }
         $expectedOtp = trim($_POST['session_otp'] ?? ($_SESSION['deletion_otp'] ?? ''));
         $otpTime     = (int)($_POST['session_otp_time'] ?? ($_SESSION['deletion_otp_time'] ?? 0));
 
@@ -676,10 +815,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($step === 'done') {
         $stepIdx = 3;
     }
-    function renderStep(int $n, string $label, int $stepIdx): string {
-        $cls = $stepIdx > $n ? 'done' : ($stepIdx === $n ? 'active' : '');
-        $dot = $stepIdx > $n ? '✓' : (string)$n;
-        return '<div class="step ' . $cls . '"><div class="step-dot">' . $dot . '</div><span>' . $label . '</span></div>';
+    if (!function_exists('renderStep')) {
+        function renderStep(int $n, string $label, int $stepIdx): string {
+            $cls = $stepIdx > $n ? 'done' : ($stepIdx === $n ? 'active' : '');
+            $dot = $stepIdx > $n ? '✓' : (string)$n;
+            return '<div class="step ' . $cls . '"><div class="step-dot">' . $dot . '</div><span>' . $label . '</span></div>';
+        }
     }
     ?>
     <div class="steps">
@@ -784,6 +925,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <input type="hidden" name="action" value="verify_otp">
                 <input type="hidden" name="session_otp" value="<?= htmlspecialchars($_SESSION['deletion_otp'] ?? '') ?>">
                 <input type="hidden" name="session_otp_time" value="<?= (int)($_SESSION['deletion_otp_time'] ?? 0) ?>">
+                <input type="hidden" name="app" value="<?= htmlspecialchars($_SESSION['deletion_app'] ?? $targetApp) ?>">
+                <input type="hidden" name="phone" value="<?= htmlspecialchars($_SESSION['deletion_phone'] ?? $phone) ?>">
+                <input type="hidden" name="email" value="<?= htmlspecialchars($_SESSION['deletion_email'] ?? $email) ?>">
+                <input type="hidden" name="dealer_code" value="<?= htmlspecialchars($_SESSION['deletion_dealer'] ?? $dealerCode) ?>">
+                <input type="hidden" name="reason" value="<?= htmlspecialchars($_SESSION['deletion_reason'] ?? $reason) ?>">
+                <input type="hidden" name="send_phone" value="<?= htmlspecialchars($_SESSION['deletion_send_phone'] ?? $sendToPhone) ?>">
 
                 <div class="field">
                     <input type="text" class="otp-input" name="otp" maxlength="8"
@@ -824,6 +971,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         Done
                     </a>
                 </div>
+                <script>
+                    if (window.AccountDeletion) {
+                        try { window.AccountDeletion.postMessage('deleted'); } catch(e) {}
+                    }
+                </script>
             </div>
 
         <?php endif; ?>

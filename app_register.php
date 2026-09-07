@@ -159,6 +159,28 @@ if (!empty($dealerCode)) {
                   ON DUPLICATE KEY UPDATE phone='$phoneEsc', name='$nameEsc', password='$hashEsc'");
 }
 
+// ── 3. Active Sync to Index Care Backend (Node.js/Postgres) ──────
+$supportBackendUrl = getenv('SUPPORT_APP_API_URL') ?: 'http://127.0.0.1:5000/api';
+$syncPayload = json_encode([
+    'phone'    => $raw10,
+    'password' => $password,
+    'name'     => $name,
+    'email'    => $email,
+    'role'     => ($role === 'installer' || $role === 'dealer') ? 'installer' : 'customer'
+]);
+
+$ch = curl_init($supportBackendUrl . '/auth/sync-from-solar');
+if ($ch) {
+    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($ch, CURLOPT_POST, true);
+    curl_setopt($ch, CURLOPT_POSTFIELDS, $syncPayload);
+    curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
+    curl_setopt($ch, CURLOPT_TIMEOUT, 3);
+    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 2);
+    @curl_exec($ch);
+    @curl_close($ch);
+}
+
 $conn->close();
 
 echo json_encode([
