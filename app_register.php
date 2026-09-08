@@ -160,7 +160,7 @@ if (!empty($dealerCode)) {
 }
 
 // ── 3. Active Sync to Index Care Backend (Node.js/Postgres) ──────
-$supportBackendUrl = getenv('SUPPORT_APP_API_URL') ?: 'http://127.0.0.1:5000/api';
+$supportBackendUrl = getenv('SUPPORT_APP_API_URL') ?: 'https://api.indexinformatics.in/api';
 $syncPayload = json_encode([
     'phone'    => $raw10,
     'password' => $password,

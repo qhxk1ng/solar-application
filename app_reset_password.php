@@ -66,7 +66,7 @@ $affected = $conn->affected_rows;
 $conn->close();
 
 // ── Sync updated password to Index Care Backend ──
-$supportBackendUrl = getenv('SUPPORT_APP_API_URL') ?: 'http://127.0.0.1:5000/api';
+$supportBackendUrl = getenv('SUPPORT_APP_API_URL') ?: 'https://api.indexinformatics.in/api';
 $syncPayload = json_encode([
     'phone'    => $raw10,
     'password' => $newPass,
