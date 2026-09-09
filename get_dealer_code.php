@@ -121,31 +121,13 @@ try {
         exit;
     }
 
-    // 3. Not found anywhere — auto-create a new installer record in MySQL
-    //    This happens when MySQL was cleared but the account still exists
-    //    in the PostgreSQL/Node.js backend (the app's primary auth store).
-    $newCode = $generateCode();
-    $defaultName = 'Installer ' . $raw10;
-    $nameEsc = $conn->real_escape_string($defaultName);
-
-    // Create in users table
-    $conn->query("INSERT INTO users (username, phone, role, dealer_id, is_verified)
-                  VALUES ('$nameEsc', '$raw10', 'installer', '$newCode', 1)
-                  ON DUPLICATE KEY UPDATE dealer_id = '$newCode', role = 'installer'");
-
-    // Create in dealer_data table
-    $conn->query("INSERT INTO dealer_data (dealer_code, phone, name, company_name, support_phone)
-                  VALUES ('$newCode', '$raw10', '$nameEsc', '$nameEsc', '$raw10')
-                  ON DUPLICATE KEY UPDATE dealer_code = '$newCode', phone = '$raw10'");
-
+    // 3. Not found or user is a customer/owner — do NOT auto-convert to installer!
     $conn->close();
     echo json_encode([
-        "status"         => "success",
-        "dealer_code"    => $newCode,
-        "installer_code" => $newCode,
-        "created"        => true,
-        "message"        => "Installer auto-registered in MySQL"
+        "status"  => "error",
+        "message" => "No installer account found for this phone number"
     ]);
+    exit;
 
 } catch (Exception $e) {
     echo json_encode([
