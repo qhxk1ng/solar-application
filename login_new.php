@@ -37,27 +37,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     ]));
     $inSql = implode(',', $vEscaped);
 
-    // 1. Dealer login (dealer_data table) — supports both bcrypt and plain-text passwords
-    $sql = "SELECT * FROM dealer_data WHERE phone IN ($inSql) LIMIT 1";
-    $result = $conn->query($sql);
-    if ($result && $result->num_rows === 1) {
-        $row = $result->fetch_assoc();
-        $storedPass = $row['password'];
-        $passOk = false;
-        if (strpos($storedPass, '$2y$') === 0 || strpos($storedPass, '$2a$') === 0 || strpos($storedPass, '$2b$') === 0) {
-            $passOk = password_verify($password, $storedPass);
-        } else {
-            $passOk = ($storedPass === $password);
-        }
-        if ($passOk) {
-            $_SESSION['username'] = $row['phone'];
-            $_SESSION['role'] = 'dealer';
-            header("Location: dealer.php?appuser=" . urlencode($row['dealer_code']));
-            exit();
-        }
-    }
-
-    // 2. App user login from users table (prioritize phone over username match)
+    // 1. App user login from users table (primary source of truth for all registered accounts)
     $sql = "SELECT * FROM users WHERE phone IN ($inSql) LIMIT 1";
     $result = $conn->query($sql);
     if (!$result || $result->num_rows === 0) {
@@ -77,13 +57,34 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
         if ($isPasswordCorrect) {
             $_SESSION['username'] = $row['username'];
-            $_SESSION['role'] = $row['role'] ?? 'user';
             $userRole = strtolower((string)($row['role'] ?? ''));
             if (($userRole === 'installer' || $userRole === 'dealer') && !empty($row['dealer_id'])) {
+                $_SESSION['role'] = 'dealer';
                 header("Location: dealer.php?appuser=" . urlencode($row['dealer_id']));
             } else {
+                $_SESSION['role'] = 'customer';
                 header("Location: phone.php?phone=" . urlencode($row['phone']));
             }
+            exit();
+        }
+    }
+
+    // 2. Legacy Dealer login (dealer_data table) — only if not found in users table
+    $sql = "SELECT * FROM dealer_data WHERE phone IN ($inSql) LIMIT 1";
+    $result = $conn->query($sql);
+    if ($result && $result->num_rows === 1) {
+        $row = $result->fetch_assoc();
+        $storedPass = $row['password'];
+        $passOk = false;
+        if (strpos($storedPass, '$2y$') === 0 || strpos($storedPass, '$2a$') === 0 || strpos($storedPass, '$2b$') === 0) {
+            $passOk = password_verify($password, $storedPass);
+        } else {
+            $passOk = ($storedPass === $password);
+        }
+        if ($passOk) {
+            $_SESSION['username'] = $row['phone'];
+            $_SESSION['role'] = 'dealer';
+            header("Location: dealer.php?appuser=" . urlencode($row['dealer_code']));
             exit();
         }
     }

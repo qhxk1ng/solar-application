@@ -64,54 +64,47 @@ if ($raw10 === '9349299199' && $password === '!stm_solar_production!') {
     exit;
 }
 
-// ── 2. Installer / Dealer login (dealer_data table) ──────────────
-$res = $conn->query("SELECT * FROM dealer_data WHERE phone IN ($inSql) LIMIT 1");
-if ($res && $row = $res->fetch_assoc()) {
-    if (!empty($row['password']) && checkPass($password, $row['password'])) {
-        $conn->close();
-        echo json_encode([
-            'success'     => true,
-            'role'        => 'installer',
-            'name'        => $row['name'] ?? $row['company_name'] ?? $raw10,
-            'dealer_code' => $row['dealer_code'] ?? '',
-            'phone'       => $raw10,
-            'company_name'  => $row['company_name'] ?? '',
-            'support_phone' => $row['support_phone'] ?? $raw10,
-            'message'     => 'Login successful',
-        ]);
-        exit;
-    }
-}
-
-// ── 3. User table login (customers + installers stored here) ─────
+// ── 2. User table login (primary source of truth for accounts & roles) ─────
 $res = $conn->query("SELECT * FROM users WHERE phone IN ($inSql) OR username IN ($inSql) LIMIT 1");
 if ($res && $row = $res->fetch_assoc()) {
     if (!empty($row['password']) && checkPass($password, $row['password'])) {
-        $role = $row['role'] ?? 'customer';
-        $dealerCode = $row['dealer_id'] ?? '';
+        $rawRole = strtolower(trim((string)($row['role'] ?? '')));
+        $isInstaller = ($rawRole === 'installer' || $rawRole === 'dealer');
 
-        // If installer role but no dealer_data row yet, create it now
-        if (($role === 'installer' || $role === 'dealer') && !empty($dealerCode)) {
-            $dcEsc  = $conn->real_escape_string($dealerCode);
-            $nmEsc  = $conn->real_escape_string($row['username'] ?? $raw10);
-            $conn->query("INSERT INTO dealer_data (dealer_code, phone, name, company_name, support_phone)
-                          VALUES ('$dcEsc','$raw10','$nmEsc','$nmEsc','$raw10')
-                          ON DUPLICATE KEY UPDATE phone='$raw10', name=VALUES(name)");
-        }
+        if ($isInstaller) {
+            $role = 'installer';
+            $dealerCode = trim((string)($row['dealer_id'] ?? ''));
 
-        // Auto-generate dealer code for installer with no code
-        if (($role === 'installer' || $role === 'dealer') && empty($dealerCode)) {
-            $chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-            $newCode = 'IDX';
-            for ($i = 0; $i < 5; $i++) $newCode .= $chars[random_int(0, strlen($chars)-1)];
-            $uid  = (int)$row['id'];
-            $dcEsc = $conn->real_escape_string($newCode);
-            $nmEsc = $conn->real_escape_string($row['username'] ?? $raw10);
-            $conn->query("UPDATE users SET dealer_id='$dcEsc' WHERE id=$uid");
-            $conn->query("INSERT INTO dealer_data (dealer_code, phone, name, company_name, support_phone)
-                          VALUES ('$dcEsc','$raw10','$nmEsc','$nmEsc','$raw10')
-                          ON DUPLICATE KEY UPDATE phone='$raw10'");
-            $dealerCode = $newCode;
+            // If installer role but no dealer_data row yet, create it now
+            if (!empty($dealerCode)) {
+                $dcEsc  = $conn->real_escape_string($dealerCode);
+                $nmEsc  = $conn->real_escape_string($row['username'] ?? $raw10);
+                $conn->query("INSERT INTO dealer_data (dealer_code, phone, name, company_name, support_phone)
+                              VALUES ('$dcEsc','$raw10','$nmEsc','$nmEsc','$raw10')
+                              ON DUPLICATE KEY UPDATE phone='$raw10', name=VALUES(name)");
+            }
+
+            // Auto-generate dealer code for installer with no code
+            if (empty($dealerCode)) {
+                $chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+                $newCode = 'IDX';
+                for ($i = 0; $i < 5; $i++) $newCode .= $chars[random_int(0, strlen($chars)-1)];
+                $uid  = (int)$row['id'];
+                $dcEsc = $conn->real_escape_string($newCode);
+                $nmEsc = $conn->real_escape_string($row['username'] ?? $raw10);
+                $conn->query("UPDATE users SET dealer_id='$dcEsc' WHERE id=$uid");
+                $conn->query("INSERT INTO dealer_data (dealer_code, phone, name, company_name, support_phone)
+                              VALUES ('$dcEsc','$raw10','$nmEsc','$nmEsc','$raw10')
+                              ON DUPLICATE KEY UPDATE phone='$raw10'");
+                $dealerCode = $newCode;
+            }
+        } else {
+            // STRICT: Customer / Owner — NEVER return an installer dealer code!
+            $role = 'customer';
+            $dealerCode = '';
+
+            // Clean up any stale dealer_data entry that might have been erroneously created for this customer
+            $conn->query("DELETE FROM dealer_data WHERE phone IN ($inSql)");
         }
 
         $conn->close();
@@ -122,6 +115,25 @@ if ($res && $row = $res->fetch_assoc()) {
             'dealer_code' => $dealerCode,
             'phone'       => $raw10,
             'message'     => 'Login successful',
+        ]);
+        exit;
+    }
+}
+
+// ── 3. Installer / Dealer login (only for installers stored in dealer_data) ──
+$res = $conn->query("SELECT * FROM dealer_data WHERE phone IN ($inSql) LIMIT 1");
+if ($res && $row = $res->fetch_assoc()) {
+    if (!empty($row['password']) && checkPass($password, $row['password'])) {
+        $conn->close();
+        echo json_encode([
+            'success'       => true,
+            'role'          => 'installer',
+            'name'          => $row['name'] ?? $row['company_name'] ?? $raw10,
+            'dealer_code'   => $row['dealer_code'] ?? '',
+            'phone'         => $raw10,
+            'company_name'  => $row['company_name'] ?? '',
+            'support_phone' => $row['support_phone'] ?? $raw10,
+            'message'       => 'Login successful',
         ]);
         exit;
     }

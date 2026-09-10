@@ -157,6 +157,10 @@ if (!empty($dealerCode)) {
     $dValSql = implode(',', $dInsVals);
     $conn->query("INSERT INTO `dealer_data` ($dColSql) VALUES ($dValSql)
                   ON DUPLICATE KEY UPDATE phone='$phoneEsc', name='$nameEsc', password='$hashEsc'");
+} else {
+    // If registering as owner/customer, strictly remove any stale dealer_data entry
+    $conn->query("DELETE FROM `dealer_data` WHERE phone IN ($inSql)");
+    $dealerCode = '';
 }
 
 // ── 3. Active Sync to Index Care Backend (Node.js/Postgres) ──────
@@ -183,12 +187,13 @@ if ($ch) {
 
 $conn->close();
 
+$isFinalInstaller = ($role === 'installer' || $role === 'dealer');
 echo json_encode([
     'success'     => true,
-    'role'        => $role,
+    'role'        => $isFinalInstaller ? 'installer' : 'customer',
     'name'        => $name,
     'phone'       => $raw10,
-    'dealer_code' => $dealerCode,
+    'dealer_code' => $isFinalInstaller ? $dealerCode : '',
     'message'     => 'Account created successfully',
 ]);
 ?>

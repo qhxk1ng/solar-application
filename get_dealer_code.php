@@ -91,7 +91,20 @@ try {
         exit;
     }
 
-    // 2. Check dealer_data table
+    // If user is a registered customer/owner, they are strictly NOT an installer!
+    $chkCust = $conn->query("SELECT id, role FROM users WHERE (phone IN ($inSql) OR username IN ($inSql)) AND role NOT IN ('dealer', 'installer') LIMIT 1");
+    if ($chkCust && $chkCust->num_rows > 0) {
+        // Clean up any stale dealer_data entry for this customer
+        $conn->query("DELETE FROM dealer_data WHERE phone IN ($inSql)");
+        $conn->close();
+        echo json_encode([
+            "status"  => "error",
+            "message" => "Account belongs to an owner/customer, not an installer"
+        ]);
+        exit;
+    }
+
+    // 2. Check dealer_data table (only for genuine legacy installers)
     $resDealer = $conn->query("SELECT dealer_code, name, company_name, support_phone, phone FROM dealer_data WHERE phone IN ($inSql) OR LOWER(TRIM(dealer_code)) = LOWER('$phoneEsc') LIMIT 1");
     if ($resDealer && $dealerRow = $resDealer->fetch_assoc()) {
         $code = trim((string)($dealerRow['dealer_code'] ?? ''));

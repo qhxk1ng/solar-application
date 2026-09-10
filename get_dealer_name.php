@@ -144,7 +144,7 @@ try {
     // 2. Fallback: Check users table for dealer / installer account
     $userSql = "SELECT id, username, phone, email, dealer_id, name FROM users 
                 WHERE (LOWER(TRIM(dealer_id)) = LOWER('$codeEsc') OR UPPER(TRIM(dealer_id)) = '$cleanEsc' OR LOWER(TRIM(username)) = LOWER('$codeEsc') OR phone IN ($phoneInSql)) 
-                AND (role = 'dealer' OR role = 'installer' OR (dealer_id IS NOT NULL AND dealer_id != '')) LIMIT 1";
+                AND (role = 'dealer' OR role = 'installer') LIMIT 1";
     $userRes = $conn->query($userSql);
     if ($userRes && $uRow = $userRes->fetch_assoc()) {
         $uName = !empty($uRow['name']) ? $uRow['name'] : (!empty($uRow['username']) ? $uRow['username'] : 'Solar Installer');
