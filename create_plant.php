@@ -1,33 +1,45 @@
 <?php
-session_start();
+require_once __DIR__ . '/db_config.php';
+
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
 if (!isset($_SESSION['username'])) {
     header("Location: login_new.php");
     exit();
 }
 
-if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    $conn = new mysqli("192.168.1.10", "admin", "zeroday3259", "dbsolar");
-    if ($conn->connect_error) {
-        die("Connection failed: " . $conn->connect_error);
-    }
+$error_msg = '';
 
-    $email = $_SESSION['username'];
-    $plant_name = $_POST['plant_name'];
-    $address = $_POST['address'];
-    $city = $_POST['city'];
-    $district = $_POST['district'];
-    $postal_code = $_POST['postal_code'];
-    $country = $_POST['country'];
-    $timezone = $_POST['timezone'];
-    $company_code = $_POST['company_code'];
+if ($_SERVER["REQUEST_METHOD"] == "POST") {
+    $conn = getDbConnection();
+
+    $email        = $_SESSION['username'];
+    $plant_name   = strip_tags(trim((string)($_POST['plant_name'] ?? '')));
+    $address      = strip_tags(trim((string)($_POST['address'] ?? '')));
+    $city         = strip_tags(trim((string)($_POST['city'] ?? '')));
+    $district     = strip_tags(trim((string)($_POST['district'] ?? '')));
+    $postal_code  = strip_tags(trim((string)($_POST['postal_code'] ?? '')));
+    $country      = strip_tags(trim((string)($_POST['country'] ?? '')));
+    $timezone     = strip_tags(trim((string)($_POST['timezone'] ?? '')));
+    $company_code = strip_tags(trim((string)($_POST['company_code'] ?? '')));
 
     $stmt = $conn->prepare("INSERT INTO customer_data (Customer, Addrl1, City, District, PIN, State, Email, Appuser) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
-    $stmt->bind_param("ssssssss", $plant_name, $address, $city, $district, $postal_code, $country, $email, $company_code);
+    if ($stmt) {
+        $stmt->bind_param("ssssssss", $plant_name, $address, $city, $district, $postal_code, $country, $email, $company_code);
 
-    if ($stmt->execute()) {
-        header("Location: phone.php?phone=" . urlencode($email));
+        if ($stmt->execute()) {
+            $stmt->close();
+            header("Location: phone.php?phone=" . urlencode($email));
+            exit();
+        } else {
+            error_log("Failed to create plant: " . $stmt->error);
+            $error_msg = "Error creating plant. Please try again.";
+            $stmt->close();
+        }
     } else {
-        echo "Error: " . $stmt->error;
+        $error_msg = "Database error. Please try again later.";
     }
 }
 ?>

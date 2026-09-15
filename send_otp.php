@@ -16,18 +16,9 @@
  */
 
 header('Content-Type: application/json');
-ini_set('display_errors', 0);
-error_reporting(E_ALL);
+require_once __DIR__ . '/db_config.php';
 
-// ── 2Factor.in config ──────────────────────────────────────────────────────
-const TWO_FACTOR_API_KEY = '52672d8c-26ec-11f1-bcb0-0200cd936042';
-const OTP_VALIDITY_MINS  = 10;
-
-// ── DB config ──────────────────────────────────────────────────────────────
-const DB_HOST = '192.168.1.10';
-const DB_USER = 'admin';
-const DB_PASS = 'zeroday3259';
-const DB_NAME = 'dbsolar';
+const OTP_VALIDITY_MINS = 10;
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
@@ -40,6 +31,12 @@ $type  = strtoupper(trim($_POST['type'] ?? 'REGISTRATION'));
 if (empty($phone)) {
     http_response_code(400);
     exit(json_encode(['status' => 'error', 'message' => 'Phone number is required']));
+}
+
+// ── Rate Limit (Max 5 requests per 10 minutes per IP/Phone) ───────────────
+if (!checkRateLimit('send_otp_' . preg_replace('/\D/', '', $phone), 5, 600)) {
+    http_response_code(429);
+    exit(json_encode(['status' => 'error', 'message' => 'Too many OTP requests. Please wait a few minutes before trying again.']));
 }
 
 // Normalise phone: strip non-digits, leading 91/0, keep 10 digits
@@ -61,20 +58,17 @@ $phoneFor2F = '91' . $phone;
 
 // ── Duplicate check for REGISTRATION ──────────────────────────────────────
 if ($type === 'REGISTRATION') {
-    $conn = new mysqli(DB_HOST, DB_USER, DB_PASS, DB_NAME);
-    if ($conn->connect_error) {
-        http_response_code(500);
-        exit(json_encode(['status' => 'error', 'message' => 'Database connection failed']));
-    }
-    // Check in users table (owner) — phone stored as 10-digit or username
-    $phoneEsc = $conn->real_escape_string($phone);
-    $res = $conn->query("SELECT id FROM users WHERE username = '$phoneEsc' OR phone = '$phoneEsc' LIMIT 1");
+    $conn = getDbConnection();
+    $stmt = $conn->prepare("SELECT id FROM users WHERE username = ? OR phone = ? LIMIT 1");
+    $stmt->bind_param("ss", $phone, $phone);
+    $stmt->execute();
+    $res = $stmt->get_result();
     if ($res && $res->num_rows > 0) {
-        $conn->close();
+        $stmt->close();
         http_response_code(409);
         exit(json_encode(['status' => 'error', 'message' => 'Phone number already registered']));
     }
-    $conn->close();
+    $stmt->close();
 }
 
 // ── Send OTP via 2Factor.in AUTOGEN2 ──────────────────────────────────────
@@ -126,13 +120,7 @@ error_log("[send_otp] OTP/session $otpValue sent to $phoneFor2F (type: $type)");
 
 // ── Store OTP in DB for server-side verification ───────────────────────────
 // Table: otp_codes  (phone, otp, type, expires_at, verified)
-$conn = new mysqli(DB_HOST, DB_USER, DB_PASS, DB_NAME);
-if ($conn->connect_error) {
-    // SMS already sent — return success even if DB fails (OTP was delivered)
-    error_log("[send_otp] DB connect error after OTP sent: " . $conn->connect_error);
-    http_response_code(200);
-    exit(json_encode(['status' => 'success', 'message' => 'OTP sent successfully']));
-}
+$conn = getDbConnection();
 
 // Create table if not exists (safe on first run)
 $conn->query("
@@ -149,13 +137,10 @@ $conn->query("
 ");
 
 // Invalidate any previous unused OTPs for this phone+type
-$conn->query("
-    UPDATE otp_codes
-    SET    verified = 1
-    WHERE  phone    = '" . $conn->real_escape_string($phone) . "'
-    AND    type     = '" . $conn->real_escape_string($type)  . "'
-    AND    verified = 0
-");
+$updStmt = $conn->prepare("UPDATE otp_codes SET verified = 1 WHERE phone = ? AND type = ? AND verified = 0");
+$updStmt->bind_param('ss', $phone, $type);
+$updStmt->execute();
+$updStmt->close();
 
 $expiresAt = date('Y-m-d H:i:s', time() + (OTP_VALIDITY_MINS * 60));
 $stmt = $conn->prepare(
@@ -164,7 +149,6 @@ $stmt = $conn->prepare(
 $stmt->bind_param('ssss', $phone, $otpValue, $type, $expiresAt);
 $stmt->execute();
 $stmt->close();
-$conn->close();
 
 http_response_code(200);
 echo json_encode([

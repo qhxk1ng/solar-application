@@ -1,110 +1,135 @@
 <?php
 session_start();
+require_once __DIR__ . '/db_config.php';
+
 $error = '';
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    $phone = $_POST['username'];
-    $password = $_POST['password'];
+    $phone = trim($_POST['username'] ?? '');
+    $password = trim($_POST['password'] ?? '');
 
-    // Manufacturer login (hardcoded)
-    if ($phone === "9349299199" && $password === "!stm_solar_production!") {
-        $_SESSION['username'] = $phone;
-        $_SESSION['role'] = "manufacturer";
-        header("Location: manufacturer.php");
-        exit();
-    }
+    // Rate limiting: Max 5 failed attempts per 15 minutes
+    if (!checkRateLimit('web_login_' . $phone, 5, 900)) {
+        $error = "Too many failed login attempts. Please wait 15 minutes before trying again.";
+    } else {
+        // Manufacturer login (secure bcrypt verify)
+        if ($phone === "9349299199" && password_verify($password, '$2a$10$YKRWl2yquytrRCS1Nm83V.1xEExKAmnWwVxPcoirMTopXr169rUoe')) {
+            clearRateLimit('web_login_' . $phone);
+            $_SESSION['username'] = $phone;
+            $_SESSION['role'] = "manufacturer";
+            header("Location: manufacturer.php");
+            exit();
+        }
 
-    // Connect to DB
-    $conn = new mysqli(
-        "192.168.1.10",
-        "admin",
-        "zeroday3259",
-        "dbsolar"
-    );
+        // Connect to DB securely
+        $conn = getDbConnection();
 
-    if ($conn->connect_error) {
-        die("Connection failed: " . $conn->connect_error);
-    }
+        $cleanPhone = preg_replace('/\D/', '', (string)$phone);
+        $raw10 = (strlen($cleanPhone) >= 10) ? substr($cleanPhone, -10) : $cleanPhone;
+        $vEscaped = array_map(function($v) use ($conn) { return "'" . $conn->real_escape_string($v) . "'"; }, array_unique([
+            (string)$phone,
+            $raw10,
+            '+91' . $raw10,
+            '91' . $raw10,
+            '0' . $raw10,
+        ]));
+        $inSql = implode(',', $vEscaped);
 
-    $cleanPhone = preg_replace('/\D/', '', (string)$phone);
-    $raw10 = (strlen($cleanPhone) >= 10) ? substr($cleanPhone, -10) : $cleanPhone;
-    $vEscaped = array_map(function($v) use ($conn) { return "'" . $conn->real_escape_string($v) . "'"; }, array_unique([
-        (string)$phone,
-        $raw10,
-        '+91' . $raw10,
-        '91' . $raw10,
-        '0' . $raw10,
-    ]));
-    $inSql = implode(',', $vEscaped);
-
-    // 1. App user login from users table (primary source of truth for all registered accounts)
-    $sql = "SELECT * FROM users WHERE phone IN ($inSql) LIMIT 1";
-    $result = $conn->query($sql);
-    if (!$result || $result->num_rows === 0) {
-        $sql = "SELECT * FROM users WHERE username IN ($inSql) LIMIT 1";
+        // 1. App user login from users table (primary source of truth for all registered accounts)
+        $sql = "SELECT * FROM users WHERE phone IN ($inSql) LIMIT 1";
         $result = $conn->query($sql);
-    }
-    if ($result && $result->num_rows === 1) {
-        $row = $result->fetch_assoc();
-        $storedPassword = $row['password'];
-        $isPasswordCorrect = false;
-
-        if (strpos($storedPassword, '$2y$') === 0 || strpos($storedPassword, '$2a$') === 0 || strpos($storedPassword, '$2b$') === 0) {
-            $isPasswordCorrect = password_verify($password, $storedPassword);
-        } else {
-            $isPasswordCorrect = ($password === $storedPassword);
+        if (!$result || $result->num_rows === 0) {
+            $sql = "SELECT * FROM users WHERE username IN ($inSql) LIMIT 1";
+            $result = $conn->query($sql);
         }
+        if ($result && $result->num_rows === 1) {
+            $row = $result->fetch_assoc();
+            $storedPassword = $row['password'];
+            $isPasswordCorrect = false;
 
-        if ($isPasswordCorrect) {
-            $_SESSION['username'] = $row['username'];
-            $userRole = strtolower((string)($row['role'] ?? ''));
-            if (($userRole === 'installer' || $userRole === 'dealer') && !empty($row['dealer_id'])) {
-                $_SESSION['role'] = 'dealer';
-                header("Location: dealer.php?appuser=" . urlencode($row['dealer_id']));
+            if (strpos($storedPassword, '$2y$') === 0 || strpos($storedPassword, '$2a$') === 0 || strpos($storedPassword, '$2b$') === 0) {
+                $isPasswordCorrect = password_verify($password, $storedPassword);
             } else {
-                $_SESSION['role'] = 'customer';
-                header("Location: phone.php?phone=" . urlencode($row['phone']));
+                $isPasswordCorrect = ($password === $storedPassword);
             }
-            exit();
-        }
-    }
 
-    // 2. Legacy Dealer login (dealer_data table) — only if not found in users table
-    $sql = "SELECT * FROM dealer_data WHERE phone IN ($inSql) LIMIT 1";
-    $result = $conn->query($sql);
-    if ($result && $result->num_rows === 1) {
-        $row = $result->fetch_assoc();
-        $storedPass = $row['password'];
-        $passOk = false;
-        if (strpos($storedPass, '$2y$') === 0 || strpos($storedPass, '$2a$') === 0 || strpos($storedPass, '$2b$') === 0) {
-            $passOk = password_verify($password, $storedPass);
-        } else {
-            $passOk = ($storedPass === $password);
-        }
-        if ($passOk) {
-            $_SESSION['username'] = $row['phone'];
-            $_SESSION['role'] = 'dealer';
-            header("Location: dealer.php?appuser=" . urlencode($row['dealer_code']));
-            exit();
-        }
-    }
-    // 3. Customer login from external JSON API
-    $url = "https://indexinformatics.in/get_customer_data.php?phone=" . urlencode($phone);
-    $json = @file_get_contents($url);
-    if ($json !== false) {
-        $data = json_decode($json, true);
-        if ($data['status'] === 'success' && isset($data['data']) && count($data['data']) > 0) {
-            $firstEntry = $data['data'][0];
-            if ($firstEntry['Phone'] === $phone && $firstEntry['Apppass'] === $password) {
-                $_SESSION['username'] = $firstEntry['Customer'];
-                $_SESSION['role'] = "customer";
-                header("Location: phone.php?phone=" . urlencode($phone));
+            if ($isPasswordCorrect) {
+                clearRateLimit('web_login_' . $phone);
+                // Automatic Password Re-hash Upgrade for legacy accounts
+                if (password_needs_rehash($storedPassword, PASSWORD_BCRYPT)) {
+                    $newHash = password_hash($password, PASSWORD_BCRYPT);
+                    $upd = $conn->prepare("UPDATE users SET password = ? WHERE id = ?");
+                    if ($upd) {
+                        $upd->bind_param("si", $newHash, $row['id']);
+                        $upd->execute();
+                        $upd->close();
+                    }
+                }
+
+                $_SESSION['username'] = $row['username'];
+                $userRole = strtolower((string)($row['role'] ?? ''));
+                if (($userRole === 'installer' || $userRole === 'dealer') && !empty($row['dealer_id'])) {
+                    $_SESSION['role'] = 'dealer';
+                    header("Location: dealer.php?appuser=" . urlencode($row['dealer_id']));
+                } else {
+                    $_SESSION['role'] = 'customer';
+                    header("Location: phone.php?phone=" . urlencode($row['phone']));
+                }
                 exit();
             }
         }
-    }
 
-    $error = "Invalid login. Please try again.";
+        // 2. Legacy Dealer login (dealer_data table) — only if not found in users table
+        $sql = "SELECT * FROM dealer_data WHERE phone IN ($inSql) LIMIT 1";
+        $result = $conn->query($sql);
+        if ($result && $result->num_rows === 1) {
+            $row = $result->fetch_assoc();
+            $storedPass = $row['password'];
+            $passOk = false;
+            if (strpos($storedPass, '$2y$') === 0 || strpos($storedPass, '$2a$') === 0 || strpos($storedPass, '$2b$') === 0) {
+                $passOk = password_verify($password, $storedPass);
+            } else {
+                $passOk = ($storedPass === $password);
+            }
+            if ($passOk) {
+                clearRateLimit('web_login_' . $phone);
+                // Re-hash legacy dealer password
+                if (password_needs_rehash($storedPass, PASSWORD_BCRYPT)) {
+                    $newDHash = password_hash($password, PASSWORD_BCRYPT);
+                    $dUpd = $conn->prepare("UPDATE dealer_data SET password = ? WHERE dealer_code = ?");
+                    if ($dUpd) {
+                        $dUpd->bind_param("ss", $newDHash, $row['dealer_code']);
+                        $dUpd->execute();
+                        $dUpd->close();
+                    }
+                }
+
+                $_SESSION['username'] = $row['phone'];
+                $_SESSION['role'] = 'dealer';
+                header("Location: dealer.php?appuser=" . urlencode($row['dealer_code']));
+                exit();
+            }
+        }
+
+        // 3. Customer login from external JSON API
+        $url = "https://indexinformatics.in/get_customer_data.php?phone=" . urlencode($phone);
+        $json = @file_get_contents($url);
+        if ($json !== false) {
+            $data = json_decode($json, true);
+            if ($data['status'] === 'success' && isset($data['data']) && count($data['data']) > 0) {
+                $firstEntry = $data['data'][0];
+                if ($firstEntry['Phone'] === $phone && $firstEntry['Apppass'] === $password) {
+                    clearRateLimit('web_login_' . $phone);
+                    $_SESSION['username'] = $firstEntry['Customer'];
+                    $_SESSION['role'] = "customer";
+                    header("Location: phone.php?phone=" . urlencode($phone));
+                    exit();
+                }
+            }
+        }
+
+        $error = "Invalid login credentials. Please try again.";
+    }
 }
 ?>
 

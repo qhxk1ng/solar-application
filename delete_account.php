@@ -11,6 +11,8 @@
  */
 
 header('Content-Type: application/json');
+require_once __DIR__ . '/db_config.php';
+applyCorsHeaders();
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
@@ -27,24 +29,14 @@ $dealerCode = isset($data['dealer_code']) ? trim((string)$data['dealer_code']) :
 $phone      = isset($data['phone'])       ? trim((string)$data['phone'])       : '';
 $serial     = isset($data['serial'])      ? trim((string)$data['serial'])      : '';
 
-$hosts = ['192.168.1.10', '127.0.0.1', 'localhost'];
-$conn = null;
-foreach ($hosts as $h) {
-    try {
-        $c = @new mysqli($h, 'admin', 'zeroday3259', 'dbsolar');
-        if (!$c->connect_error) {
-            $conn = $c;
-            $conn->set_charset('utf8mb4');
-            break;
-        }
-    } catch (\Throwable $e) {}
-}
-
-if (!$conn) {
-    http_response_code(500);
-    echo json_encode(['status' => 'error', 'message' => 'Database connection failed']);
+$rateKey = !empty($phone) ? $phone : (!empty($serial) ? $serial : $dealerCode);
+if (!checkRateLimit('delete_account_' . $rateKey, 3, 3600)) {
+    http_response_code(429);
+    echo json_encode(['status' => 'error', 'message' => 'Too many account deletion requests. Please try again later.']);
     exit;
 }
+
+$conn = getDbConnection();
 
 // ── Helper: phone variants ────────────────────────────────────────
 function buildPhoneSql(mysqli $conn, string $phone): array {

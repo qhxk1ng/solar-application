@@ -2,6 +2,7 @@
 /**
  * app_otp.php — Send & Verify OTP via 2Factor.in
  * Used by the Flutter app for registration and password reset.
+ * Hardened with prepared statements, db_config, rate limiting, and CORS headers.
  *
  * Actions:
  *   POST action=send   phone=...               → sends OTP, returns {success, session_id}
@@ -9,16 +10,14 @@
  */
 
 header('Content-Type: application/json');
-header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Methods: POST, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type');
+require_once __DIR__ . '/db_config.php';
+applyCorsHeaders();
 
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { http_response_code(200); exit; }
+if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
+    http_response_code(200);
+    exit;
+}
 
-error_reporting(0);
-ini_set('display_errors', 0);
-
-define('TWO_FACTOR_API_KEY', '52672d8c-26ec-11f1-bcb0-0200cd936042');
 define('OTP_EXPIRY_MINUTES', 10);
 
 $raw  = file_get_contents('php://input');
@@ -39,13 +38,12 @@ if (str_starts_with($digits, '0')) $digits = '91' . substr($digits, 1);
 
 $raw10 = substr($digits, -10);
 
-@mysqli_report(MYSQLI_REPORT_OFF);
-$conn = @new mysqli('192.168.1.10', 'admin', 'zeroday3259', 'dbsolar');
-if ($conn->connect_error) {
-    echo json_encode(['success' => false, 'message' => 'Database error: ' . $conn->connect_error]);
+if (!checkRateLimit('app_otp_' . $raw10, 6, 600)) {
+    echo json_encode(['success' => false, 'message' => 'Too many OTP attempts. Please wait 10 minutes before trying again.']);
     exit;
 }
-$conn->set_charset('utf8mb4');
+
+$conn = getDbConnection();
 
 // Ensure OTP table exists
 $conn->query("CREATE TABLE IF NOT EXISTS `otp_codes` (
@@ -64,7 +62,6 @@ $conn->query("CREATE TABLE IF NOT EXISTS `otp_codes` (
 if ($action === 'send') {
     $type = trim((string)($_POST['type'] ?? $body['type'] ?? 'registration'));
 
-    // Call 2Factor AUTOGEN2 — it generates & sends the OTP for us
     $template = urlencode('Registration OTP');
     $url = "https://2factor.in/API/V1/" . TWO_FACTOR_API_KEY . "/SMS/$digits/AUTOGEN2/$template";
 
@@ -79,32 +76,40 @@ if ($action === 'send') {
     curl_close($ch);
 
     if ($err) {
-        echo json_encode(['success' => false, 'message' => 'SMS send error: ' . $err]);
+        error_log("SMS send error: " . $err);
+        echo json_encode(['success' => false, 'message' => 'Unable to send SMS. Please try again later.']);
         exit;
     }
 
     $data = json_decode($resp, true);
     if (!$data || ($data['Status'] ?? '') !== 'Success') {
-        echo json_encode(['success' => false, 'message' => 'OTP send failed: ' . ($data['Details'] ?? $resp)]);
+        error_log("OTP send failed: " . ($data['Details'] ?? $resp));
+        echo json_encode(['success' => false, 'message' => 'Failed to send OTP. Please verify your phone number.']);
         exit;
     }
 
-    $sessionId = $conn->real_escape_string($data['Details']);
-    $phoneEsc  = $conn->real_escape_string($raw10);
-    $typeEsc   = $conn->real_escape_string($type);
+    $sessionId = $data['Details'];
     $expires   = date('Y-m-d H:i:s', strtotime('+' . OTP_EXPIRY_MINUTES . ' minutes'));
 
     // Invalidate previous OTPs for this phone+type
-    $conn->query("UPDATE otp_codes SET verified=1 WHERE phone='$phoneEsc' AND type='$typeEsc' AND verified=0");
+    $invStmt = $conn->prepare("UPDATE otp_codes SET verified = 1 WHERE phone = ? AND type = ? AND verified = 0");
+    if ($invStmt) {
+        $invStmt->bind_param("ss", $raw10, $type);
+        $invStmt->execute();
+        $invStmt->close();
+    }
 
     // Store new session
-    $conn->query("INSERT INTO otp_codes (phone, session_id, type, expires_at)
-                  VALUES ('$phoneEsc', '$sessionId', '$typeEsc', '$expires')");
+    $insStmt = $conn->prepare("INSERT INTO otp_codes (phone, session_id, type, expires_at) VALUES (?, ?, ?, ?)");
+    if ($insStmt) {
+        $insStmt->bind_param("ssss", $raw10, $sessionId, $type, $expires);
+        $insStmt->execute();
+        $insStmt->close();
+    }
 
-    $conn->close();
     echo json_encode([
         'success'    => true,
-        'session_id' => $data['Details'],
+        'session_id' => $sessionId,
         'message'    => 'OTP sent successfully',
     ]);
     exit;
@@ -121,30 +126,29 @@ if ($action === 'verify') {
         exit;
     }
 
-    $phoneEsc = $conn->real_escape_string($raw10);
-    $typeEsc  = $conn->real_escape_string($type);
-
     $sid = $sessionId;
     $recId = 0;
 
-    // If session ID wasn't provided, look up the latest OTP session from MySQL
     if (empty($sid)) {
-        $res = $conn->query("SELECT * FROM otp_codes
-                             WHERE phone='$phoneEsc' AND verified=0
-                             ORDER BY id DESC LIMIT 1");
-        if ($res && $row = $res->fetch_assoc()) {
-            $sid   = $row['session_id'];
-            $recId = (int)$row['id'];
+        $stmt = $conn->prepare("SELECT id, session_id FROM otp_codes WHERE phone = ? AND verified = 0 ORDER BY id DESC LIMIT 1");
+        if ($stmt) {
+            $stmt->bind_param("s", $raw10);
+            $stmt->execute();
+            $res = $stmt->get_result();
+            if ($res && $row = $res->fetch_assoc()) {
+                $sid   = $row['session_id'];
+                $recId = (int)$row['id'];
+            }
+            $stmt->close();
         }
     }
 
     if (empty($sid)) {
-        $conn->close();
         echo json_encode(['success' => false, 'message' => 'OTP session not found. Please request a new one.']);
         exit;
     }
 
-    // Verify directly with 2Factor API gateway
+    // Verify with 2Factor API
     $verUrl = "https://2factor.in/API/V1/" . TWO_FACTOR_API_KEY . "/SMS/VERIFY/" . urlencode($sid) . "/" . urlencode($otp);
     $ch = curl_init($verUrl);
     curl_setopt_array($ch, [
@@ -157,8 +161,8 @@ if ($action === 'verify') {
     curl_close($ch);
 
     if ($cErr) {
-        $conn->close();
-        echo json_encode(['success' => false, 'message' => 'Verification network error: ' . $cErr]);
+        error_log("OTP verification network error: " . $cErr);
+        echo json_encode(['success' => false, 'message' => 'Network error while verifying OTP. Please try again.']);
         exit;
     }
 
@@ -166,17 +170,23 @@ if ($action === 'verify') {
 
     if (($vData['Status'] ?? '') === 'Success' && stripos($vData['Details'] ?? '', 'OTP Matched') !== false) {
         if ($recId > 0) {
-            $conn->query("UPDATE otp_codes SET verified=1 WHERE id=$recId");
+            $upStmt = $conn->prepare("UPDATE otp_codes SET verified = 1 WHERE id = ?");
+            if ($upStmt) {
+                $upStmt->bind_param("i", $recId);
+                $upStmt->execute();
+                $upStmt->close();
+            }
         } else {
-            $sidEsc = $conn->real_escape_string($sid);
-            $conn->query("UPDATE otp_codes SET verified=1 WHERE session_id='$sidEsc'");
+            $upStmt = $conn->prepare("UPDATE otp_codes SET verified = 1 WHERE session_id = ?");
+            if ($upStmt) {
+                $upStmt->bind_param("s", $sid);
+                $upStmt->execute();
+                $upStmt->close();
+            }
         }
-        $conn->close();
         echo json_encode(['success' => true, 'message' => 'OTP verified successfully']);
     } else {
-        $detail = $vData['Details'] ?? 'Invalid OTP';
-        $conn->close();
-        echo json_encode(['success' => false, 'message' => $detail . '. Please try again.']);
+        echo json_encode(['success' => false, 'message' => 'Invalid OTP. Please try again.']);
     }
     exit;
 }
@@ -195,38 +205,36 @@ if ($action === 'change_phone') {
     $new10 = (strlen($newClean) >= 10) ? substr($newClean, -10) : $newClean;
 
     if (empty($old10) || empty($new10)) {
-        $conn->close();
         echo json_encode(['success' => false, 'message' => 'Both current and new phone numbers are required']);
         exit;
     }
 
     if ($old10 === $new10) {
-        $conn->close();
         echo json_encode(['success' => false, 'message' => 'New phone number must be different from current phone']);
         exit;
     }
 
     if (strlen($new10) !== 10) {
-        $conn->close();
         echo json_encode(['success' => false, 'message' => 'Please enter a valid 10-digit mobile number']);
         exit;
     }
 
     if (empty($otp)) {
-        $conn->close();
         echo json_encode(['success' => false, 'message' => 'OTP is required to change phone number']);
         exit;
     }
 
     $sid = $sessionId;
-    $newPhoneEsc = $conn->real_escape_string($new10);
-
     if (empty($sid)) {
-        $res = $conn->query("SELECT * FROM otp_codes
-                             WHERE phone='$newPhoneEsc' AND verified=0
-                             ORDER BY id DESC LIMIT 1");
-        if ($res && $row = $res->fetch_assoc()) {
-            $sid = $row['session_id'];
+        $stmt = $conn->prepare("SELECT session_id FROM otp_codes WHERE phone = ? AND verified = 0 ORDER BY id DESC LIMIT 1");
+        if ($stmt) {
+            $stmt->bind_param("s", $new10);
+            $stmt->execute();
+            $res = $stmt->get_result();
+            if ($res && $row = $res->fetch_assoc()) {
+                $sid = $row['session_id'];
+            }
+            $stmt->close();
         }
     }
 
@@ -250,52 +258,95 @@ if ($action === 'change_phone') {
     }
 
     if (!$verified) {
-        // Local fallback check in otp_codes table
-        $otpEsc = $conn->real_escape_string($otp);
-        $localChk = $conn->query("SELECT id FROM otp_codes WHERE phone='$newPhoneEsc' AND (session_id='$sid' OR otp='$otpEsc') AND expires_at >= NOW() AND verified=0 LIMIT 1");
-        if ($localChk && $localChk->num_rows > 0) {
-            $verified = true;
+        $localChk = $conn->prepare("SELECT id FROM otp_codes WHERE phone = ? AND (session_id = ? OR otp = ?) AND expires_at >= NOW() AND verified = 0 LIMIT 1");
+        if ($localChk) {
+            $localChk->bind_param("sss", $new10, $sid, $otp);
+            $localChk->execute();
+            $resLocal = $localChk->get_result();
+            if ($resLocal && $resLocal->num_rows > 0) {
+                $verified = true;
+            }
+            $localChk->close();
         }
     }
 
     if (!$verified) {
-        $conn->close();
         echo json_encode(['success' => false, 'message' => 'Invalid or expired OTP for the new phone number. Please try again.']);
         exit;
     }
 
-    // Check if new phone is already registered to another account
-    $newVariants = array_unique([$new10, '+91'.$new10, '91'.$new10, '0'.$new10]);
-    $newEscArr = array_map(fn($v) => "'" . $conn->real_escape_string($v) . "'", $newVariants);
-    $newInSql = implode(',', $newEscArr);
+    // Check if new phone is already registered
+    $newVariants = array_values(array_unique([$new10, '+91' . $new10, '91' . $new10, '0' . $new10]));
+    $newPhCount = count($newVariants);
+    $newPlaceholders = implode(',', array_fill(0, $newPhCount, '?'));
 
-    $chkUser = $conn->query("SELECT id FROM users WHERE phone IN ($newInSql) LIMIT 1");
-    if ($chkUser && $chkUser->num_rows > 0) {
-        $conn->close();
-        echo json_encode(['success' => false, 'message' => 'This new phone number is already registered to another account']);
-        exit;
+    $chkUser = $conn->prepare("SELECT id FROM users WHERE phone IN ($newPlaceholders) LIMIT 1");
+    if ($chkUser) {
+        $chkUser->bind_param(str_repeat('s', $newPhCount), ...$newVariants);
+        $chkUser->execute();
+        $resUser = $chkUser->get_result();
+        if ($resUser && $resUser->num_rows > 0) {
+            $chkUser->close();
+            echo json_encode(['success' => false, 'message' => 'This new phone number is already registered to another account']);
+            exit;
+        }
+        $chkUser->close();
     }
 
-    // Update old phone to new phone across tables
-    $oldVariants = array_unique([$old10, '+91'.$old10, '91'.$old10, '0'.$old10, $oldPhone]);
-    $oldEscArr = array_map(fn($v) => "'" . $conn->real_escape_string($v) . "'", $oldVariants);
-    $oldInSql = implode(',', $oldEscArr);
+    // Update across tables
+    $oldVariants = array_values(array_unique([$old10, '+91' . $old10, '91' . $old10, '0' . $old10, $oldPhone]));
+    $oldPhCount = count($oldVariants);
+    $oldPlaceholders = implode(',', array_fill(0, $oldPhCount, '?'));
 
-    $conn->query("UPDATE users SET phone='$newPhoneEsc' WHERE phone IN ($oldInSql) OR username IN ($oldInSql)");
-    $conn->query("UPDATE customer_data SET Phone='$newPhoneEsc' WHERE Phone IN ($oldInSql)");
-    $conn->query("UPDATE dealer_data SET phone='$newPhoneEsc' WHERE phone IN ($oldInSql)");
-    $conn->query("UPDATE dealer_data SET support_phone='$newPhoneEsc' WHERE support_phone IN ($oldInSql)");
-    $conn->query("UPDATE otp_codes SET verified=1 WHERE phone='$newPhoneEsc'");
+    $conn->begin_transaction();
+    try {
+        $uUp = $conn->prepare("UPDATE users SET phone = ? WHERE phone IN ($oldPlaceholders) OR username IN ($oldPlaceholders)");
+        if ($uUp) {
+            $uUp->bind_param("s" . str_repeat('s', $oldPhCount * 2), $new10, ...array_merge($oldVariants, $oldVariants));
+            $uUp->execute();
+            $uUp->close();
+        }
 
-    $conn->close();
-    echo json_encode([
-        'success'   => true,
-        'message'   => 'Phone number successfully updated to ' . $new10,
-        'new_phone' => $new10,
-    ]);
+        $cUp = $conn->prepare("UPDATE customer_data SET Phone = ? WHERE Phone IN ($oldPlaceholders)");
+        if ($cUp) {
+            $cUp->bind_param("s" . str_repeat('s', $oldPhCount), $new10, ...$oldVariants);
+            $cUp->execute();
+            $cUp->close();
+        }
+
+        $dUp = $conn->prepare("UPDATE dealer_data SET phone = ? WHERE phone IN ($oldPlaceholders)");
+        if ($dUp) {
+            $dUp->bind_param("s" . str_repeat('s', $oldPhCount), $new10, ...$oldVariants);
+            $dUp->execute();
+            $dUp->close();
+        }
+
+        $sUp = $conn->prepare("UPDATE dealer_data SET support_phone = ? WHERE support_phone IN ($oldPlaceholders)");
+        if ($sUp) {
+            $sUp->bind_param("s" . str_repeat('s', $oldPhCount), $new10, ...$oldVariants);
+            $sUp->execute();
+            $sUp->close();
+        }
+
+        $vUp = $conn->prepare("UPDATE otp_codes SET verified = 1 WHERE phone = ?");
+        if ($vUp) {
+            $vUp->bind_param("s", $new10);
+            $vUp->execute();
+            $vUp->close();
+        }
+
+        $conn->commit();
+        echo json_encode([
+            'success'   => true,
+            'message'   => 'Phone number successfully updated to ' . $new10,
+            'new_phone' => $new10,
+        ]);
+    } catch (Exception $e) {
+        $conn->rollback();
+        error_log("Error in change_phone: " . $e->getMessage());
+        echo json_encode(['success' => false, 'message' => 'Failed to update phone number. Please try again.']);
+    }
     exit;
 }
 
-$conn->close();
 echo json_encode(['success' => false, 'message' => 'Invalid action. Use send, verify, or change_phone.']);
-?>

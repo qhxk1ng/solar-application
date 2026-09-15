@@ -1,13 +1,10 @@
 <?php
-$servername = "192.168.1.10";
-$username = "admin";
-$password = "zeroday3259";
-$dbname = "dbsolar";
+require_once __DIR__ . '/db_config.php';
 
-$conn = mysqli_connect($servername, $username, $password, $dbname);
+$servername = DB_HOST;
+$username   = DB_USER;
+$password   = DB_PASS;
+$dbname     = DB_NAME;
 
-if (!$conn) {
-    die("Connection failed: " . mysqli_connect_error());
-}
-$conn->query("SET time_zone = '+05:30'");
+$conn = getDbConnection();
 ?>

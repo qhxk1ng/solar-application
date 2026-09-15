@@ -22,17 +22,18 @@ $paras = array_map(function ($s) {
 // Concatenate final HTML
 $toinverter = implode('', $paras);
 
-// ---- DB connection ----
-$servername = "192.168.1.10";
-$username   = "admin";
-$password   = "zeroday3259";
-$dbname     = "dbsolar";
+require_once __DIR__ . '/db_config.php';
+
+if (!checkRateLimit('write_inv_' . $serial, 30, 60)) {
+    echo 'failed';
+    exit;
+}
 
 try {
     $pdo = new PDO(
-        "mysql:host={$servername};dbname={$dbname};charset=utf8mb4",
-        $username,
-        $password,
+        "mysql:host=" . DB_HOST . ";dbname=" . DB_NAME . ";charset=utf8mb4",
+        DB_USER,
+        DB_PASS,
         [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
     );
 

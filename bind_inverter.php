@@ -2,22 +2,13 @@
 // bind_inverter.php — Cloud-authoritative Inverter Binding Endpoint
 // Binds an Inverter Serial Number to a User's Phone Number in the SQL Database.
 header('Content-Type: application/json');
-header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Methods: POST, GET, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type');
+require_once __DIR__ . '/db_config.php';
+applyCorsHeaders();
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(200);
     exit;
 }
-
-error_reporting(0);
-ini_set('display_errors', 0);
-
-$servername = "192.168.1.10";
-$dbuser     = "admin";
-$dbpass     = "zeroday3259";
-$dbname     = "dbsolar";
 
 try {
     $rawInput = file_get_contents('php://input');
@@ -46,107 +37,138 @@ try {
         exit;
     }
 
-    @mysqli_report(MYSQLI_REPORT_OFF);
-    $conn = @new mysqli($servername, $dbuser, $dbpass, $dbname);
-    if ($conn->connect_error) {
+    $cleanPhone = preg_replace('/\D/', '', $phone);
+    $raw10 = (strlen($cleanPhone) >= 10) ? substr($cleanPhone, -10) : $cleanPhone;
+
+    if (!checkRateLimit('bind_inverter_' . $raw10, 15, 600)) {
         echo json_encode([
             'success' => false,
-            'message' => 'Database connection failed: ' . $conn->connect_error
+            'message' => 'Too many bind requests. Please try again later.'
         ]);
         exit;
     }
-    $conn->set_charset('utf8mb4');
 
-    $cleanPhone = preg_replace('/\D/', '', $phone);
-    $raw10 = (strlen($cleanPhone) >= 10) ? substr($cleanPhone, -10) : $cleanPhone;
-    $variants = array_values(array_unique([
-        (string)$phone,
-        $cleanPhone,
-        $raw10,
-        '+91' . $raw10,
-        '91' . $raw10,
-        '0' . $raw10,
-    ]));
-    $vEscaped = array_map(function($v) use ($conn) { return "'" . $conn->real_escape_string($v) . "'"; }, $variants);
-    $phoneInSql = implode(',', $vEscaped);
+    $conn = getDbConnection();
 
-    $sEsc    = $conn->real_escape_string($serial);
-    $pEsc    = $conn->real_escape_string($raw10);
-    $custEsc = $conn->real_escape_string($customerName);
-    $plantEsc= $conn->real_escape_string($plantName);
-    $devEsc  = $conn->real_escape_string($deviceName);
-    $capEsc  = $conn->real_escape_string($capacity);
-    $dEsc    = $conn->real_escape_string($dealerCode);
-    $eEsc    = $conn->real_escape_string($email);
-    $aEsc    = $conn->real_escape_string($address);
-    $ciEsc   = $conn->real_escape_string($city);
-    $diEsc   = $conn->real_escape_string($district);
-    $stEsc   = $conn->real_escape_string($state);
-    $piEsc   = $conn->real_escape_string($pin);
+    // Sanitize values
+    $customerName = strip_tags($customerName);
+    $plantName    = strip_tags($plantName);
+    $deviceName   = strip_tags($deviceName);
+    $capacity     = strip_tags($capacity);
+    $dealerCode   = strip_tags($dealerCode);
+    $email        = filter_var($email, FILTER_SANITIZE_EMAIL);
+    $address      = strip_tags($address);
+    $city         = strip_tags($city);
+    $district     = strip_tags($district);
+    $state        = strip_tags($state);
+    $pin          = strip_tags($pin);
 
-    $initialDev   = !empty($devEsc) ? $devEsc : '';
-    $initialPlant = !empty($plantEsc) ? $plantEsc : "All Solar Plants";
-    $initialCap   = !empty($capEsc) ? $capEsc : "3.3";
+    $initialDev   = !empty($deviceName) ? $deviceName : '';
+    $initialPlant = !empty($plantName) ? $plantName : "All Solar Plants";
+    $initialCap   = !empty($capacity) ? $capacity : "3.3";
 
     $conn->begin_transaction();
 
-    // 1. Upsert customer_data table:
-    //    Customer   = device display name (can be changed by both customer & installer)
-    //    Addrl2     = plant/site name header
-    //    model      = capacity in kW
-    //    given_name = original installer-assigned name (only set once; never overwritten by customer)
+    // 1. Upsert customer_data table with prepared statement
     $sql1 = "INSERT INTO customer_data (Serial, Phone, Customer, Addrl2, model, Appuser, Email, Addrl1, City, District, State, PIN, given_name)
-             VALUES ('$sEsc', '$pEsc', '$initialDev', '$initialPlant', '$initialCap', '$dEsc', '$eEsc', '$aEsc', '$ciEsc', '$diEsc', '$stEsc', '$piEsc', '$initialDev')
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
              ON DUPLICATE KEY UPDATE 
-                Phone    = IF('$pEsc' != '', '$pEsc', Phone),
-                Customer = IF('$devEsc' != '', '$devEsc', Customer),
-                Addrl2   = IF('$plantEsc' != '', '$plantEsc', Addrl2),
-                model    = IF('$capEsc' != '', '$capEsc', model),
-                Appuser  = IF('$dEsc' != '', '$dEsc', Appuser),
-                Email    = IF('$eEsc' != '', '$eEsc', Email),
-                Addrl1   = IF('$aEsc' != '', '$aEsc', Addrl1),
-                City     = IF('$ciEsc' != '', '$ciEsc', City),
-                District = IF('$diEsc' != '', '$diEsc', District),
-                State    = IF('$stEsc' != '', '$stEsc', State),
-                PIN      = IF('$piEsc' != '', '$piEsc', PIN),
-                given_name = IF(given_name IS NULL OR given_name = '', '$initialDev', given_name)";
-    $conn->query($sql1);
+                Phone    = IF(? != '', ?, Phone),
+                Customer = IF(? != '', ?, Customer),
+                Addrl2   = IF(? != '', ?, Addrl2),
+                model    = IF(? != '', ?, model),
+                Appuser  = IF(? != '', ?, Appuser),
+                Email    = IF(? != '', ?, Email),
+                Addrl1   = IF(? != '', ?, Addrl1),
+                City     = IF(? != '', ?, City),
+                District = IF(? != '', ?, District),
+                State    = IF(? != '', ?, State),
+                PIN      = IF(? != '', ?, PIN),
+                given_name = IF(given_name IS NULL OR given_name = '', ?, given_name)";
+
+    $stmt1 = $conn->prepare($sql1);
+    if ($stmt1) {
+        $stmt1->bind_param(
+            "sssssssssssssssssssssssss",
+            $serial, $raw10, $initialDev, $initialPlant, $initialCap, $dealerCode, $email, $address, $city, $district, $state, $pin, $initialDev,
+            $raw10, $raw10,
+            $deviceName, $deviceName,
+            $plantName, $plantName,
+            $capacity, $capacity,
+            $dealerCode, $dealerCode,
+            $email, $email,
+            $address, $address,
+            $city, $city,
+            $district, $district,
+            $state, $state,
+            $pin, $pin,
+            $initialDev
+        );
+        $stmt1->execute();
+        $stmt1->close();
+    }
 
     // 2. Update existing telemetry record metadata if it exists
     $sql2 = "UPDATE inverter_data_now 
-             SET phone = IF('$pEsc' != '', '$pEsc', phone), 
-                 customer = IF('$devEsc' != '', '$devEsc', customer), 
-                 dealercode = IF('$dEsc' != '', '$dEsc', dealercode),
-                 model = IF('$capEsc' != '', '$capEsc', model)
-             WHERE serial = '$sEsc'";
-    $conn->query($sql2);
-
-    // 3. Update users table with serial and customer name if provided
-    $usrUpdates = ["serial = '$sEsc'"];
-    if (!empty($custEsc)) {
-        $usrUpdates[] = "username = '$custEsc'";
+             SET phone = IF(? != '', ?, phone), 
+                 customer = IF(? != '', ?, customer), 
+                 dealercode = IF(? != '', ?, dealercode),
+                 model = IF(? != '', ?, model)
+             WHERE serial = ?";
+    $stmt2 = $conn->prepare($sql2);
+    if ($stmt2) {
+        $stmt2->bind_param("sssssssss", 
+            $raw10, $raw10, 
+            $deviceName, $deviceName, 
+            $dealerCode, $dealerCode, 
+            $capacity, $capacity, 
+            $serial
+        );
+        $stmt2->execute();
+        $stmt2->close();
     }
-    $sql3 = "UPDATE users SET " . implode(', ', $usrUpdates) . " WHERE phone IN ($phoneInSql) OR username IN ($phoneInSql)";
-    $conn->query($sql3);
+
+    // 3. Update users table with serial and customer name
+    $variants = array_values(array_unique([$phone, $cleanPhone, $raw10, '+91' . $raw10, '91' . $raw10, '0' . $raw10]));
+    $phCount = count($variants);
+    $placeholders = implode(',', array_fill(0, $phCount, '?'));
+    $types = str_repeat('s', $phCount * 2);
+    $merged = array_merge($variants, $variants);
+
+    if (!empty($customerName)) {
+        $sql3 = "UPDATE users SET serial = ?, username = ? WHERE phone IN ($placeholders) OR username IN ($placeholders)";
+        $stmt3 = $conn->prepare($sql3);
+        if ($stmt3) {
+            $stmt3->bind_param("ss" . $types, $serial, $customerName, ...$merged);
+            $stmt3->execute();
+            $stmt3->close();
+        }
+    } else {
+        $sql3 = "UPDATE users SET serial = ? WHERE phone IN ($placeholders) OR username IN ($placeholders)";
+        $stmt3 = $conn->prepare($sql3);
+        if ($stmt3) {
+            $stmt3->bind_param("s" . $types, $serial, ...$merged);
+            $stmt3->execute();
+            $stmt3->close();
+        }
+    }
 
     $conn->commit();
 
     echo json_encode([
         'success'      => true,
-        'message'      => "Inverter $serial successfully bound to phone $raw10",
+        'message'      => "Inverter {$serial} successfully bound to phone {$raw10}",
         'serial'       => $serial,
         'phone'        => $raw10,
         'customer'     => $plantName,
         'dealer_code'  => $dealerCode,
     ]);
 
-    $conn->close();
-
 } catch (Exception $e) {
     if (isset($conn) && $conn) $conn->rollback();
+    error_log("Error binding inverter: " . $e->getMessage());
     echo json_encode([
         'success' => false,
-        'message' => 'Error binding inverter: ' . $e->getMessage()
+        'message' => 'Error binding inverter. Please verify information and try again.'
     ]);
 }
-?>

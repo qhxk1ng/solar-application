@@ -1,28 +1,14 @@
 <?php
+require_once __DIR__ . '/db_config.php';
 
-// --- START Configuration & Debugging ---
+// Supabase Configuration from centralized config
+$supabaseUrl = SUPABASE_URL;
+$supabaseKey = SUPABASE_KEY;
 
-// Set timezone (IMPORTANT!)
-date_default_timezone_set('Asia/Kolkata');
-
-// Supabase Configuration (Ensure these are 100% correct)
-$supabaseUrl = "https://vouatuihilcfcpqcxyqo.supabase.co";
-$supabaseKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZvdWF0dWloaWxjZmNwcWN4eXFvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDU2Njg0NzcsImV4cCI6MjA2MTI0NDQ3N30.D0G5n3tqHcvjwiEvJ3hAXu3LYXmz-poU96SHcwr1Gl4";
-
-// --- PHP Error Handling & Logging Setup ---
-ini_set('display_errors', 1); // Show errors in browser - !! REMOVE IN PRODUCTION !!
-ini_set('log_errors', 1);     // Log errors to a file
-ini_set('error_log', 'php_errors.log'); // Name of the PHP error log file
-error_reporting(E_ALL);
-
-$log_file = 'supabase_detailed.log'; // Our custom log file
-
-// Function to write detailed logs
+// Secure Logging (logs to server error_log instead of public web directory)
 function write_log($message) {
-    global $log_file;
-    // Ensure message is a string before writing
     $log_message = is_string($message) ? $message : print_r($message, true);
-    file_put_contents($log_file, "[" . date('Y-m-d H:i:s') . "] " . $log_message . "\n", FILE_APPEND);
+    error_log("[Supabase Sync] " . $log_message);
 }
 
 // --- Script Execution Starts ---

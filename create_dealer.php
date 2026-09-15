@@ -1,35 +1,18 @@
 <?php
-// Enable all error reporting
-error_reporting(E_ALL);
-ini_set('display_errors', 1);
-
-// Set JSON header
 header('Content-Type: application/json');
+require_once __DIR__ . '/db_config.php';
+applyCorsHeaders();
 
-// Database credentials
-$servername = "192.168.1.10";
-$username = "admin";
-$password = "zeroday3259";
-$dbname = "dbsolar";
-
-// Create connection
-$conn = new mysqli($servername, $username, $password, $dbname);
-
-// Check connection
-if ($conn->connect_error) {
-    die(json_encode([
-        'success' => false,
-        'message' => "Database connection failed",
-        'error' => $conn->connect_error
-    ]));
+if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
+    http_response_code(200);
+    exit;
 }
 
-// Get POST data
-$dealerCode = $_POST['dealer_code'] ?? null;
-$phone = $_POST['phone'] ?? null;
-$name = $_POST['name'] ?? null;
-$password = $_POST['password'] ?? null;
-$email = $_POST['email'] ?? 'no-email@example.com';
+$dealerCode = trim((string)($_POST['dealer_code'] ?? ''));
+$phone      = trim((string)($_POST['phone'] ?? ''));
+$name       = trim((string)($_POST['name'] ?? ''));
+$password   = trim((string)($_POST['password'] ?? ''));
+$email      = filter_var(trim((string)($_POST['email'] ?? 'no-email@example.com')), FILTER_SANITIZE_EMAIL);
 
 // Validate required fields
 if (empty($dealerCode) || empty($phone) || empty($name) || empty($password)) {
@@ -40,41 +23,54 @@ if (empty($dealerCode) || empty($phone) || empty($name) || empty($password)) {
     exit;
 }
 
+if (!checkRateLimit('create_dealer_' . $phone, 5, 600)) {
+    echo json_encode([
+        'success' => false,
+        'message' => "Rate limit exceeded. Please try again later."
+    ]);
+    exit;
+}
+
+$conn = getDbConnection();
+
 // Hash password if not already hashed
 $hashedPassword = (strpos($password, '$2y$') === 0 || strpos($password, '$2a$') === 0)
     ? $password
     : password_hash($password, PASSWORD_BCRYPT);
 
-// Insert data
 $sql = "INSERT INTO dealer_data (dealer_code, phone, name, password, email) 
-        VALUES (?, ?, ?, ?, ?)";
+        VALUES (?, ?, ?, ?, ?)
+        ON DUPLICATE KEY UPDATE phone = VALUES(phone), name = VALUES(name), password = VALUES(password), email = VALUES(email)";
 
 $stmt = $conn->prepare($sql);
 if (!$stmt) {
+    error_log("Prepare failed in create_dealer: " . $conn->error);
     echo json_encode([
         'success' => false,
-        'message' => "Prepare failed",
-        'error' => $conn->error
+        'message' => "Database operation failed"
     ]);
     exit;
 }
 
-$stmt->bind_param("sssss", $dealerCode, $phone, $name, $hashedPassword, $email);
+$cleanPhone = preg_replace('/\D/', '', $phone);
+$cleanName  = strip_tags($name);
+$cleanCode  = strip_tags($dealerCode);
+
+$stmt->bind_param("sssss", $cleanCode, $cleanPhone, $cleanName, $hashedPassword, $email);
 
 if ($stmt->execute()) {
     echo json_encode([
         'success' => true,
         'message' => "Dealer created successfully",
-        'dealer_code' => $dealerCode
+        'dealer_code' => $cleanCode
     ]);
 } else {
+    error_log("Failed to create dealer: " . $stmt->error);
     echo json_encode([
         'success' => false,
-        'message' => "Failed to create dealer",
-        'error' => $stmt->error
+        'message' => "Failed to create dealer"
     ]);
 }
 
 $stmt->close();
-$conn->close();
 ?>

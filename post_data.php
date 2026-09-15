@@ -1,20 +1,7 @@
 <?php
+require_once __DIR__ . '/db_config.php';
 
-
-$servername = "192.168.1.10";
-$username = "admin";
-$password = "zeroday3259";
-$dbname = "dbsolar";
-
-
-// Create MySQL connection
-$conn = new mysqli($servername, $username, $password, $dbname);
-
-// Check connection
-if ($conn->connect_error) {
-    die("Connection failed: " . $conn->connect_error);
-}
-$conn->query("SET time_zone = '+05:30'");
+$conn = getDbConnection();
 
 //===========================================================================
 echo "<p>Done</p>";		//for inverter updation

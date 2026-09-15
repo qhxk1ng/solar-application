@@ -4,25 +4,16 @@ header("Access-Control-Allow-Origin: *");
 header("Access-Control-Allow-Methods: GET, POST, OPTIONS");
 header("Access-Control-Allow-Headers: Content-Type");
 
-error_reporting(E_ALL);
-ini_set('display_errors', 1);
-
-$host = '192.168.1.10';
-$user = 'admin';
-$password = 'zeroday3259';
-$dbname = 'dbsolar';
+require_once __DIR__ . '/db_config.php';
+applyCorsHeaders();
 
 try {
     if (!isset($_GET['serial'])) {
         throw new Exception("Missing serial parameter");
     }
 
-    $serial = $_GET['serial'];
-    $conn = new mysqli($host, $user, $password, $dbname);
-
-    if ($conn->connect_error) {
-        throw new Exception("Connection failed: " . $conn->connect_error);
-    }
+    $serial = trim((string)$_GET['serial']);
+    $conn = getDbConnection();
 
     $stmt = $conn->prepare("SELECT * FROM inverter_data_graph_total WHERE serial = ?");
     $stmt->bind_param("s", $serial);

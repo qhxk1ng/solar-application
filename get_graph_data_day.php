@@ -7,25 +7,16 @@ header("Cache-Control: no-cache, no-store, must-revalidate");
 header("Pragma: no-cache");
 header("Expires: 0");
 
-error_reporting(E_ALL);
-ini_set('display_errors', 0);
-
-$host = '192.168.1.10';
-$user = 'admin';
-$password = 'zeroday3259';
-$dbname = 'dbsolar';
+require_once __DIR__ . '/db_config.php';
+applyCorsHeaders();
 
 try {
-    $param = $_GET['serial_yymmdd'] ?? $_GET['id'] ?? '';
+    $param = trim((string)($_GET['serial_yymmdd'] ?? $_GET['id'] ?? ''));
     if (empty($param)) {
         throw new Exception("Missing serial_yymmdd or id parameter");
     }
 
-    $conn = new mysqli($host, $user, $password, $dbname);
-    if ($conn->connect_error) {
-        throw new Exception("Connection failed: " . $conn->connect_error);
-    }
-    $conn->query("SET time_zone = '+05:30'");
+    $conn = getDbConnection();
 
     // Build candidate keys (e.g. INV_260817 and INV_170826, handling serials with underscores)
     $candidateKeys = [$param];

@@ -1,73 +1,62 @@
 <?php
-ini_set('display_errors', 1);
-ini_set('display_startup_errors', 1);
-error_reporting(E_ALL);
+require_once __DIR__ . '/db_config.php';
 
 require 'vendor/autoload.php';
 use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\Exception;
 
-session_start();
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
+$otp_error = '';
+$password_error = '';
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     // Handle OTP verification first
     if (isset($_POST['verify_otp'])) {
-        if ($_POST['otp'] == $_SESSION['registration_otp']) {
-            $conn = new mysqli(
-                "192.168.1.10",
-                "admin",
-                "zeroday3259",
-                "dbsolar"
-            );
+        $enteredOtp = trim((string)($_POST['otp'] ?? ''));
+        $sessionOtp = trim((string)($_SESSION['registration_otp'] ?? ''));
 
-            if ($conn->connect_error) {
-                die("Connection failed: " . $conn->connect_error);
-            }
+        if (!empty($enteredOtp) && !empty($sessionOtp) && hash_equals($sessionOtp, $enteredOtp)) {
+            $conn = getDbConnection();
 
             // Retrieve registration data from session
-            $role = $_SESSION['registration_role'];
-            $email = $_SESSION['registration_email'];
+            $role = $_SESSION['registration_role'] ?? 'customer';
+            $email = $_SESSION['registration_email'] ?? '';
             $username = $email;
-            $password = $_SESSION['registration_password'];
+            $password = $_SESSION['registration_password'] ?? '';
            
             if ($role === "dealer") {
-                $phone = $_SESSION['registration_phone'];
-                $company = $_SESSION['registration_company'];
+                $phone = $_SESSION['registration_phone'] ?? '';
+                $company = $_SESSION['registration_company'] ?? '';
                 $dealerCode = generateDealerCode($company, $conn);
 
                 $stmt = $conn->prepare("INSERT INTO dealer_data (dealer_code, phone, name, password, email) VALUES (?, ?, ?, ?, ?)");
-                $stmt->bind_param("sssss", $dealerCode, $phone, $company, $password, $email);
-                if (!$stmt->execute()) {
-                    echo "Error 101: " . $stmt->error;
-                    exit;
+                if ($stmt) {
+                    $stmt->bind_param("sssss", $dealerCode, $phone, $company, $password, $email);
+                    if (!$stmt->execute()) {
+                        error_log("Dealer Registration Error: " . $stmt->error);
+                        echo "<script>alert('Registration error. Please contact support.'); window.history.back();</script>";
+                        exit;
+                    }
+                    $stmt->close();
                 }
 
-              } else {
-                // Owner registration logic
-                $selected_company_name = $_SESSION['registration_company'];
-                $dealer_id = $_SESSION['dealer_code'];
-
-                
-                // Fetch dealer_id of the selected company
-            //    $stmt = $conn->prepare("SELECT dealer_code FROM dealer_data WHERE LOWER(TRIM(name)) = LOWER(TRIM(?))");
-            //    $stmt->bind_param("s", $selected_company_name);
-            //    $stmt->execute();
-            //    $result = $stmt->get_result();
-            //    $dealer_id_row = $result->fetch_assoc();
-            //    $dealer_id = $dealer_id_row ? $dealer_id_row['dealer_code'] : null;
-//
-            //    if (!$dealer_id) {
-            //        echo "Error 103: Dealer not found.";
-            //        exit;
-            //    }
+            } else {
+                // Owner / Customer registration logic
+                $dealer_id = $_SESSION['dealer_code'] ?? '';
 
                 $stmt = $conn->prepare("INSERT INTO users (username, password, email, role, dealer_id) VALUES (?, ?, ?, ?, ?)");
-                $stmt->bind_param("sssss", $username, $password, $email, $role, $dealer_id); // Use $dealer_id as string
-              
-                if (!$stmt->execute()) {
-                    echo "Error 104: " . $stmt->error;
-                    exit;
+                if ($stmt) {
+                    $stmt->bind_param("sssss", $username, $password, $email, $role, $dealer_id);
+                    if (!$stmt->execute()) {
+                        error_log("User Registration Error: " . $stmt->error);
+                        echo "<script>alert('Registration error. Please contact support.'); window.history.back();</script>";
+                        exit;
+                    }
+                    $stmt->close();
                 }
             }
 
@@ -86,49 +75,63 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         }
     } else {
         // Handle registration form submission
-        if ($_POST['password'] !== $_POST['confirm_password']) {
+        $pwd = (string)($_POST['password'] ?? '');
+        $confirmPwd = (string)($_POST['confirm_password'] ?? '');
+
+        if ($pwd !== $confirmPwd) {
             $password_error = "Passwords do not match";
+        } elseif (strlen($pwd) < 6) {
+            $password_error = "Password must be at least 6 characters long";
         } else {
-            $otp = rand(100000, 999999);
-            $_SESSION['registration_otp'] = $otp;
-            $_SESSION['registration_role'] = $_POST['role'];
-            $_SESSION['registration_email'] = $_POST['email'];
-            $_SESSION['registration_password'] = password_hash($_POST['password'], PASSWORD_BCRYPT);
-          
-            if ($_POST['role'] === "dealer") {
-                $_SESSION['registration_phone'] = $_POST['phone'];
-                $_SESSION['registration_company'] = $_POST['company_name'];
-            }
-            if ($_POST['role'] === "customer") {
-                $_SESSION['dealer_code'] = $_POST['owner_company'];
-            }
+            $reqEmail = filter_var(trim((string)($_POST['email'] ?? '')), FILTER_SANITIZE_EMAIL);
+            if (empty($reqEmail) || !filter_var($reqEmail, FILTER_VALIDATE_EMAIL)) {
+                $password_error = "Please provide a valid email address.";
+            } elseif (!checkRateLimit('web_register_otp_' . $reqEmail, 5, 600)) {
+                $password_error = "Too many OTP requests. Please wait 10 minutes before trying again.";
+            } else {
+                $otp = (string)random_int(100000, 999999);
+                $_SESSION['registration_otp'] = $otp;
+                $_SESSION['registration_role'] = $_POST['role'] ?? 'customer';
+                $_SESSION['registration_email'] = $reqEmail;
+                $_SESSION['registration_password'] = password_hash($pwd, PASSWORD_BCRYPT);
+              
+                if (($_POST['role'] ?? '') === "dealer") {
+                    $_SESSION['registration_phone'] = preg_replace('/\D/', '', (string)($_POST['phone'] ?? ''));
+                    $_SESSION['registration_company'] = strip_tags(trim((string)($_POST['company_name'] ?? '')));
+                }
+                if (($_POST['role'] ?? '') === "customer") {
+                    $_SESSION['dealer_code'] = strip_tags(trim((string)($_POST['owner_company'] ?? '')));
+                }
 
-            $to = $_POST['email'];
+                $to = $reqEmail;
 
-            // Send OTP email using PHPMailer
-            $mail = new PHPMailer(true);
-            try {
-                $mail->isSMTP();
-                $mail->Host       = 'smtp.gmail.com';   
-                $mail->SMTPAuth   = true;
-                $mail->Username   = 'index.verifcation@gmail.com';         // Your Gmail
-                $mail->Password   = 'qdaq znig dlhw yvro';                  // Your Gmail app password
-                $mail->SMTPSecure = PHPMailer::ENCRYPTION_SMTPS;
-                $mail->Port       = 465;
+                // Send OTP email using PHPMailer with centralized credentials
+                $smtp = getSmtpConfig();
+                $mail = new PHPMailer(true);
+                try {
+                    $mail->isSMTP();
+                    $mail->Host       = $smtp['host'];   
+                    $mail->SMTPAuth   = true;
+                    $mail->Username   = $smtp['user'];
+                    $mail->Password   = $smtp['pass'];
+                    $mail->SMTPSecure = PHPMailer::ENCRYPTION_SMTPS;
+                    $mail->Port       = $smtp['port'];
 
-                $mail->setFrom('index.verifcation@gmail.com', 'Index Solar System');
-                $mail->addAddress($to);
+                    $mail->setFrom($smtp['from'], $smtp['name']);
+                    $mail->addAddress($to);
 
-                $mail->isHTML(true);
-                $mail->Subject = 'Your Verification Code';
-                $mail->Body    = "Dear User,<br><br>Your verification code is: <strong>$otp</strong><br><br>Thanks,<br>Index Solar System Team";
+                    $mail->isHTML(true);
+                    $mail->Subject = 'Your Verification Code';
+                    $safeOtp = htmlspecialchars($otp, ENT_QUOTES, 'UTF-8');
+                    $mail->Body    = "Dear User,<br><br>Your verification code is: <strong>{$safeOtp}</strong><br><br>Thanks,<br>Index Solar System Team";
 
-                $mail->send();
-                $otp_sent = true;
-                $email_for_otp = $_POST['email'];
-            } catch (Exception $e) {
-                echo "OTP could not be sent. Mailer Error: {$mail->ErrorInfo}";
-                exit;
+                    $mail->send();
+                    $otp_sent = true;
+                    $email_for_otp = $to;
+                } catch (Exception $e) {
+                    error_log("OTP could not be sent. Mailer Error: " . $mail->ErrorInfo);
+                    $password_error = "Unable to send verification email. Please check the address or try again later.";
+                }
             }
         }
     }
@@ -378,44 +381,40 @@ function generateDealerCode($companyName, $conn) {
                     
                     <div id="ownerFields" style="display:none;">
                         <div class="form-group">
-                        <label for="owner_company">Company Name</label>
-                        <select name="owner_company" id="owner_company" required>
-                        <option value="" disabled selected>Select a company</option>  <!-- Default prompt -->
-                           <?php
-                            $conn = new mysqli(
-                                "192.168.1.10",
-                                "admin",
-                                "zeroday3259",
-                                "dbsolar"
-                            );
-                            $sql = "SELECT * FROM dealer_data ORDER BY name ASC";
-                            $result = $conn->query($sql);
-                            if ($result && $result->num_rows > 0) {
-                                while ($row = $result->fetch_assoc()) {
-                                    $selected = (isset($_SESSION['dealer_code']) && $_SESSION['dealer_code'] == $row['dealer_code']) ? 'selected' : '';
-                                    echo "<option value=\"{$row['dealer_code']}\" $selected> {$row['name']}</option>";
-                                }
-                            }
-                          ?>
-                            </select>
-                        </div>
-                    </div>
+                        <label for="owner_company">Company Name</label>                         <select name="owner_company" id="owner_company" required>
+                         <option value="" disabled selected>Select a company</option>
+                            <?php
+                             $conn = getDbConnection();
+                             $sql = "SELECT dealer_code, name FROM dealer_data ORDER BY name ASC";
+                             $result = $conn->query($sql);
+                             if ($result && $result->num_rows > 0) {
+                                 while ($row = $result->fetch_assoc()) {
+                                     $selected = (isset($_SESSION['dealer_code']) && $_SESSION['dealer_code'] === $row['dealer_code']) ? 'selected' : '';
+                                     $codeEsc = htmlspecialchars($row['dealer_code'], ENT_QUOTES, 'UTF-8');
+                                     $nameEsc = htmlspecialchars($row['name'], ENT_QUOTES, 'UTF-8');
+                                     echo "<option value=\"{$codeEsc}\" {$selected}>{$nameEsc}</option>";
+                                 }
+                             }
+                           ?>
+                             </select>
+                         </div>
+                     </div>
 
-                    <div id="dealerFields" style="display:none;">
-                        <div class="form-group">
-                            <label for="phone">Phone Number</label>
-                            <input type="text" id="phone" name="phone" required placeholder="Enter phone number" value="<?php echo $_POST['phone'] ?? '' ?>" />
-                        </div>
-                        <div class="form-group">
-                            <label for="company_name">Company Name</label>
-                            <input type="text" id="company_name" name="company_name" required placeholder="Enter company name" value="<?php echo $_POST['company_name'] ?? '' ?>" />
-                        </div>
-                    </div>
+                     <div id="dealerFields" style="display:none;">
+                         <div class="form-group">
+                             <label for="phone">Phone Number</label>
+                             <input type="text" id="phone" name="phone" required placeholder="Enter phone number" value="<?php echo htmlspecialchars((string)($_POST['phone'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>" />
+                         </div>
+                         <div class="form-group">
+                             <label for="company_name">Company Name</label>
+                             <input type="text" id="company_name" name="company_name" required placeholder="Enter company name" value="<?php echo htmlspecialchars((string)($_POST['company_name'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>" />
+                         </div>
+                     </div>
 
-                    <div class="form-group">
-                        <label for="email">Email</label>
-                        <input type="email" id="email" name="email" placeholder="Enter your email" required value="<?php echo $_POST['email'] ?? '' ?>" />
-                    </div>
+                     <div class="form-group">
+                         <label for="email">Email</label>
+                         <input type="email" id="email" name="email" placeholder="Enter your email" required value="<?php echo htmlspecialchars((string)($_POST['email'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>" />
+                     </div>
 
                     <div class="form-group">
                         <label for="password">Password</label>

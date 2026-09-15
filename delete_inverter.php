@@ -1,23 +1,11 @@
 <?php
 // delete_inverter.php — Remove an inverter from a customer account
 header('Content-Type: application/json');
-header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Methods: POST, DELETE, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type');
+require_once __DIR__ . '/db_config.php';
+applyCorsHeaders();
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(200);
-    exit;
-}
-
-$host     = '192.168.1.10';
-$user     = 'admin';
-$password = 'zeroday3259';
-$dbname   = 'dbsolar';
-
-$conn = new mysqli($host, $user, $password, $dbname);
-if ($conn->connect_error) {
-    echo json_encode(['status' => 'error', 'message' => 'DB connection failed: ' . $conn->connect_error]);
     exit;
 }
 
@@ -31,56 +19,76 @@ $dealer_code = trim((string)($input['dealer_code'] ?? ''));
 $caller      = trim((string)($input['caller']      ?? 'unknown')); // 'installer' | 'customer'
 
 if (empty($serial)) {
-    echo json_encode(['status' => 'error', 'message' => 'serial is required']);
-    $conn->close();
+    echo json_encode(['status' => 'error', 'message' => 'Serial number is required']);
     exit;
 }
 
-$serialEsc = $conn->real_escape_string($serial);
+if (!checkRateLimit('delete_inverter_' . $serial, 10, 600)) {
+    echo json_encode(['status' => 'error', 'message' => 'Rate limit exceeded. Please try again later.']);
+    exit;
+}
+
+$conn = getDbConnection();
 $deleted = [];
 $errors  = [];
 
 // ── 1. Remove from customer_data ─────────────────────────────────────────────
-$q1 = "DELETE FROM customer_data WHERE Serial = '$serialEsc'";
-if ($conn->query($q1)) {
-    $deleted[] = 'customer_data (' . $conn->affected_rows . ' rows)';
-} else {
-    $errors[] = 'customer_data: ' . $conn->error;
+$stmt1 = $conn->prepare("DELETE FROM customer_data WHERE Serial = ?");
+if ($stmt1) {
+    $stmt1->bind_param("s", $serial);
+    if ($stmt1->execute()) {
+        $deleted[] = 'customer_data (' . $stmt1->affected_rows . ' rows)';
+    } else {
+        error_log("Error deleting from customer_data: " . $stmt1->error);
+        $errors[] = 'customer_data';
+    }
+    $stmt1->close();
 }
 
 // ── 2. Remove from inverter_data_now (live telemetry) ────────────────────────
-$q2 = "DELETE FROM inverter_data_now WHERE serial = '$serialEsc'";
-if ($conn->query($q2)) {
-    $deleted[] = 'inverter_data_now (' . $conn->affected_rows . ' rows)';
-} else {
-    $errors[] = 'inverter_data_now: ' . $conn->error;
+$stmt2 = $conn->prepare("DELETE FROM inverter_data_now WHERE serial = ?");
+if ($stmt2) {
+    $stmt2->bind_param("s", $serial);
+    if ($stmt2->execute()) {
+        $deleted[] = 'inverter_data_now (' . $stmt2->affected_rows . ' rows)';
+    } else {
+        error_log("Error deleting from inverter_data_now: " . $stmt2->error);
+        $errors[] = 'inverter_data_now';
+    }
+    $stmt2->close();
 }
 
 // ── 3. Remove serial binding from users table ─────────────────────────────────
-$q3 = "UPDATE users SET serial = NULL WHERE serial = '$serialEsc'";
-if ($conn->query($q3)) {
-    $deleted[] = 'users (serial unlinked, ' . $conn->affected_rows . ' rows)';
-} else {
-    $errors[] = 'users: ' . $conn->error;
+$stmt3 = $conn->prepare("UPDATE users SET serial = NULL WHERE serial = ?");
+if ($stmt3) {
+    $stmt3->bind_param("s", $serial);
+    if ($stmt3->execute()) {
+        $deleted[] = 'users (serial unlinked, ' . $stmt3->affected_rows . ' rows)';
+    } else {
+        error_log("Error unlinking serial from users: " . $stmt3->error);
+        $errors[] = 'users';
+    }
+    $stmt3->close();
 }
 
 // ── 4. Optionally clear historical data (inverter_data) ───────────────────────
-// NOTE: historical data is preserved by default; pass clear_history=1 to wipe it
 $clearHistory = !empty($input['clear_history']) && $input['clear_history'] == '1';
 if ($clearHistory) {
-    // Only delete if table exists
     $tableCheck = $conn->query("SHOW TABLES LIKE 'inverter_data'");
     if ($tableCheck && $tableCheck->num_rows > 0) {
-        $q4 = "DELETE FROM inverter_data WHERE serial = '$serialEsc'";
-        if ($conn->query($q4)) {
-            $deleted[] = 'inverter_data (' . $conn->affected_rows . ' history rows)';
-        } else {
-            $errors[] = 'inverter_data: ' . $conn->error;
+        $stmt4 = $conn->prepare("DELETE FROM inverter_data WHERE serial = ?");
+        if ($stmt4) {
+            $stmt4->bind_param("s", $serial);
+            if ($stmt4->execute()) {
+                $deleted[] = 'inverter_data (' . $stmt4->affected_rows . ' history rows)';
+            } else {
+                error_log("Error deleting from inverter_data: " . $stmt4->error);
+                $errors[] = 'inverter_data';
+            }
+            $stmt4->close();
         }
     }
 }
-
-$conn->close();
 
 if (empty($errors)) {
     echo json_encode([
@@ -95,7 +103,5 @@ if (empty($errors)) {
         'message' => 'Completed with some errors',
         'serial'  => $serial,
         'deleted' => $deleted,
-        'errors'  => $errors,
     ]);
 }
-?>

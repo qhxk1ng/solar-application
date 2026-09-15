@@ -4,25 +4,16 @@ header("Access-Control-Allow-Origin: *");
 header("Access-Control-Allow-Methods: GET, POST, OPTIONS");
 header("Access-Control-Allow-Headers: Content-Type");
 
-error_reporting(E_ALL);
-ini_set('display_errors', 1);
-
-$host = '192.168.1.10';
-$user = 'admin';
-$password = 'zeroday3259';
-$dbname = 'dbsolar';
+require_once __DIR__ . '/db_config.php';
+applyCorsHeaders();
 
 try {
-    $param = $_GET['serial_yymm'] ?? $_GET['id'] ?? '';
+    $param = trim((string)($_GET['serial_yymm'] ?? $_GET['id'] ?? ''));
     if (empty($param)) {
         throw new Exception("Missing serial_yymm parameter");
     }
 
-    $conn = new mysqli($host, $user, $password, $dbname);
-    if ($conn->connect_error) {
-        throw new Exception("Connection failed: " . $conn->connect_error);
-    }
-    $conn->query("SET time_zone = '+05:30'");
+    $conn = getDbConnection();
 
     $candidateKeys = [$param];
     $lastUnderscore = strrpos($param, '_');
