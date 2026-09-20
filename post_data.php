@@ -414,6 +414,9 @@ if (isset($dataArray['Serial'])) {
             ipanel = IF($pIp IS NOT NULL, $pIp, ipanel),
             freq = IF($pFreq IS NOT NULL, $pFreq, freq),
             temp = IF($pTemp IS NOT NULL, $pTemp, temp),
+            dealercode = IF($srvDealer IS NOT NULL AND $srvDealer != 'NULL', $srvDealer, dealercode),
+            phone = IF($srvPhone IS NOT NULL AND $srvPhone != 'NULL', $srvPhone, phone),
+            customer = IF($srvCust IS NOT NULL AND $srvCust != 'NULL', $srvCust, customer),
             time = $pTime,
             date = $pDate,
             last_update = NOW()

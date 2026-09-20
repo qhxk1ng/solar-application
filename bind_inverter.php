@@ -135,21 +135,41 @@ try {
     $types = str_repeat('s', $phCount * 2);
     $merged = array_merge($variants, $variants);
 
-    if (!empty($customerName)) {
-        $sql3 = "UPDATE users SET serial = ?, username = ? WHERE phone IN ($placeholders) OR username IN ($placeholders)";
-        $stmt3 = $conn->prepare($sql3);
-        if ($stmt3) {
-            $stmt3->bind_param("ss" . $types, $serial, $customerName, ...$merged);
-            $stmt3->execute();
-            $stmt3->close();
+    if (!empty($dealerCode)) {
+        if (!empty($customerName)) {
+            $sql3 = "UPDATE users SET serial = ?, username = ?, dealer_id = ? WHERE phone IN ($placeholders) OR username IN ($placeholders)";
+            $stmt3 = $conn->prepare($sql3);
+            if ($stmt3) {
+                $stmt3->bind_param("sss" . $types, $serial, $customerName, $dealerCode, ...$merged);
+                $stmt3->execute();
+                $stmt3->close();
+            }
+        } else {
+            $sql3 = "UPDATE users SET serial = ?, dealer_id = ? WHERE phone IN ($placeholders) OR username IN ($placeholders)";
+            $stmt3 = $conn->prepare($sql3);
+            if ($stmt3) {
+                $stmt3->bind_param("ss" . $types, $serial, $dealerCode, ...$merged);
+                $stmt3->execute();
+                $stmt3->close();
+            }
         }
     } else {
-        $sql3 = "UPDATE users SET serial = ? WHERE phone IN ($placeholders) OR username IN ($placeholders)";
-        $stmt3 = $conn->prepare($sql3);
-        if ($stmt3) {
-            $stmt3->bind_param("s" . $types, $serial, ...$merged);
-            $stmt3->execute();
-            $stmt3->close();
+        if (!empty($customerName)) {
+            $sql3 = "UPDATE users SET serial = ?, username = ? WHERE phone IN ($placeholders) OR username IN ($placeholders)";
+            $stmt3 = $conn->prepare($sql3);
+            if ($stmt3) {
+                $stmt3->bind_param("ss" . $types, $serial, $customerName, ...$merged);
+                $stmt3->execute();
+                $stmt3->close();
+            }
+        } else {
+            $sql3 = "UPDATE users SET serial = ? WHERE phone IN ($placeholders) OR username IN ($placeholders)";
+            $stmt3 = $conn->prepare($sql3);
+            if ($stmt3) {
+                $stmt3->bind_param("s" . $types, $serial, ...$merged);
+                $stmt3->execute();
+                $stmt3->close();
+            }
         }
     }
 

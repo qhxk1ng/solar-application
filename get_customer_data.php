@@ -34,8 +34,8 @@ $serials = [];
 if (!empty($appuser)) {
     $appuserEsc = $conn->real_escape_string($appuser);
 
-    // Check inverter_data_now
-    $sqlInv = "SELECT DISTINCT serial FROM inverter_data_now WHERE dealercode = '$appuserEsc'";
+    // Check inverter_data_now (case-insensitive & trimmed)
+    $sqlInv = "SELECT DISTINCT serial FROM inverter_data_now WHERE dealercode = '$appuserEsc' OR TRIM(dealercode) = '$appuserEsc' OR UPPER(TRIM(dealercode)) = UPPER('$appuserEsc')";
     $resInv = $conn->query($sqlInv);
     if ($resInv) {
         while ($row = $resInv->fetch_assoc()) {
@@ -44,20 +44,56 @@ if (!empty($appuser)) {
     }
 
     // Check users table (dealer_id)
-    $sqlUsr = "SELECT DISTINCT serial FROM users WHERE dealer_id = '$appuserEsc' AND serial IS NOT NULL AND serial != ''";
+    $sqlUsr = "SELECT DISTINCT serial, phone, username FROM users WHERE dealer_id = '$appuserEsc' OR TRIM(dealer_id) = '$appuserEsc' OR UPPER(TRIM(dealer_id)) = UPPER('$appuserEsc')";
     $resUsr = $conn->query($sqlUsr);
+    $dealerUserPhones = [];
     if ($resUsr) {
         while ($row = $resUsr->fetch_assoc()) {
-            if (!empty($row['serial'])) $serials[] = $row['serial'];
+            if (!empty($row['serial'])) {
+                $parts = explode(',', $row['serial']);
+                foreach ($parts as $p) {
+                    $pt = trim($p);
+                    if (!empty($pt)) $serials[] = $pt;
+                }
+            }
+            if (!empty($row['phone'])) {
+                $cleanP = preg_replace('/\D/', '', $row['phone']);
+                $raw10P = strlen($cleanP) >= 10 ? substr($cleanP, -10) : $cleanP;
+                if (!empty($raw10P)) $dealerUserPhones[] = $raw10P;
+                $dealerUserPhones[] = $row['phone'];
+            }
         }
     }
 
     // Check customer_data (Appuser)
-    $sqlCust = "SELECT DISTINCT Serial FROM customer_data WHERE Appuser = '$appuserEsc'";
+    $sqlCust = "SELECT DISTINCT Serial FROM customer_data WHERE Appuser = '$appuserEsc' OR TRIM(Appuser) = '$appuserEsc' OR UPPER(TRIM(Appuser)) = UPPER('$appuserEsc')";
     $resCust = $conn->query($sqlCust);
     if ($resCust) {
         while ($row = $resCust->fetch_assoc()) {
             if (!empty($row['Serial'])) $serials[] = $row['Serial'];
+        }
+    }
+
+    // If users registered under this dealer have phones, find their serials in customer_data & inverter_data_now
+    if (!empty($dealerUserPhones)) {
+        $dealerUserPhones = array_unique(array_filter($dealerUserPhones));
+        $uPhoneEsc = array_map(function($p) use ($conn) { return "'" . $conn->real_escape_string($p) . "'"; }, $dealerUserPhones);
+        $uInSql = implode(',', $uPhoneEsc);
+        
+        $sqlCustU = "SELECT DISTINCT Serial FROM customer_data WHERE Phone IN ($uInSql)";
+        $resCustU = $conn->query($sqlCustU);
+        if ($resCustU) {
+            while ($row = $resCustU->fetch_assoc()) {
+                if (!empty($row['Serial'])) $serials[] = $row['Serial'];
+            }
+        }
+
+        $sqlNowU = "SELECT DISTINCT serial FROM inverter_data_now WHERE phone IN ($uInSql)";
+        $resNowU = $conn->query($sqlNowU);
+        if ($resNowU) {
+            while ($row = $resNowU->fetch_assoc()) {
+                if (!empty($row['serial'])) $serials[] = $row['serial'];
+            }
         }
     }
 }
@@ -434,12 +470,27 @@ foreach ($serials as $s) {
     $record['has_telemetry']       = $hasEverCommunicated;
     $record['hasTelemetry']        = $hasEverCommunicated;
 
+    $record['mainslowcut']  = isset($cust['mainslowcut']) ? trim((string)$cust['mainslowcut']) : '';
+    $record['mainshighcut'] = isset($cust['mainshighcut']) ? trim((string)$cust['mainshighcut']) : '';
+    $record['flowcut']      = isset($cust['flowcut']) ? trim((string)$cust['flowcut']) : '';
+    $record['fhighcut']     = isset($cust['fhighcut']) ? trim((string)$cust['fhighcut']) : '';
+    $record['restartdelay'] = isset($cust['restartdelay']) ? trim((string)$cust['restartdelay']) : '';
+    $record['islanddelay']  = isset($cust['islanddelay']) ? trim((string)$cust['islanddelay']) : '';
+    $record['Addrl1']       = isset($cust['Addrl1']) ? trim((string)$cust['Addrl1']) : $addr1;
+    $record['Addrl2']       = isset($cust['Addrl2']) ? trim((string)$cust['Addrl2']) : $siteName;
+    $record['PIN']          = isset($cust['PIN']) ? trim((string)$cust['PIN']) : $pin;
+    $record['Phone']        = $record['phone'];
+    $record['toinverter']   = isset($now['toinverter']) ? trim((string)$now['toinverter']) : '';
+
     $faultVal = trim((string)$record['fault']);
+    $hasPendingSettings = (!empty($record['echo']) || !empty($record['toinverter']));
+    $isWifiNotConfigured = (isset($cust['wifi_configured']) && ($cust['wifi_configured'] === '0' || $cust['wifi_configured'] === false || $cust['wifi_configured'] === 0));
+
     if (!empty($faultVal) && $faultVal !== '0') {
         $record['status'] = 'Fault';
     } else if ($isOnline) {
         $record['status'] = 'Online';
-    } else if (!$hasEverCommunicated) {
+    } else if ($hasPendingSettings || $isWifiNotConfigured) {
         $record['status'] = 'Standby';
     } else {
         $record['status'] = 'Offline';
