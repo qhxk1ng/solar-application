@@ -174,9 +174,14 @@
   <div class="transition-loader"></div>
 </div>
 <div class="wrap">
-  <div class="header">
+  <div class="header" style="position:relative;">
     <h1>Customer Inverters</h1>
     <p id="hdr">Loading…</p>
+    <div style="margin-top:10px;">
+      <a href="lookup_inverter.php" class="btn" style="font-size:12px; padding:6px 12px; border-radius:6px; background:rgba(0,194,255,0.25); text-decoration:none; display:inline-block;">
+        🔍 Search by Inverter Serial
+      </a>
+    </div>
   </div>
 
   <div class="card" style="margin-bottom:16px;padding:20px">

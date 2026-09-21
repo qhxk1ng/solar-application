@@ -198,8 +198,13 @@
       <div class="card metric"><span>Online / Offline (last 5 min)</span><strong id="mOnline">—</strong></div>
     </div>
 
-    <div class="tabs">
-      <button class="tab active" id="tabCustomers">Customers</button>
+    <div class="tabs" style="display:flex; justify-content:space-between; align-items:center;">
+      <div style="display:flex; gap:8px;">
+        <button class="tab active" id="tabCustomers">Customers</button>
+      </div>
+      <a href="lookup_inverter.php" class="tab" style="text-decoration:none; display:inline-flex; align-items:center; gap:6px; background:rgba(0,194,255,0.15); border-color:rgba(0,194,255,0.4);">
+        🔍 Inverter Serial Lookup
+      </a>
     </div>
 
     <!-- One row per CUSTOMER, with drop-down to list their inverters -->

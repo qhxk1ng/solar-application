@@ -67,7 +67,79 @@ try {
     $initialPlant = !empty($plantName) ? $plantName : "All Solar Plants";
     $initialCap   = !empty($capacity) ? $capacity : "3.3";
 
+    // ── Ownership Conflict Check ──────────────────────────────────────────
+    $existingPhone = '';
+    $existingEmail = '';
+    $chk = $conn->prepare("SELECT Phone, Email FROM customer_data WHERE Serial = ? LIMIT 1");
+    if ($chk) {
+        $chk->bind_param("s", $serial);
+        $chk->execute();
+        $chkRes = $chk->get_result();
+        if ($chkRes && $row = $chkRes->fetch_assoc()) {
+            $existingPhone = trim((string)($row['Phone'] ?? ''));
+            $existingEmail = trim((string)($row['Email'] ?? ''));
+        }
+        $chk->close();
+    }
+
+    if (empty($existingPhone)) {
+        $chkU = $conn->prepare("SELECT phone, email FROM users WHERE serial = ? LIMIT 1");
+        if ($chkU) {
+            $chkU->bind_param("s", $serial);
+            $chkU->execute();
+            $chkURes = $chkU->get_result();
+            if ($chkURes && $rowU = $chkURes->fetch_assoc()) {
+                $existingPhone = trim((string)($rowU['phone'] ?? ''));
+                if (empty($existingEmail)) $existingEmail = trim((string)($rowU['email'] ?? ''));
+            }
+            $chkU->close();
+        }
+    }
+
+    $cleanExisting = preg_replace('/\D/', '', $existingPhone);
+    $rawExisting10 = (strlen($cleanExisting) >= 10) ? substr($cleanExisting, -10) : $cleanExisting;
+    $isForceTransfer = !empty($data['force_transfer']) || !empty($data['is_transfer']) || !empty($data['transfer_verified']);
+
+    if (!empty($rawExisting10) && $rawExisting10 !== $raw10 && !$isForceTransfer) {
+        $maskedPhone = '+91 ' . substr($rawExisting10, 0, 2) . '******' . substr($rawExisting10, -2);
+        $maskedEmail = '';
+        if (!empty($existingEmail) && strpos($existingEmail, '@') !== false) {
+            $parts = explode('@', $existingEmail);
+            $namePart = $parts[0];
+            $domain = $parts[1];
+            $maskedEmail = substr($namePart, 0, 1) . '***' . (strlen($namePart) > 1 ? substr($namePart, -1) : '') . '@' . $domain;
+        }
+
+        echo json_encode([
+            'success'              => false,
+            'code'                 => 'ALREADY_REGISTERED',
+            'message'              => "Inverter {$serial} is already registered to another account ({$maskedPhone}).",
+            'masked_phone'         => $maskedPhone,
+            'masked_email'         => $maskedEmail,
+            'registered_phone_raw' => $rawExisting10,
+            'serial'               => $serial,
+        ]);
+        exit;
+    }
+
     $conn->begin_transaction();
+
+    // If transferring ownership, unlink serial from previous owner in users table
+    if ($isForceTransfer && !empty($rawExisting10) && $rawExisting10 !== $raw10) {
+        $currVariants = array_values(array_unique([$phone, $cleanPhone, $raw10, '+91' . $raw10, '91' . $raw10, '0' . $raw10]));
+        $phc = count($currVariants);
+        $phs = implode(',', array_fill(0, $phc, '?'));
+        $typs = str_repeat('s', $phc * 2);
+        $mrg = array_merge($currVariants, $currVariants);
+
+        $sqlUnlink = "UPDATE users SET serial = NULL WHERE serial = ? AND phone NOT IN ($phs) AND username NOT IN ($phs)";
+        $stmtUn = $conn->prepare($sqlUnlink);
+        if ($stmtUn) {
+            $stmtUn->bind_param("s" . $typs, $serial, ...$mrg);
+            $stmtUn->execute();
+            $stmtUn->close();
+        }
+    }
 
     // 1. Upsert customer_data table with prepared statement
     $sql1 = "INSERT INTO customer_data (Serial, Phone, Customer, Addrl2, model, Appuser, Email, Addrl1, City, District, State, PIN, given_name)
