@@ -285,21 +285,32 @@ function deleteFromIndexCloud(string $phone, string $email, string $dealerCode, 
 
 if (!function_exists('deleteFromIndexCare')) {
 function deleteFromIndexCare(string $phone, string $email, string $reason): bool {
+    $phoneClean  = trim($phone);
+    $emailClean  = trim($email);
+    $reasonClean = trim($reason);
+
     // 1. Call Node.js Backend API via service endpoints
+    // Prioritize environment variable and public production URL
+    $supportBase = getenv('SUPPORT_APP_API_URL') ?: 'https://api.indexinformatics.in/api';
+    $supportBase = rtrim($supportBase, '/');
+
     $endpoints = [
+        $supportBase . '/users/service-delete',
+        'https://api.indexinformatics.in/api/users/service-delete',
+        $supportBase . '/users/account-by-phone',
+        'https://api.indexinformatics.in/api/users/account-by-phone',
         'http://127.0.0.1:5000/api/users/service-delete',
         'http://localhost:5000/api/users/service-delete',
-        'http://192.168.1.10:5000/api/users/service-delete',
-        'https://api.indexinformatics.in/api/users/service-delete',
-        'https://api.indexinformatics.in/api/users/account-by-phone',
-        'http://127.0.0.1:5000/api/users/account-by-phone',
-        'http://localhost:5000/api/users/account-by-phone',
     ];
+    $endpoints = array_values(array_unique($endpoints));
+
     $body = json_encode([
-        'phone'  => $phone,
-        'email'  => $email,
-        'reason' => $reason,
+        'phone'  => $phoneClean,
+        'email'  => $emailClean,
+        'reason' => $reasonClean,
     ]);
+
+    $deletedViaApi = false;
 
     foreach ($endpoints as $url) {
         if (function_exists('curl_init')) {
@@ -308,7 +319,8 @@ function deleteFromIndexCare(string $phone, string $email, string $reason): bool
                 CURLOPT_URL            => $url,
                 CURLOPT_POST           => true,
                 CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_TIMEOUT        => 6,
+                CURLOPT_CONNECTTIMEOUT => 4,
+                CURLOPT_TIMEOUT        => 8,
                 CURLOPT_POSTFIELDS     => $body,
                 CURLOPT_HTTPHEADER     => [
                     'Content-Type: application/json',
@@ -325,12 +337,28 @@ function deleteFromIndexCare(string $phone, string $email, string $reason): bool
                 $data = json_decode($raw, true);
                 if (!empty($data['success'])) {
                     error_log("[account_deletion] Deleted from Index Care backend via $url");
-                    return true;
+                    $deletedViaApi = true;
+                    break;
                 }
             } else {
                 error_log("[account_deletion] Backend call to $url returned HTTP $httpCode: $raw");
             }
         }
+    }
+
+    if ($deletedViaApi) {
+        // Also log to MySQL audit trail for tracking
+        $conn = getMySQLConnection();
+        if ($conn) {
+            try {
+                $phoneEsc  = $conn->real_escape_string($phoneClean);
+                $emailEsc  = $conn->real_escape_string($emailClean);
+                $reasonEsc = $conn->real_escape_string($reasonClean);
+                @$conn->query("INSERT INTO deletion_requests (app, email, phone, reason) VALUES ('index_care','$emailEsc','$phoneEsc','$reasonEsc')");
+                $conn->close();
+            } catch (\Throwable $e) {}
+        }
+        return true;
     }
 
     // 2. Direct PostgreSQL fallback if pdo_pgsql extension is loaded in PHP
@@ -339,7 +367,7 @@ function deleteFromIndexCare(string $phone, string $email, string $reason): bool
             $dsn = "pgsql:host=" . PG_HOST . ";port=" . PG_PORT . ";dbname=" . PG_NAME;
             $pdo = new PDO($dsn, PG_USER, PG_PASS, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 
-            $variants = getPhoneVariants($phone);
+            $variants = getPhoneVariants($phoneClean);
             $placeholders = implode(',', array_fill(0, count($variants), '?'));
 
             $stmt = $pdo->prepare("SELECT id FROM \"User\" WHERE \"phoneNumber\" IN ($placeholders) LIMIT 1");
@@ -359,28 +387,49 @@ function deleteFromIndexCare(string $phone, string $email, string $reason): bool
                 // Delete user (cascades to profiles, visits, logs, assignments, complaints)
                 $delStmt = $pdo->prepare("DELETE FROM \"User\" WHERE id = ?");
                 $delStmt->execute([$userId]);
-                error_log("[account_deletion] Deleted via PDO direct pgsql for phone: $phone");
+                error_log("[account_deletion] Deleted via PDO direct pgsql for phone: $phoneClean");
             }
+
+            // Record in DeletedAccount in Postgres if table exists
+            try {
+                foreach ($variants as $v) {
+                    $pdo->prepare("INSERT INTO \"DeletedAccount\" (\"id\", \"phoneNumber\", \"email\", \"deletedAt\", \"reason\") VALUES (gen_random_uuid()::text, ?, ?, CURRENT_TIMESTAMP, ?)")
+                        ->execute([$v, $emailClean ?: null, $reasonClean ?: 'Website portal deletion']);
+                }
+            } catch (\Throwable $t) {}
+
+            // Record in MySQL audit trail
+            $conn = getMySQLConnection();
+            if ($conn) {
+                try {
+                    $phoneEsc  = $conn->real_escape_string($phoneClean);
+                    $emailEsc  = $conn->real_escape_string($emailClean);
+                    $reasonEsc = $conn->real_escape_string($reasonClean);
+                    @$conn->query("INSERT INTO deletion_requests (app, email, phone, reason) VALUES ('index_care','$emailEsc','$phoneEsc','$reasonEsc')");
+                    $conn->close();
+                } catch (\Throwable $e) {}
+            }
+
             return true;
         } catch (Exception $e) {
             error_log('[account_deletion] PostgreSQL direct PDO fallback error: ' . $e->getMessage());
         }
     }
 
-    // 3. Always log deletion request in MySQL audit trail so it is queued for admin processing
+    // 3. Fallback: Always record deletion in MySQL audit trail so it is not lost
     $conn = getMySQLConnection();
     if ($conn) {
         try {
-            $phoneEsc  = $conn->real_escape_string(trim($phone));
-            $emailEsc  = $conn->real_escape_string(trim($email));
-            $reasonEsc = $conn->real_escape_string(trim($reason));
+            $phoneEsc  = $conn->real_escape_string($phoneClean);
+            $emailEsc  = $conn->real_escape_string($emailClean);
+            $reasonEsc = $conn->real_escape_string($reasonClean);
             @$conn->query("INSERT INTO deletion_requests (app, email, phone, reason) VALUES ('index_care','$emailEsc','$phoneEsc','$reasonEsc')");
             $conn->close();
         } catch (\Throwable $e) {}
     }
 
-    error_log("[account_deletion] Index Care deletion completed with audit queue fallback for phone: $phone");
-    return true;
+    error_log("[account_deletion] Index Care deletion failed API and direct connection for phone: $phoneClean");
+    return false;
 }
 }
 // ── Pre-fill from URL params ─────────────────────────────────────

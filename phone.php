@@ -318,6 +318,7 @@
           <td>
             <a class="btn btn-gray" href="${dashboardHref}">Dashboard</a>
             <a class="btn" href="${paramsHref}">Parameters</a>
+            <button class="btn" style="background:rgba(229,62,62,0.25); border-color:rgba(229,62,62,0.4); color:#FEB2B2;" onclick="unlinkInverter('${serial}', '${phone}')">Unlink</button>
           </td>
         `;
         tbody.appendChild(tr);
@@ -345,7 +346,69 @@
     }catch(err){
       tbody.innerHTML = `<tr><td colspan="9" style="color:var(--danger);text-align:center;padding:24px">Error loading data.</td></tr>`;
     }
-  })();
+  }
+
+  window.unlinkInverter = async function(serial, phone) {
+    if (!confirm(`Are you sure you want to unlink inverter ${serial} from this account (+91 ${phone})?\n\nAn SMS OTP will be sent to the registered mobile number to authorize this action.`)) return;
+    
+    try {
+      // 1. Request Unlink OTP
+      const reqRes = await fetch('delete_inverter.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ serial: serial, phone: phone, action: 'request_unlink_otp' })
+      });
+      const reqData = await reqRes.json();
+      
+      if (reqData.is_unclaimed) {
+        // Direct unlink if no phone attached
+        const directRes = await fetch('delete_inverter.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ serial: serial, action: 'unlink' })
+        });
+        const directData = await directRes.json();
+        alert(directData.message || 'Inverter unlinked successfully!');
+        location.reload();
+        return;
+      }
+
+      if (!reqData.success) {
+        alert(`Failed to send verification OTP: ${reqData.message || 'Unknown error'}`);
+        return;
+      }
+
+      const otp = prompt(`Verification code sent to ${reqData.masked_phone || ('+91 ' + phone)}.\n\nPlease enter the 6-digit OTP to authorize unlinking inverter ${serial}:`);
+      if (!otp || otp.trim().length < 4) {
+        alert('Unlinking cancelled: No valid OTP entered.');
+        return;
+      }
+
+      // 2. Verify OTP and Unlink
+      const vRes = await fetch('delete_inverter.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          serial: serial,
+          phone: phone,
+          action: 'verify_and_unlink',
+          otp: otp.trim(),
+          session_id: reqData.session_id || ''
+        })
+      });
+      const vData = await vRes.json();
+      if (vData.status === 'success' || vData.success === true) {
+        alert(`✅ ${vData.message || `Inverter ${serial} successfully unlinked!`}`);
+        location.reload();
+      } else {
+        alert(`❌ Failed to unlink: ${vData.message || 'Invalid OTP code.'}`);
+      }
+    } catch(e) {
+      alert(`Network error: ${e}`);
+    }
+  };
+
+  loadData();
 })();
 </script>
 </body>

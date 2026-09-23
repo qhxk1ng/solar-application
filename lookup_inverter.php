@@ -535,9 +535,120 @@ if ($isAjax) {
       color: #FFFFFF;
     }
 
-    .action-btn-outline:hover {
-      background: rgba(255, 255, 255, 0.15);
-      border-color: rgba(255, 255, 255, 0.4);
+    .action-btn-danger {
+      background: rgba(244, 63, 94, 0.15);
+      border: 1px solid rgba(244, 63, 94, 0.4);
+      color: #FDA4AF;
+    }
+
+    .action-btn-danger:hover {
+      background: rgba(244, 63, 94, 0.3);
+      border-color: #F43F5E;
+      color: #FFFFFF;
+      transform: translateY(-2px);
+    }
+
+    /* Modal Dialog Styles */
+    .modal-backdrop {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(7, 13, 24, 0.75);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 999;
+      padding: 16px;
+    }
+
+    .modal-box {
+      background: #0F172A;
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      border-radius: 18px;
+      width: 100%;
+      max-width: 520px;
+      padding: 24px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+      animation: modalIn 0.25s ease;
+    }
+
+    @keyframes modalIn {
+      from { opacity: 0; transform: scale(0.95) translateY(10px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .modal-icon-danger {
+      width: 40px;
+      height: 40px;
+      background: rgba(244, 63, 94, 0.2);
+      border: 1px solid #F43F5E;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #F43F5E;
+      font-size: 20px;
+    }
+
+    .modal-title {
+      font-size: 17px;
+      font-weight: 700;
+      color: #FFFFFF;
+    }
+
+    .modal-body {
+      color: var(--text-muted);
+      font-size: 13.5px;
+      line-height: 1.5;
+      margin-bottom: 22px;
+    }
+
+    .modal-option-card {
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 12px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .modal-option-card:hover {
+      border-color: var(--accent-cyan);
+      background: rgba(0, 194, 255, 0.08);
+    }
+
+    .modal-option-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #FFFFFF;
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .modal-option-desc {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 18px;
     }
 
     /* 2-Column Info Grid */
@@ -838,7 +949,11 @@ if ($isAjax) {
               </span>
             </span>
           </div>
-          <div style="margin-top: 14px; text-align: right;">
+          <div style="margin-top: 14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <button type="button" class="action-btn action-btn-danger" onclick="openDeleteModal('<?= htmlspecialchars($resultData['serial']) ?>', '<?= htmlspecialchars($resultData['phone']) ?>')">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
+              Unlink / Delete Inverter
+            </button>
             <a href="dashboard.php?serial=<?= urlencode($resultData['serial']) ?>" target="_blank" class="nav-btn" style="color:var(--accent-cyan); border-color:rgba(0,194,255,0.4)">
               Open Inverter Dashboard &rarr;
             </a>
@@ -957,6 +1072,78 @@ if ($isAjax) {
   <span id="toastMsg">Copied to clipboard</span>
 </div>
 
+<!-- Unlink / Delete Modal -->
+<div class="modal-backdrop" id="deleteModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <div class="modal-icon-danger">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
+      </div>
+      <div>
+        <div class="modal-title">Unlink or Delete Inverter</div>
+        <div style="font-size:12px; color:var(--accent-cyan); font-family:'JetBrains Mono',monospace;" id="modalSerialDisplay">Serial: —</div>
+      </div>
+    </div>
+
+    <div id="modalOptionView">
+      <div class="modal-body">
+        Select the deletion mode for this inverter:
+      </div>
+
+      <!-- Option 1: Unlink from Account (Safe with OTP) -->
+      <div class="modal-option-card" onclick="startUnlinkOtpFlow('unlink')">
+        <div class="modal-option-title" style="color:#38BDF8;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path><line x1="2" y1="2" x2="22" y2="22"></line></svg>
+          Unlink from Account & Phone (SMS OTP Verified)
+        </div>
+        <div class="modal-option-desc">
+          Sends an SMS verification OTP to the registered owner mobile. Once verified, releases the inverter so it can be bound to any new account or Gmail without duplicate conflicts.
+        </div>
+      </div>
+
+      <!-- Option 2: Full Delete (Permanent with OTP) -->
+      <div class="modal-option-card" onclick="startUnlinkOtpFlow('delete')" style="border-color:rgba(244,63,94,0.3);">
+        <div class="modal-option-title" style="color:#FB7185;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+          Permanently Delete Inverter Record
+        </div>
+        <div class="modal-option-desc">
+          Completely deletes the inverter and its live telemetry records from the database. Requires owner OTP verification.
+        </div>
+      </div>
+    </div>
+
+    <!-- OTP Input View (Appears after OTP is sent) -->
+    <div id="modalOtpView" style="display:none;">
+      <div class="modal-body" id="modalOtpInstructions" style="margin-bottom:14px;">
+        A 6-digit verification code has been sent to the registered mobile number.
+      </div>
+      <div style="margin-bottom:16px;">
+        <input 
+          type="text" 
+          id="unlinkOtpInput" 
+          maxlength="6" 
+          placeholder="• • • • • •" 
+          style="width:100%; height:50px; background:#091322; border:1.5px solid var(--accent-cyan); border-radius:12px; color:#FFFFFF; font-size:22px; text-align:center; font-family:'JetBrains Mono',monospace; letter-spacing:6px; outline:none;"
+        />
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <button type="button" class="chip-btn" onclick="resendUnlinkOtp()" id="resendOtpBtn">Resend OTP</button>
+        <span id="otpCountdown" style="font-size:12px; color:var(--text-dim);"></span>
+      </div>
+    </div>
+
+    <div id="modalStatusMsg" style="display:none; font-size:13px; padding:10px; border-radius:8px; margin-top:10px;"></div>
+
+    <div class="modal-actions">
+      <button type="button" class="action-btn action-btn-outline" onclick="closeDeleteModal()">Cancel</button>
+      <button type="button" class="action-btn action-btn-danger" id="confirmOtpBtn" style="display:none;" onclick="submitUnlinkWithOtp()">
+        Verify & Authorize
+      </button>
+    </div>
+  </div>
+</div>
+
 <script>
   const inputEl = document.getElementById('serialInput');
   const clearBtn = document.getElementById('clearBtn');
@@ -997,6 +1184,172 @@ if ($isAjax) {
     setTimeout(() => {
       toastBox.style.display = 'none';
     }, 2400);
+  }
+
+  // Delete & Unlink Modal handlers with OTP verification
+  let activeDeleteSerial = '';
+  let activeDeletePhone = '';
+  let activeDeleteMode = 'unlink';
+  let unlinkSessionId = '';
+
+  function openDeleteModal(serial, phone) {
+    activeDeleteSerial = serial;
+    activeDeletePhone = phone;
+    unlinkSessionId = '';
+    document.getElementById('modalSerialDisplay').innerText = `Serial: ${serial}${phone ? ' (Owner: +91 ' + phone + ')' : ''}`;
+    document.getElementById('modalOptionView').style.display = 'block';
+    document.getElementById('modalOtpView').style.display = 'none';
+    document.getElementById('confirmOtpBtn').style.display = 'none';
+    document.getElementById('modalStatusMsg').style.display = 'none';
+    document.getElementById('deleteModal').style.display = 'flex';
+  }
+
+  function closeDeleteModal() {
+    document.getElementById('deleteModal').style.display = 'none';
+  }
+
+  async function startUnlinkOtpFlow(mode) {
+    if (!activeDeleteSerial) return;
+    activeDeleteMode = mode;
+
+    const statusEl = document.getElementById('modalStatusMsg');
+    statusEl.style.display = 'block';
+    statusEl.style.background = 'rgba(0,194,255,0.15)';
+    statusEl.style.color = '#38BDF8';
+    statusEl.innerText = '⏳ Requesting verification OTP to registered mobile...';
+
+    try {
+      const resp = await fetch('delete_inverter.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'request_unlink_otp',
+          serial: activeDeleteSerial,
+          phone: activeDeletePhone,
+        })
+      });
+
+      const resJson = await resp.json();
+
+      if (resJson.is_unclaimed) {
+        // No phone attached, perform direct unlink
+        executeDirectUnlink(mode);
+        return;
+      }
+
+      if (resJson.success) {
+        unlinkSessionId = resJson.session_id || '';
+        document.getElementById('modalOptionView').style.display = 'none';
+        document.getElementById('modalOtpView').style.display = 'block';
+        document.getElementById('confirmOtpBtn').style.display = 'inline-flex';
+        document.getElementById('confirmOtpBtn').innerText = mode === 'unlink' ? 'Verify & Unlink' : 'Verify & Delete';
+        document.getElementById('modalOtpInstructions').innerHTML = `Enter the 6-digit verification code sent to <strong>${resJson.masked_phone || 'the registered number'}</strong> to authorize ${mode === 'unlink' ? 'unlinking' : 'deletion'} of inverter <strong>${activeDeleteSerial}</strong>.`;
+        
+        statusEl.style.display = 'none';
+        const otpInput = document.getElementById('unlinkOtpInput');
+        otpInput.value = '';
+        otpInput.focus();
+      } else {
+        statusEl.style.background = 'rgba(244,63,94,0.2)';
+        statusEl.style.color = '#FDA4AF';
+        statusEl.innerText = `❌ ${resJson.message || 'Failed to send OTP.'}`;
+      }
+    } catch (err) {
+      statusEl.style.background = 'rgba(244,63,94,0.2)';
+      statusEl.style.color = '#FDA4AF';
+      statusEl.innerText = `❌ Network error: ${err}`;
+    }
+  }
+
+  async function resendUnlinkOtp() {
+    startUnlinkOtpFlow(activeDeleteMode);
+  }
+
+  async function submitUnlinkWithOtp() {
+    const otpVal = document.getElementById('unlinkOtpInput').value.trim();
+    if (otpVal.length < 4) {
+      alert('Please enter a valid 6-digit OTP code.');
+      return;
+    }
+
+    const statusEl = document.getElementById('modalStatusMsg');
+    statusEl.style.display = 'block';
+    statusEl.style.background = 'rgba(0,194,255,0.15)';
+    statusEl.style.color = '#38BDF8';
+    statusEl.innerText = '⏳ Verifying OTP code...';
+
+    try {
+      const resp = await fetch('delete_inverter.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: activeDeleteMode === 'unlink' ? 'verify_and_unlink' : 'delete',
+          mode: activeDeleteMode,
+          serial: activeDeleteSerial,
+          phone: activeDeletePhone,
+          otp: otpVal,
+          session_id: unlinkSessionId,
+        })
+      });
+
+      const resJson = await resp.json();
+      if (resJson.status === 'success' || resJson.success === true) {
+        statusEl.style.background = 'rgba(16,185,129,0.2)';
+        statusEl.style.color = '#34D399';
+        statusEl.innerText = `✅ ${resJson.message || 'Inverter unlinked successfully!'}`;
+
+        setTimeout(() => {
+          closeDeleteModal();
+          showToast(resJson.message || 'Inverter unlinked successfully!');
+          window.location.href = `lookup_inverter.php?serial=${encodeURIComponent(activeDeleteSerial)}`;
+        }, 1400);
+      } else {
+        statusEl.style.background = 'rgba(244,63,94,0.2)';
+        statusEl.style.color = '#FDA4AF';
+        statusEl.innerText = `❌ ${resJson.message || 'Invalid OTP code. Please try again.'}`;
+      }
+    } catch (err) {
+      statusEl.style.background = 'rgba(244,63,94,0.2)';
+      statusEl.style.color = '#FDA4AF';
+      statusEl.innerText = `❌ Network error: ${err}`;
+    }
+  }
+
+  async function executeDirectUnlink(mode) {
+    const statusEl = document.getElementById('modalStatusMsg');
+    statusEl.style.display = 'block';
+    statusEl.innerText = '⏳ Unlinking unclaimed inverter...';
+
+    try {
+      const resp = await fetch('delete_inverter.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: mode,
+          mode: mode,
+          serial: activeDeleteSerial,
+        })
+      });
+
+      const resJson = await resp.json();
+      if (resJson.status === 'success' || resJson.success === true) {
+        statusEl.style.background = 'rgba(16,185,129,0.2)';
+        statusEl.style.color = '#34D399';
+        statusEl.innerText = `✅ ${resJson.message || 'Inverter unlinked successfully!'}`;
+        setTimeout(() => {
+          closeDeleteModal();
+          window.location.href = `lookup_inverter.php?serial=${encodeURIComponent(activeDeleteSerial)}`;
+        }, 1200);
+      } else {
+        statusEl.style.background = 'rgba(244,63,94,0.2)';
+        statusEl.style.color = '#FDA4AF';
+        statusEl.innerText = `❌ ${resJson.message || 'Failed to unlink inverter.'}`;
+      }
+    } catch(err) {
+      statusEl.style.background = 'rgba(244,63,94,0.2)';
+      statusEl.style.color = '#FDA4AF';
+      statusEl.innerText = `❌ Network error: ${err}`;
+    }
   }
 
   // Manage Recent Searches in LocalStorage
