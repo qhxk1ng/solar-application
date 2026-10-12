@@ -161,7 +161,7 @@ try {
     $stmt1 = $conn->prepare($sql1);
     if ($stmt1) {
         $stmt1->bind_param(
-            "sssssssssssssssssssssssss",
+            str_repeat("s", 36),
             $serial, $raw10, $initialDev, $initialPlant, $initialCap, $dealerCode, $email, $address, $city, $district, $state, $pin, $initialDev,
             $raw10, $raw10,
             $deviceName, $deviceName,

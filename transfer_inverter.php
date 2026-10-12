@@ -308,7 +308,7 @@ try {
         $stmt1 = $conn->prepare($sql1);
         if ($stmt1) {
             $stmt1->bind_param(
-                "ssssssssssssssssssssssss",
+                str_repeat("s", 34),
                 $serial, $rawNewPhone10, $deviceName, $plantName, $capacity, $dealerCode, $email, $address, $city, $district, $state, $pin, $deviceName,
                 $rawNewPhone10,
                 $deviceName, $deviceName,

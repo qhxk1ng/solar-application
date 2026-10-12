@@ -470,12 +470,22 @@ foreach ($serials as $s) {
     $record['has_telemetry']       = $hasEverCommunicated;
     $record['hasTelemetry']        = $hasEverCommunicated;
 
-    $record['mainslowcut']  = isset($cust['mainslowcut']) ? trim((string)$cust['mainslowcut']) : '';
-    $record['mainshighcut'] = isset($cust['mainshighcut']) ? trim((string)$cust['mainshighcut']) : '';
-    $record['flowcut']      = isset($cust['flowcut']) ? trim((string)$cust['flowcut']) : '';
-    $record['fhighcut']     = isset($cust['fhighcut']) ? trim((string)$cust['fhighcut']) : '';
-    $record['restartdelay'] = isset($cust['restartdelay']) ? trim((string)$cust['restartdelay']) : '';
-    $record['islanddelay']  = isset($cust['islanddelay']) ? trim((string)$cust['islanddelay']) : '';
+    $record['mainslowcut']  = isset($cust['mainslowcut']) && trim((string)$cust['mainslowcut']) !== '' ? trim((string)$cust['mainslowcut']) : (isset($now['mainslowcut']) ? trim((string)$now['mainslowcut']) : '');
+    $record['mainshighcut'] = isset($cust['mainshighcut']) && trim((string)$cust['mainshighcut']) !== '' ? trim((string)$cust['mainshighcut']) : (isset($now['mainshighcut']) ? trim((string)$now['mainshighcut']) : '');
+    $record['flowcut']      = isset($cust['flowcut']) && trim((string)$cust['flowcut']) !== '' ? trim((string)$cust['flowcut']) : (isset($now['flowcut']) ? trim((string)$now['flowcut']) : '');
+    $record['fhighcut']     = isset($cust['fhighcut']) && trim((string)$cust['fhighcut']) !== '' ? trim((string)$cust['fhighcut']) : (isset($now['fhighcut']) ? trim((string)$now['fhighcut']) : '');
+    $record['restartdelay'] = isset($cust['restartdelay']) && trim((string)$cust['restartdelay']) !== '' ? trim((string)$cust['restartdelay']) : (isset($now['restartdelay']) ? trim((string)$now['restartdelay']) : '');
+    $record['islanddelay']  = isset($cust['islanddelay']) && trim((string)$cust['islanddelay']) !== '' ? trim((string)$cust['islanddelay']) : (isset($now['islanddelay']) ? trim((string)$now['islanddelay']) : '');
+
+    // Fallback extraction from echo / toinverter if still empty
+    $echoToExtract = ($now['echo'] ?? '') . ' ' . ($cust['echo'] ?? '') . ' ' . ($now['toinverter'] ?? '');
+    if (!empty($echoToExtract)) {
+        if (empty($record['mainslowcut']) && preg_match('/mainslowcut\s*=\s*([0-9\.]+)/i', $echoToExtract, $m)) $record['mainslowcut'] = $m[1];
+        if (empty($record['mainshighcut']) && preg_match('/mainshighcut\s*=\s*([0-9\.]+)/i', $echoToExtract, $m)) $record['mainshighcut'] = $m[1];
+        if (empty($record['flowcut']) && preg_match('/flowcut\s*=\s*([0-9\.]+)/i', $echoToExtract, $m)) $record['flowcut'] = $m[1];
+        if (empty($record['fhighcut']) && preg_match('/fhighcut\s*=\s*([0-9\.]+)/i', $echoToExtract, $m)) $record['fhighcut'] = $m[1];
+        if (empty($record['restartdelay']) && preg_match('/restartdelay\s*=\s*([0-9\.]+)/i', $echoToExtract, $m)) $record['restartdelay'] = $m[1];
+    }
     $record['Addrl1']       = isset($cust['Addrl1']) ? trim((string)$cust['Addrl1']) : $addr1;
     $record['Addrl2']       = isset($cust['Addrl2']) ? trim((string)$cust['Addrl2']) : $siteName;
     $record['PIN']          = isset($cust['PIN']) ? trim((string)$cust['PIN']) : $pin;

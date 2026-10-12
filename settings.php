@@ -143,7 +143,7 @@ $prefillSerial = isset($_GET['serial']) ? htmlspecialchars($_GET['serial'], ENT_
     Phone:'Phone'
   };
 
-  const MAX_FIELDS = 3;
+  const MAX_FIELDS = 4;
   const COOLDOWN_MS = 5 * 60 * 1000; // 5 minutes
 
   const $ = (s) => document.querySelector(s);
@@ -249,7 +249,7 @@ $prefillSerial = isset($_GET['serial']) ? htmlspecialchars($_GET['serial'], ENT_
 
     // show error if > MAX_FIELDS
     if (filled > MAX_FIELDS) {
-      setStatus('Maximum 3 inputs allowed at a time.');
+      setStatus('Maximum 4 inputs allowed at a time.');
       setSendEnabled(false);
       return;
     } else {
@@ -281,7 +281,7 @@ $prefillSerial = isset($_GET['serial']) ? htmlspecialchars($_GET['serial'], ENT_
 
     const filled = countFilled();
     if (filled === 0) { setStatus('Fill at least one field to send'); return; }
-    if (filled > MAX_FIELDS) { setStatus('Maximum 3 inputs allowed at a time.'); return; }
+    if (filled > MAX_FIELDS) { setStatus('Maximum 4 inputs allowed at a time.'); return; }
 
     const endpoint = ($('#endpoint').value || '').trim();
     if (!endpoint) { setStatus('Endpoint missing'); return; }
