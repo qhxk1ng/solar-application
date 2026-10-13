@@ -416,7 +416,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
       <input type="checkbox" name="agree_privacy" required>
       <span class="checkbox-custom"></span>
     </div>
-    I agree to the <a href="privacy_policy.php" target="_blank">Privacy Policy</a>
+    I agree to the <a href="/privacy-policy" target="_blank">Privacy Policy</a>
   </label>
   
   <label class="agree-label">
@@ -424,7 +424,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
       <input type="checkbox" name="agree_terms" required>
       <span class="checkbox-custom"></span>
     </div>
-    I agree to the <a href="terms_and_conditions.php" target="_blank">Terms and Conditions</a>
+    I agree to the <a href="/terms" target="_blank">Terms and Conditions</a>
   </label>
 </div>
 
@@ -546,9 +546,9 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             </form>
 
             <div class="footer">
-                <a href="account_deletion.php" class="delete-account-link">Delete Account</a>
+                <a href="/delete-account" class="delete-account-link">Delete Account</a>
                 <br>
-                <a href="privacy_policy_unified.php" class="privacy-link">Privacy Policy & Terms</a>
+                <a href="/privacy-policy" class="privacy-link">Privacy Policy & Terms</a>
                 <br>
                 &copy; 2023 Index Informatics. All rights reserved.
             </div>

@@ -1,3 +1,10 @@
+<?php
+// Canonical 301 redirect if accessed directly with .php
+if (strpos($_SERVER['REQUEST_URI'] ?? '', '.php') !== false) {
+    header("Location: /terms", true, 301);
+    exit();
+}
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -185,7 +192,7 @@
                 <p>Maps are provided by Google and Apple (per their terms). We are not responsible for third-party content, availability, or accuracy.</p>
 
                 <h2>9) Privacy</h2>
-                <p>Our <a href="privacy_policy.php">Privacy Policy</a> explains how we collect and use data and is incorporated into these Terms. By using the Services, you agree to the Privacy Policy.</p>
+                <p>Our <a href="/privacy">Privacy Policy</a> explains how we collect and use data and is incorporated into these Terms. By using the Services, you agree to the Privacy Policy.</p>
 
                 <h2>10) Service Availability & Changes</h2>
                 <p>The Services are provided on a best-effort basis. We do not guarantee uninterrupted or error-free operation or data accuracy.</p>
@@ -289,7 +296,7 @@
                 <p>These terms are governed by the laws of India, and jurisdiction shall lie within applicable courts.</p>
 
                 <h2>11) Privacy</h2>
-                <p>Our <a href="privacy_policy.php">Privacy Policy</a> explains how we collect and use data and is incorporated into these Terms. By using the App, you agree to the Privacy Policy.</p>
+                <p>Our <a href="/privacy">Privacy Policy</a> explains how we collect and use data and is incorporated into these Terms. By using the App, you agree to the Privacy Policy.</p>
             </div>
         </div>
 

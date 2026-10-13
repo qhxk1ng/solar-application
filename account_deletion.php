@@ -1,4 +1,11 @@
 <?php
+// Canonical 301 redirect if accessed directly with .php
+if (strpos($_SERVER['REQUEST_URI'] ?? '', '.php') !== false) {
+    header("Location: /delete-account", true, 301);
+    exit();
+}
+?>
+<?php
 if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
     session_start();
 }
@@ -1051,7 +1058,7 @@ if ($reqMethod === 'POST') {
     </div>
 
     <div class="footer">
-        <p>Index Informatics Systems Pvt. Ltd. • <a href="privacy_policy.php">Privacy Policy</a></p>
+        <p>Index Informatics Systems Pvt. Ltd. • <a href="/privacy">Privacy Policy</a></p>
     </div>
 
 </div>

@@ -1,3 +1,10 @@
+<?php
+// Canonical 301 redirect if accessed directly with .php
+if (strpos($_SERVER['REQUEST_URI'] ?? '', '.php') !== false) {
+    header("Location: /privacy", true, 301);
+    exit();
+}
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
