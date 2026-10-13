@@ -354,6 +354,19 @@ if (isset($dataArray['Serial'])) {
         }
     }
 
+    // Also extract cuts from echo if echo is passed in dataArray or raw payload
+    $searchForCuts = ($dataArray['echo'] ?? '') . ' ' . ($htmlContent ?? '');
+    $cutKeys = ['mainslowcut', 'mainshighcut', 'flowcut', 'fhighcut', 'restartdelay', 'islanddelay'];
+    foreach ($cutKeys as $ck) {
+        if (!isset($dataArray[$ck]) && preg_match('/' . $ck . '\s*[:=]\s*([0-9\.]+)/i', $searchForCuts, $m)) {
+            $val = $m[1];
+            $esc = "'" . $conn->real_escape_string($val) . "'";
+            $columns[] = "`$ck`";
+            $values[] = $esc;
+            $setClauses[] = "`$ck` = $esc";
+        }
+    }
+
     // Check existing server-side customer ownership
     $checkOwner = $conn->query("SELECT Phone, Customer, Appuser, Email, Addrl1, City, State FROM customer_data WHERE Serial = '$serial' LIMIT 1");
     $hasExistingRow = ($checkOwner && $checkOwner->num_rows > 0);
@@ -426,16 +439,28 @@ if (isset($dataArray['Serial'])) {
 
 // =================== Echo web instructions if available ===================
 if (!empty($serial)) {
+    $toSend = '';
     $checkEcho = "SELECT echo FROM customer_data WHERE Serial = '$serial' AND echo IS NOT NULL AND echo != ''";
     $res = $conn->query($checkEcho);
 
     if ($res && $res->num_rows > 0) {
         $row = $res->fetch_assoc();
-        echo $row['echo'];  // Output the stored HTML-formatted instructions
+        $toSend = $row['echo'];
+        $conn->query("UPDATE customer_data SET echo = NULL WHERE Serial = '$serial'");
+    }
 
-        // Clear the echo field after output
-        $clearEcho = "UPDATE customer_data SET echo = NULL WHERE Serial = '$serial'";
-        $conn->query($clearEcho);
+    if (empty($toSend)) {
+        $checkToInv = "SELECT toinverter FROM inverter_data_now WHERE serial = '$serial' AND toinverter IS NOT NULL AND toinverter != ''";
+        $res2 = $conn->query($checkToInv);
+        if ($res2 && $res2->num_rows > 0) {
+            $row2 = $res2->fetch_assoc();
+            $toSend = $row2['toinverter'];
+            $conn->query("UPDATE inverter_data_now SET toinverter = '' WHERE serial = '$serial'");
+        }
+    }
+
+    if (!empty($toSend)) {
+        echo $toSend;
     }
 }
 

@@ -37,18 +37,31 @@ try {
         [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
     );
 
+    // 1. Queue to inverter_data_now for JSON-based inverters
     $stmt = $pdo->prepare(
         'UPDATE inverter_data_now
          SET toinverter = :toinverter
-         WHERE serial = :serial AND (toinverter IS NULL OR toinverter = "")'
+         WHERE serial = :serial'
     );
     $stmt->execute([
         ':toinverter' => $toinverter,
         ':serial'     => $serial,
     ]);
-    $written = ($stmt->rowCount() > 0);
 
-    // Also immediately stage cut parameters and address into customer_data
+    // 2. Queue to customer_data.echo for HTML/form-based inverters (post_data.php)
+    try {
+        $stmtEcho = $pdo->prepare(
+            'UPDATE customer_data
+             SET echo = :echo
+             WHERE Serial = :serial'
+        );
+        $stmtEcho->execute([
+            ':echo'   => $toinverter,
+            ':serial' => $serial,
+        ]);
+    } catch (Throwable $e) {}
+
+    // 3. Stage cut parameters and address into customer_data immediately
     $allowedKeys = [
         'mainslowcut', 'mainshighcut', 'flowcut', 'fhighcut', 'restartdelay', 'islanddelay',
         'Addrl1', 'Addrl2', 'PIN'
@@ -75,8 +88,7 @@ try {
         } catch (Throwable $ignore) {}
     }
 
-    echo $written ? 'success' : 'failed';
+    echo 'success';
 } catch (Throwable $e) {
-    // Consider logging $e->getMessage() to a file instead of echoing to users
     echo 'failed';
 }
