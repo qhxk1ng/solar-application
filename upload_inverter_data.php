@@ -9,7 +9,8 @@ if (is_dir('/tmp') && is_writable('/tmp')) {
 }
 
 // Connect to database
-$mysqli = new mysqli("192.168.1.10", "admin", "zeroday3259", "dbsolar");
+@mysqli_report(MYSQLI_REPORT_OFF);
+$mysqli = @new mysqli("192.168.1.10", "admin", "zeroday3259", "dbsolar");
 if ($mysqli->connect_error) {
     http_response_code(500);
     die(json_encode(["status" => "error", "message" => "Database connection failed: " . $mysqli->connect_error]));
@@ -202,8 +203,12 @@ foreach ($tables as $i => $info) {
             VALUES (" . implode(", ", $values) . ") 
             ON DUPLICATE KEY UPDATE " . implode(", ", $updates);
 
-    if (!$mysqli->query($sql)) {
-        error_log("SQL Error on {$info["table"]}: " . $mysqli->error);
+    try {
+        if (!$mysqli->query($sql)) {
+            error_log("SQL Error on {$info["table"]}: " . $mysqli->error);
+        }
+    } catch (Throwable $e) {
+        error_log("Exception on {$info["table"]}: " . $e->getMessage());
     }
 }
 
@@ -221,7 +226,6 @@ if (!empty($serial_number)) {
 
         $patch_parts = [];
         if ($reg_phone)    $patch_parts[] = "phone = IF(phone IS NULL OR phone = '', '$reg_phone', phone)";
-        if ($reg_password) $patch_parts[] = "apppass = IF(apppass IS NULL OR apppass = '', '$reg_password', apppass)";
         if ($reg_name)     $patch_parts[] = "customer = IF(customer IS NULL OR customer = '', '$reg_name', customer)";
         if ($reg_email)    $patch_parts[] = "email = IF(email IS NULL OR email = '', '$reg_email', email)";
 
@@ -288,7 +292,11 @@ if (!empty($serial_number)) {
     $legacy_sql = "INSERT INTO customer_data (" . implode(", ", $legacy_cols) . ")
                    VALUES (" . implode(", ", $legacy_vals) . ")
                    ON DUPLICATE KEY UPDATE " . implode(", ", $legacy_upd);
-    $mysqli->query($legacy_sql);
+    try {
+        $mysqli->query($legacy_sql);
+    } catch (Throwable $e) {
+        error_log("Legacy sync error: " . $e->getMessage());
+    }
 }
 
 // Microcontroller expected output response
