@@ -1,9 +1,25 @@
 <?php
 header('Content-Type: application/json');
-require_once __DIR__ . '/db.php';
-$conn = getDbConnection();
+ini_set('display_errors', 1);
+error_reporting(E_ALL);
 
-$now = $conn->query("SELECT serial, customer, phone, toinverter, echo, mainshighcut, mainslowcut, fhighcut, flowcut, restartdelay FROM inverter_data_now")->fetch_all(MYSQLI_ASSOC);
-$cust = $conn->query("SELECT Serial, Customer, Phone, echo, mainshighcut, mainslowcut, fhighcut, flowcut, restartdelay FROM customer_data")->fetch_all(MYSQLI_ASSOC);
+try {
+    require_once __DIR__ . '/db.php';
+    $conn = getDbConnection();
+    
+    $resNow = $conn->query("DESCRIBE inverter_data_now");
+    $colsNow = $resNow ? $resNow->fetch_all(MYSQLI_ASSOC) : [];
 
-echo json_encode(['now' => $now, 'cust' => $cust], JSON_PRETTY_PRINT);
+    $resCust = $conn->query("DESCRIBE customer_data");
+    $colsCust = $resCust ? $resCust->fetch_all(MYSQLI_ASSOC) : [];
+
+    $invertersNow = $conn->query("SELECT * FROM inverter_data_now LIMIT 5")->fetch_all(MYSQLI_ASSOC);
+
+    echo json_encode([
+        'cols_now' => array_column($colsNow, 'Field'),
+        'cols_cust' => array_column($colsCust, 'Field'),
+        'inverters_now' => $invertersNow
+    ], JSON_PRETTY_PRINT);
+} catch (Throwable $e) {
+    echo json_encode(['error' => $e->getMessage()]);
+}
