@@ -1,13 +1,9 @@
 <?php
 header('Content-Type: application/json');
+require_once __DIR__ . '/db.php';
+$conn = getDbConnection();
 
-$out = [];
-$errorLogs = ['/var/log/nginx/error.log', '/var/log/php-fpm.log', '/var/log/php8.1-fpm.log', '/var/log/php8.2-fpm.log', '/var/log/php8.3-fpm.log'];
-foreach ($errorLogs as $el) {
-    if (file_exists($el) && is_readable($el)) {
-        $lines = file($el);
-        $out[basename($el)] = array_slice($lines, -30);
-    }
-}
+$now = $conn->query("SELECT serial, customer, phone, toinverter, echo, mainshighcut, mainslowcut, fhighcut, flowcut, restartdelay FROM inverter_data_now")->fetch_all(MYSQLI_ASSOC);
+$cust = $conn->query("SELECT Serial, Customer, Phone, echo, mainshighcut, mainslowcut, fhighcut, flowcut, restartdelay FROM customer_data")->fetch_all(MYSQLI_ASSOC);
 
-echo json_encode($out, JSON_PRETTY_PRINT);
+echo json_encode(['now' => $now, 'cust' => $cust], JSON_PRETTY_PRINT);
