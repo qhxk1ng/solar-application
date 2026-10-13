@@ -162,7 +162,7 @@
 
 <main class="wrapper">
 
-    <a href="privacy_policy.php" class="home-link">← All Privacy Policies</a>
+    <a href="/privacy" class="home-link">← All Privacy Policies</a>
 
     <div class="card toc">
         <h3>On this page</h3>
@@ -305,7 +305,7 @@
         <ul>
             <li><strong>Access</strong> the personal data we hold about you.</li>
             <li><strong>Correct</strong> inaccurate information directly in the App or by contacting us.</li>
-            <li><strong>Delete your account</strong> — open Index Care &gt; Profile &gt; <em>Delete Account</em>, or visit <a href="account_deletion.php">indexinformatics.in/account_deletion.php</a>. We will verify by OTP and permanently delete all your personal data within 30 days.</li>
+            <li><strong>Delete your account</strong> — open Index Care &gt; Profile &gt; <em>Delete Account</em>, or visit <a href="/delete-account">indexinformatics.in/delete-account</a>. We will verify by OTP and permanently delete all your personal data within 30 days.</li>
             <li><strong>Withdraw consent</strong> to specific permissions (location, camera, etc.) via your device settings.</li>
             <li><strong>Lodge a complaint</strong> with the relevant data protection authority.</li>
         </ul>

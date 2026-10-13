@@ -160,8 +160,8 @@
         <span class="nav-brand-icon">☁️</span> Index Cloud
     </div>
     <div>
-        <a href="privacy_policy.php">All Policies</a>
-        <a href="terms_and_conditions.php">Terms</a>
+        <a href="/privacy">All Policies</a>
+        <a href="/terms">Terms</a>
     </div>
 </nav>
 
@@ -209,7 +209,7 @@
 
             <section id="scope">
                 <h2>2. Scope</h2>
-                <p>This Policy covers the Index Cloud mobile application (Android &amp; iOS) and the web dashboard accessed from solar-plant management portals. It <strong>does not</strong> cover the separate Index Care service-management application, which has its <a href="privacy_policy_index_care.php">own privacy policy</a>.</p>
+                <p>This Policy covers the Index Cloud mobile application (Android &amp; iOS) and the web dashboard accessed from solar-plant management portals. It <strong>does not</strong> cover the separate Index Care service-management application, which has its <a href="/privacy-care">own privacy policy</a>.</p>
             </section>
 
             <section id="info">
@@ -284,7 +284,7 @@
                 <ul>
                     <li><strong>Access</strong> the data we hold about you.</li>
                     <li><strong>Correct</strong> inaccurate information through your profile or by contacting support.</li>
-                    <li><strong>Delete your account</strong> — visit <a href="account_deletion.php">indexinformatics.in/account_deletion.php</a>. We verify by OTP and remove your personal data within 30 days.</li>
+                    <li><strong>Delete your account</strong> — visit <a href="/delete-account">indexinformatics.in/delete-account</a>. We verify by OTP and remove your personal data within 30 days.</li>
                     <li><strong>Export</strong> your plant production data on request.</li>
                     <li><strong>Lodge a complaint</strong> with the relevant data-protection authority.</li>
                 </ul>
@@ -320,7 +320,7 @@
 </div>
 
 <footer class="footer">
-    © <?= date('Y') ?> Index Informatics Systems Pvt. Ltd. · <a href="terms_and_conditions.php">Terms &amp; Conditions</a> · <a href="privacy_policy_index_care.php">Index Care Privacy</a>
+    © <?= date('Y') ?> Index Informatics Systems Pvt. Ltd. · <a href="/terms">Terms &amp; Conditions</a> · <a href="/privacy-care">Index Care Privacy</a>
 </footer>
 
 </body>

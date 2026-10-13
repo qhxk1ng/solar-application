@@ -196,7 +196,7 @@
 
     <div class="cards">
 
-        <a href="privacy_policy_index_cloud.php" class="card card-cloud">
+        <a href="/privacy-policy" class="card card-cloud">
             <div class="card-icon">☁️</div>
             <span class="card-tag">Solar Monitoring</span>
             <h2>Index Cloud</h2>
@@ -210,7 +210,7 @@
             <span class="cta">Read Index Cloud Policy →</span>
         </a>
 
-        <a href="privacy_policy_index_care.php" class="card card-care">
+        <a href="/privacy-care" class="card card-care">
             <div class="card-icon">🛡️</div>
             <span class="card-tag">Service Management</span>
             <h2>Index Care</h2>
@@ -230,8 +230,8 @@
         <h3>Not sure which one applies to you?</h3>
         <p>If your app icon is the solar-panel logo and you monitor plant production, choose <strong>Index Cloud</strong>.<br>If your app icon is the service-care logo and you log complaints or field visits, choose <strong>Index Care</strong>.</p>
         <div class="links">
-            <a href="terms_and_conditions.php">Terms &amp; Conditions</a>
-            <a href="account_deletion.php">Delete Account</a>
+            <a href="/terms">Terms &amp; Conditions</a>
+            <a href="/delete-account">Delete Account</a>
             <a href="mailto:support@indexinformatics.com">Contact Support</a>
         </div>
     </div>
