@@ -11,9 +11,32 @@ if (strpos($user_agent, 'ELB-HealthChecker') !== false) {
     exit();
 }
 
-// Handle Google Play Data Safety URL check
-if (isset($_GET['page']) && $_GET['page'] === 'delete-account') {
-    header("Location: account_deletion.php");
+// Clean routing based on request URI path
+$request_uri = $_SERVER['REQUEST_URI'] ?? '/';
+$path = parse_url($request_uri, PHP_URL_PATH);
+$route = trim(strtolower($path ?? ''), '/');
+
+// Clean URLs for Privacy Policies
+if (in_array($route, ['privacy-policy', 'privacy_policy', 'privacy_policy_index_cloud', 'privacy', 'index-cloud-privacy'])) {
+    require_once __DIR__ . '/privacy_policy_index_cloud.php';
+    exit();
+}
+
+if (in_array($route, ['privacy-care', 'privacy_policy_index_care', 'index-care-privacy'])) {
+    require_once __DIR__ . '/privacy_policy_index_care.php';
+    exit();
+}
+
+// Clean URLs for Terms and Conditions
+if (in_array($route, ['terms', 'terms-and-conditions', 'terms_and_conditions'])) {
+    require_once __DIR__ . '/terms_and_conditions.php';
+    exit();
+}
+
+// Clean URLs for Account Deletion
+if (in_array($route, ['delete-account', 'account-deletion', 'account_deletion']) || 
+    (isset($_GET['page']) && $_GET['page'] === 'delete-account')) {
+    require_once __DIR__ . '/account_deletion.php';
     exit();
 }
 
