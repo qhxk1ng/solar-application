@@ -1,43 +1,28 @@
 <?php
 header('Content-Type: application/json');
-require_once __DIR__ . '/db_config.php';
 
+$out = [];
+// 1. Check recent nginx access log
+$logFiles = ['/var/log/nginx/access.log', '/var/log/nginx/solar_access.log', '/var/log/nginx/indexinformatics.access.log'];
+foreach ($logFiles as $lf) {
+    if (file_exists($lf) && is_readable($lf)) {
+        $lines = file($lf);
+        $out['nginx_' . basename($lf)] = array_slice($lines, -40);
+    }
+}
+
+// 2. Check recent rows in inverter_data_now
+require_once __DIR__ . '/db_config.php';
 try {
     $conn = getDbConnection();
-    
-    // 1. debug log
-    $log = '';
-    if (file_exists('/tmp/debug_json.log')) {
-        $log = substr(file_get_contents('/tmp/debug_json.log'), -3000);
-    }
-    
-    // 2. Latest rows from inverter_data
-    $latestInvData = [];
-    $res = $conn->query('SELECT * FROM inverter_data ORDER BY id DESC LIMIT 3');
+    $nowRows = [];
+    $res = $conn->query("SELECT serial, power, vgrid, freq, time, date, last_update, echo, toinverter FROM inverter_data_now ORDER BY last_update DESC LIMIT 5");
     if ($res) {
-        while ($row = $res->fetch_assoc()) $latestInvData[] = $row;
+        while ($r = $res->fetch_assoc()) $nowRows[] = $r;
     }
-    
-    // 3. Columns of inverter_data
-    $colsInvData = [];
-    $res = $conn->query('DESCRIBE inverter_data');
-    if ($res) {
-        while ($row = $res->fetch_assoc()) $colsInvData[] = $row['Field'];
-    }
-
-    // 4. Check if any row in customer_data has cut settings
-    $cutsInCust = [];
-    $res = $conn->query('SELECT Serial, mainshighcut, mainslowcut, fhighcut, flowcut, restartdelay, echo FROM customer_data WHERE mainshighcut IS NOT NULL OR mainslowcut IS NOT NULL LIMIT 5');
-    if ($res) {
-        while ($row = $res->fetch_assoc()) $cutsInCust[] = $row;
-    }
-
-    echo json_encode([
-        'debug_log' => $log,
-        'cols_inverter_data' => $colsInvData,
-        'latest_inverter_data' => $latestInvData,
-        'cuts_in_customer_data' => $cutsInCust
-    ], JSON_PRETTY_PRINT);
+    $out['recent_inverters'] = $nowRows;
 } catch (Throwable $e) {
-    echo json_encode(['error' => $e->getMessage()]);
+    $out['db_err'] = $e->getMessage();
 }
+
+echo json_encode($out, JSON_PRETTY_PRINT);
