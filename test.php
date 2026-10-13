@@ -5,49 +5,39 @@ require_once __DIR__ . '/db_config.php';
 try {
     $conn = getDbConnection();
     
-    // 1. Show tables
-    $tables = [];
-    $res = $conn->query('SHOW TABLES');
-    if ($res) {
-        while ($row = $res->fetch_row()) {
-            $tables[] = $row[0];
-        }
+    // 1. debug log
+    $log = '';
+    if (file_exists('/tmp/debug_json.log')) {
+        $log = substr(file_get_contents('/tmp/debug_json.log'), -3000);
     }
     
-    // 2. Sample from inverter_data_now
-    $sampleNow = [];
-    $res = $conn->query('SELECT serial, model, power, vgrid, freq, echo, toinverter FROM inverter_data_now ORDER BY serial DESC LIMIT 5');
+    // 2. Latest rows from inverter_data
+    $latestInvData = [];
+    $res = $conn->query('SELECT * FROM inverter_data ORDER BY id DESC LIMIT 3');
     if ($res) {
-        while ($row = $res->fetch_assoc()) {
-            $sampleNow[] = $row;
-        }
+        while ($row = $res->fetch_assoc()) $latestInvData[] = $row;
     }
     
-    // 3. Columns of customer_data
-    $colsCust = [];
-    $res = $conn->query('DESCRIBE customer_data');
+    // 3. Columns of inverter_data
+    $colsInvData = [];
+    $res = $conn->query('DESCRIBE inverter_data');
     if ($res) {
-        while ($row = $res->fetch_assoc()) {
-            $colsCust[] = $row['Field'];
-        }
+        while ($row = $res->fetch_assoc()) $colsInvData[] = $row['Field'];
     }
-    
-    // 4. Sample from customer_data
-    $sampleCust = [];
-    $res = $conn->query('SELECT Serial, Phone, Customer, mainshighcut, mainslowcut, fhighcut, flowcut, restartdelay, echo FROM customer_data ORDER BY Serial DESC LIMIT 5');
+
+    // 4. Check if any row in customer_data has cut settings
+    $cutsInCust = [];
+    $res = $conn->query('SELECT Serial, mainshighcut, mainslowcut, fhighcut, flowcut, restartdelay, echo FROM customer_data WHERE mainshighcut IS NOT NULL OR mainslowcut IS NOT NULL LIMIT 5');
     if ($res) {
-        while ($row = $res->fetch_assoc()) {
-            $sampleCust[] = $row;
-        }
+        while ($row = $res->fetch_assoc()) $cutsInCust[] = $row;
     }
-    
+
     echo json_encode([
-        'tables' => $tables,
-        'cols_cust' => $colsCust,
-        'sample_now' => $sampleNow,
-        'sample_cust' => $sampleCust
+        'debug_log' => $log,
+        'cols_inverter_data' => $colsInvData,
+        'latest_inverter_data' => $latestInvData,
+        'cuts_in_customer_data' => $cutsInCust
     ], JSON_PRETTY_PRINT);
 } catch (Throwable $e) {
-    http_response_code(200);
     echo json_encode(['error' => $e->getMessage()]);
 }
