@@ -488,13 +488,25 @@ foreach ($serials as $s) {
         if (empty($record['islanddelay']) && preg_match('/islanddelay\s*[:=]\s*([0-9\.]+)/i', $echoToExtract, $m)) $record['islanddelay'] = $m[1];
     }
 
-    // Factory standard operating defaults: Ensure settings page is NEVER blank
-    if (empty($record['mainslowcut']))  $record['mainslowcut']  = '190';
-    if (empty($record['mainshighcut'])) $record['mainshighcut'] = '264';
-    if (empty($record['flowcut']))      $record['flowcut']      = '49.3';
-    if (empty($record['fhighcut']))     $record['fhighcut']     = '51.3';
-    if (empty($record['restartdelay'])) $record['restartdelay'] = '63';
-    if (empty($record['islanddelay']))  $record['islanddelay']  = '23';
+    // True synchronization indicator: Check if cuts are genuinely reported by hardware
+    $hasSyncedCuts = (
+        (!empty($record['mainslowcut']) && trim((string)$record['mainslowcut']) !== '') ||
+        (!empty($record['mainshighcut']) && trim((string)$record['mainshighcut']) !== '') ||
+        (!empty($record['flowcut']) && trim((string)$record['flowcut']) !== '') ||
+        (!empty($record['fhighcut']) && trim((string)$record['fhighcut']) !== '') ||
+        (!empty($record['restartdelay']) && trim((string)$record['restartdelay']) !== '')
+    );
+
+    $record['settings_synced'] = $hasSyncedCuts;
+    $record['settingsSynced']  = $hasSyncedCuts;
+
+    // Factory standard operating reference (provided as reference hints, NEVER as fake active values)
+    $record['standard_mainslowcut']  = '190';
+    $record['standard_mainshighcut'] = '264';
+    $record['standard_flowcut']      = '49.3';
+    $record['standard_fhighcut']     = '51.3';
+    $record['standard_restartdelay'] = '63';
+    $record['standard_islanddelay']  = '23';
 
     // Live telemetry for grid voltage and frequency
     $record['grid_voltage']   = $record['vgrid'];
