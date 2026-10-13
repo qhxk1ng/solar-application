@@ -1,8 +1,7 @@
 <?php
-header('Content-Type: text/plain');
-if (file_exists('/tmp/debug_json.log')) {
-    $lines = file('/tmp/debug_json.log');
-    echo implode('', array_slice($lines, -100));
-} else {
-    echo 'debug_json.log not found';
-}
+header('Content-Type: application/json');
+require_once __DIR__ . '/db_config.php';
+$conn = getDbConnection();
+
+$rows = $conn->query("SELECT serial, data FROM inverter_data LIMIT 5")->fetch_all(MYSQLI_ASSOC);
+echo json_encode($rows, JSON_PRETTY_PRINT);
