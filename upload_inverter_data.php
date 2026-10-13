@@ -241,13 +241,53 @@ if (!empty($serial_number)) {
     $cust_vpan  = isset($data[0]['vpanel']) ? $mysqli->real_escape_string($data[0]['vpanel']) : '0';
     $cust_ipan  = isset($data[0]['ipanel']) ? $mysqli->real_escape_string($data[0]['ipanel']) : '0';
     $cust_fault = isset($data[0]['fault']) ? $mysqli->real_escape_string($data[0]['fault']) : '0';
+    $cust_freq  = isset($data[0]['freq']) ? $mysqli->real_escape_string($data[0]['freq']) : (isset($data[0]['f']) ? $mysqli->real_escape_string($data[0]['f']) : '0');
     $cust_date  = $data[0]['date'];
     $cust_time  = $data[0]['time'];
 
-    $legacy_sql = "INSERT INTO customer_data (Serial, P, Today, Va, Ia, Vp, Ip, Fault, Date, Time)
-                   VALUES ('$serial_number', '$cust_p', '$cust_today', '$cust_vgrid', '$cust_igrid', '$cust_vpan', '$cust_ipan', '$cust_fault', '$cust_date', '$cust_time')
-                   ON DUPLICATE KEY UPDATE 
-                   P='$cust_p', Today='$cust_today', Va='$cust_vgrid', Ia='$cust_igrid', Vp='$cust_vpan', Ip='$cust_ipan', Fault='$cust_fault', Date='$cust_date', Time='$cust_time'";
+    // Extract cuts & echo from data[0] or raw payload
+    $echoCandidate = isset($data[0]['echo']) ? (string)$data[0]['echo'] : '';
+    if (empty($echoCandidate) && !empty($raw_input)) {
+        if (preg_match('/"echo"\s*:\s*"([^"]+)"/i', $raw_input, $em)) {
+            $echoCandidate = $em[1];
+        }
+    }
+
+    $cuts = [];
+    $cutKeys = ['mainslowcut', 'mainshighcut', 'flowcut', 'fhighcut', 'restartdelay', 'islanddelay'];
+    $searchStr = $echoCandidate . ' ' . $raw_input;
+    foreach ($cutKeys as $ck) {
+        if (isset($data[0][$ck]) && trim((string)$data[0][$ck]) !== '') {
+            $cuts[$ck] = trim((string)$data[0][$ck]);
+        } elseif (preg_match('/' . $ck . '\s*[:=]\s*([0-9\.]+)/i', $searchStr, $cm)) {
+            $cuts[$ck] = $cm[1];
+        }
+    }
+
+    $legacy_cols = ["Serial", "P", "Today", "Va", "Ia", "Vp", "Ip", "f", "Fault", "Date", "Time"];
+    $legacy_vals = ["'$serial_number'", "'$cust_p'", "'$cust_today'", "'$cust_vgrid'", "'$cust_igrid'", "'$cust_vpan'", "'$cust_ipan'", "'$cust_freq'", "'$cust_fault'", "'$cust_date'", "'$cust_time'"];
+    $legacy_upd = [
+        "P='$cust_p'", "Today='$cust_today'", "Va='$cust_vgrid'", "Ia='$cust_igrid'", "Vp='$cust_vpan'", "Ip='$cust_ipan'", "f='$cust_freq'", "Fault='$cust_fault'", "Date='$cust_date'", "Time='$cust_time'"
+    ];
+
+    foreach ($cuts as $ck => $cv) {
+        $cvEsc = $mysqli->real_escape_string($cv);
+        $legacy_cols[] = "`$ck`";
+        $legacy_vals[] = "'$cvEsc'";
+        $legacy_upd[]  = "`$ck`='$cvEsc'";
+    }
+
+    if (!empty($echoCandidate)) {
+        $echoEsc = $mysqli->real_escape_string($echoCandidate);
+        $legacy_cols[] = "`echo`";
+        $legacy_vals[] = "'$echoEsc'";
+        $legacy_upd[]  = "`echo`='$echoEsc'";
+        @$mysqli->query("UPDATE inverter_data_now SET echo = '$echoEsc' WHERE serial = '$serial_number'");
+    }
+
+    $legacy_sql = "INSERT INTO customer_data (" . implode(", ", $legacy_cols) . ")
+                   VALUES (" . implode(", ", $legacy_vals) . ")
+                   ON DUPLICATE KEY UPDATE " . implode(", ", $legacy_upd);
     $mysqli->query($legacy_sql);
 }
 

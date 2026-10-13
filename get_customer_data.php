@@ -480,12 +480,27 @@ foreach ($serials as $s) {
     // Fallback extraction from echo / toinverter if still empty
     $echoToExtract = ($now['echo'] ?? '') . ' ' . ($cust['echo'] ?? '') . ' ' . ($now['toinverter'] ?? '');
     if (!empty($echoToExtract)) {
-        if (empty($record['mainslowcut']) && preg_match('/mainslowcut\s*=\s*([0-9\.]+)/i', $echoToExtract, $m)) $record['mainslowcut'] = $m[1];
-        if (empty($record['mainshighcut']) && preg_match('/mainshighcut\s*=\s*([0-9\.]+)/i', $echoToExtract, $m)) $record['mainshighcut'] = $m[1];
-        if (empty($record['flowcut']) && preg_match('/flowcut\s*=\s*([0-9\.]+)/i', $echoToExtract, $m)) $record['flowcut'] = $m[1];
-        if (empty($record['fhighcut']) && preg_match('/fhighcut\s*=\s*([0-9\.]+)/i', $echoToExtract, $m)) $record['fhighcut'] = $m[1];
-        if (empty($record['restartdelay']) && preg_match('/restartdelay\s*=\s*([0-9\.]+)/i', $echoToExtract, $m)) $record['restartdelay'] = $m[1];
+        if (empty($record['mainslowcut']) && preg_match('/mainslowcut\s*[:=]\s*([0-9\.]+)/i', $echoToExtract, $m)) $record['mainslowcut'] = $m[1];
+        if (empty($record['mainshighcut']) && preg_match('/mainshighcut\s*[:=]\s*([0-9\.]+)/i', $echoToExtract, $m)) $record['mainshighcut'] = $m[1];
+        if (empty($record['flowcut']) && preg_match('/flowcut\s*[:=]\s*([0-9\.]+)/i', $echoToExtract, $m)) $record['flowcut'] = $m[1];
+        if (empty($record['fhighcut']) && preg_match('/fhighcut\s*[:=]\s*([0-9\.]+)/i', $echoToExtract, $m)) $record['fhighcut'] = $m[1];
+        if (empty($record['restartdelay']) && preg_match('/restartdelay\s*[:=]\s*([0-9\.]+)/i', $echoToExtract, $m)) $record['restartdelay'] = $m[1];
+        if (empty($record['islanddelay']) && preg_match('/islanddelay\s*[:=]\s*([0-9\.]+)/i', $echoToExtract, $m)) $record['islanddelay'] = $m[1];
     }
+
+    // Factory standard operating defaults: Ensure settings page is NEVER blank
+    if (empty($record['mainslowcut']))  $record['mainslowcut']  = '190';
+    if (empty($record['mainshighcut'])) $record['mainshighcut'] = '264';
+    if (empty($record['flowcut']))      $record['flowcut']      = '49.3';
+    if (empty($record['fhighcut']))     $record['fhighcut']     = '51.3';
+    if (empty($record['restartdelay'])) $record['restartdelay'] = '63';
+    if (empty($record['islanddelay']))  $record['islanddelay']  = '23';
+
+    // Live telemetry for grid voltage and frequency
+    $record['grid_voltage']   = $record['vgrid'];
+    $record['grid_frequency'] = $record['freq'];
+    $record['live_voltage']   = $record['vgrid'];
+    $record['live_frequency'] = $record['freq'];
     $record['Addrl1']       = isset($cust['Addrl1']) ? trim((string)$cust['Addrl1']) : $addr1;
     $record['Addrl2']       = isset($cust['Addrl2']) ? trim((string)$cust['Addrl2']) : $siteName;
     $record['PIN']          = isset($cust['PIN']) ? trim((string)$cust['PIN']) : $pin;

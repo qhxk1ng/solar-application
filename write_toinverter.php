@@ -46,8 +46,36 @@ try {
         ':toinverter' => $toinverter,
         ':serial'     => $serial,
     ]);
+    $written = ($stmt->rowCount() > 0);
 
-    echo ($stmt->rowCount() > 0) ? 'success' : 'failed';
+    // Also immediately stage cut parameters and address into customer_data
+    $allowedKeys = [
+        'mainslowcut', 'mainshighcut', 'flowcut', 'fhighcut', 'restartdelay', 'islanddelay',
+        'Addrl1', 'Addrl2', 'PIN'
+    ];
+    $updates = [];
+    $updateParams = [':serial' => $serial];
+    foreach ($parts as $idx => $p) {
+        if (strpos($p, '=') !== false) {
+            list($k, $v) = explode('=', $p, 2);
+            $k = trim($k);
+            $v = trim($v);
+            if (in_array($k, $allowedKeys)) {
+                $pName = ':val_' . $idx;
+                $updates[] = "`$k` = $pName";
+                $updateParams[$pName] = $v;
+            }
+        }
+    }
+    if (!empty($updates)) {
+        try {
+            $cSql = "UPDATE customer_data SET " . implode(', ', $updates) . " WHERE Serial = :serial";
+            $cStmt = $pdo->prepare($cSql);
+            $cStmt->execute($updateParams);
+        } catch (Throwable $ignore) {}
+    }
+
+    echo $written ? 'success' : 'failed';
 } catch (Throwable $e) {
     // Consider logging $e->getMessage() to a file instead of echoing to users
     echo 'failed';
