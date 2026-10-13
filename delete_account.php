@@ -73,6 +73,25 @@ if ($type === 'dealer' || $type === 'installer') {
 
     if (!empty($phone)) {
         ['inSql' => $inSql] = buildPhoneSql($conn, $phone);
+        // Find and unlink any inverters assigned to this dealer
+        $codesToUnlink = [];
+        $resD = $conn->query("SELECT dealer_code FROM dealer_data WHERE phone IN ($inSql)");
+        if ($resD) {
+            while ($r = $resD->fetch_assoc()) {
+                if (!empty($r['dealer_code'])) $codesToUnlink[] = $r['dealer_code'];
+            }
+        }
+        $resU = $conn->query("SELECT dealer_id FROM users WHERE phone IN ($inSql) AND (role = 'dealer' OR role = 'installer')");
+        if ($resU) {
+            while ($r = $resU->fetch_assoc()) {
+                if (!empty($r['dealer_id'])) $codesToUnlink[] = $r['dealer_id'];
+            }
+        }
+        foreach (array_unique($codesToUnlink) as $c) {
+            $cEsc = $conn->real_escape_string($c);
+            $conn->query("UPDATE inverter_data_now SET dealercode = '' WHERE dealercode = '$cEsc'");
+            $conn->query("UPDATE customer_data SET Appuser = '' WHERE Appuser = '$cEsc'");
+        }
         // Delete dealer identity rows only
         $conn->query("DELETE FROM dealer_data WHERE phone IN ($inSql)");
         $conn->query("DELETE FROM users WHERE phone IN ($inSql) AND (role = 'dealer' OR role = 'installer')");

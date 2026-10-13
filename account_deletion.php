@@ -220,7 +220,26 @@ function deleteFromIndexCloud(string $phone, string $email, string $dealerCode, 
                 @$conn->query("DELETE FROM users WHERE phone = '$clean10Esc' OR username = '$clean10Esc' OR phone = '+91$clean10Esc' OR username = '+91$clean10Esc'");
             }
 
-            // 2. Delete dealer profile
+            // 2. Unlink any inverters assigned to this dealer & delete dealer profile
+            $dealerCodesLinked = [];
+            $resDC = @$conn->query("SELECT dealer_code FROM dealer_data WHERE phone IN ($inSql)");
+            if ($resDC) {
+                while ($rDC = $resDC->fetch_assoc()) {
+                    if (!empty($rDC['dealer_code'])) $dealerCodesLinked[] = $rDC['dealer_code'];
+                }
+            }
+            $resDU = @$conn->query("SELECT dealer_id FROM users WHERE phone IN ($inSql) AND (role = 'dealer' OR role = 'installer')");
+            if ($resDU) {
+                while ($rDU = $resDU->fetch_assoc()) {
+                    if (!empty($rDU['dealer_id'])) $dealerCodesLinked[] = $rDU['dealer_id'];
+                }
+            }
+            foreach (array_unique($dealerCodesLinked) as $dc) {
+                $dcEsc = $conn->real_escape_string($dc);
+                @$conn->query("UPDATE inverter_data_now SET dealercode = '' WHERE dealercode = '$dcEsc'");
+                @$conn->query("UPDATE customer_data SET Appuser = '' WHERE Appuser = '$dcEsc'");
+            }
+
             @$conn->query("DELETE FROM dealer_data WHERE phone IN ($inSql)");
             if (strlen($clean10) === 10) {
                 $clean10Esc = $conn->real_escape_string($clean10);
