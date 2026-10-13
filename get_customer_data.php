@@ -494,7 +494,8 @@ foreach ($serials as $s) {
         (!empty($record['mainshighcut']) && trim((string)$record['mainshighcut']) !== '') ||
         (!empty($record['flowcut']) && trim((string)$record['flowcut']) !== '') ||
         (!empty($record['fhighcut']) && trim((string)$record['fhighcut']) !== '') ||
-        (!empty($record['restartdelay']) && trim((string)$record['restartdelay']) !== '')
+        (!empty($record['restartdelay']) && trim((string)$record['restartdelay']) !== '') ||
+        (!empty($record['islanddelay']) && trim((string)$record['islanddelay']) !== '')
     );
 
     $record['settings_synced'] = $hasSyncedCuts;
@@ -513,6 +514,29 @@ foreach ($serials as $s) {
     $record['grid_frequency'] = $record['freq'];
     $record['live_voltage']   = $record['vgrid'];
     $record['live_frequency'] = $record['freq'];
+
+    // Today's min and max voltage & frequency
+    $vgrid_cur = floatval($record['vgrid']);
+    $freq_cur  = floatval($record['freq']);
+
+    $vMin = (isset($now['vgrid_min']) && floatval($now['vgrid_min']) > 0) ? (string)$now['vgrid_min'] : ((isset($cust['Va_min']) && floatval($cust['Va_min']) > 0) ? (string)$cust['Va_min'] : ($vgrid_cur > 0 ? (string)$vgrid_cur : ''));
+    $vMax = (isset($now['vgrid_max']) && floatval($now['vgrid_max']) > 0) ? (string)$now['vgrid_max'] : ((isset($cust['Va_max']) && floatval($cust['Va_max']) > 0) ? (string)$cust['Va_max'] : ($vgrid_cur > 0 ? (string)$vgrid_cur : ''));
+    $fMin = (isset($now['freq_min']) && floatval($now['freq_min']) > 0) ? (string)$now['freq_min'] : ((isset($cust['f_min']) && floatval($cust['f_min']) > 0) ? (string)$cust['f_min'] : ($freq_cur > 0 ? (string)$freq_cur : ''));
+    $fMax = (isset($now['freq_max']) && floatval($now['freq_max']) > 0) ? (string)$now['freq_max'] : ((isset($cust['f_max']) && floatval($cust['f_max']) > 0) ? (string)$cust['f_max'] : ($freq_cur > 0 ? (string)$freq_cur : ''));
+
+    $record['vgrid_min']            = $vMin;
+    $record['vgrid_max']            = $vMax;
+    $record['grid_voltage_min']     = $vMin;
+    $record['grid_voltage_max']     = $vMax;
+    $record['voltage_min_today']    = $vMin;
+    $record['voltage_max_today']    = $vMax;
+
+    $record['freq_min']             = $fMin;
+    $record['freq_max']             = $fMax;
+    $record['grid_frequency_min']   = $fMin;
+    $record['grid_frequency_max']   = $fMax;
+    $record['frequency_min_today']  = $fMin;
+    $record['frequency_max_today']  = $fMax;
     $record['Addrl1']       = isset($cust['Addrl1']) ? trim((string)$cust['Addrl1']) : $addr1;
     $record['Addrl2']       = isset($cust['Addrl2']) ? trim((string)$cust['Addrl2']) : $siteName;
     $record['PIN']          = isset($cust['PIN']) ? trim((string)$cust['PIN']) : $pin;

@@ -106,6 +106,7 @@ $prefillSerial = isset($_GET['serial']) ? htmlspecialchars($_GET['serial'], ENT_
 
         <!-- BOOTUP -->
         <div class="row"><label>System Bootup (s)</label><input id="restartdelay" placeholder="63" /></div>
+        <div class="row"><label>Active Islanding (s)</label><input id="islanddelay" placeholder="23" /></div>
 
         <!-- ADDRESS / CONTACT -->
         <div class="row"><label>Address Line 1</label><input id="Addrl1" placeholder="Street, Area" /></div>
@@ -127,7 +128,7 @@ $prefillSerial = isset($_GET['serial']) ? htmlspecialchars($_GET['serial'], ENT_
 <script>
   // Only the keys we keep (names must match inverter)
   const FIELDS = [
-    'mainslowcut','mainshighcut','flowcut','fhighcut','restartdelay',
+    'mainslowcut','mainshighcut','flowcut','fhighcut','restartdelay','islanddelay',
     'Addrl1','Addrl2','PIN','Phone'
   ];
 
@@ -137,6 +138,7 @@ $prefillSerial = isset($_GET['serial']) ? htmlspecialchars($_GET['serial'], ENT_
     flowcut:'flowcut',
     fhighcut:'fhighcut',
     restartdelay:'restartdelay',
+    islanddelay:'islanddelay',
     Addrl1:'Addrl1',
     Addrl2:'Addrl2',
     PIN:'PIN',

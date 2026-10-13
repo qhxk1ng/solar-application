@@ -212,6 +212,26 @@ foreach ($tables as $i => $info) {
     }
 }
 
+
+// Track Today's Min and Max Voltage & Frequency in inverter_data_now
+if (!empty($serial_number) && isset($data[0])) {
+    $vgrid_now = isset($data[0]['vgrid']) ? floatval($data[0]['vgrid']) : 0.0;
+    $freq_now  = isset($data[0]['freq'])  ? floatval($data[0]['freq'])  : (isset($data[0]['f']) ? floatval($data[0]['f']) : 0.0);
+    $today_str = date('Y-m-d');
+
+    $minMaxParts = ["telemetry_date = '$today_str'"];
+    if ($vgrid_now > 50) {
+        $minMaxParts[] = "vgrid_max = IF(telemetry_date != '$today_str' OR vgrid_max IS NULL OR vgrid_max = 0, $vgrid_now, GREATEST(vgrid_max, $vgrid_now))";
+        $minMaxParts[] = "vgrid_min = IF(telemetry_date != '$today_str' OR vgrid_min IS NULL OR vgrid_min = 0, $vgrid_now, LEAST(vgrid_min, $vgrid_now))";
+    }
+    if ($freq_now > 30) {
+        $minMaxParts[] = "freq_max = IF(telemetry_date != '$today_str' OR freq_max IS NULL OR freq_max = 0, $freq_now, GREATEST(freq_max, $freq_now))";
+        $minMaxParts[] = "freq_min = IF(telemetry_date != '$today_str' OR freq_min IS NULL OR freq_min = 0, $freq_now, LEAST(freq_min, $freq_now))";
+    }
+    $minMaxSql = "UPDATE inverter_data_now SET " . implode(", ", $minMaxParts) . " WHERE serial = '$serial_number'";
+    try { @$mysqli->query($minMaxSql); } catch (Throwable $e) {}
+}
+
 // BACKFILL: Restore NULL profile fields in inverter_data_now from users table
 if (!empty($serial_number)) {
     $backfill_sql = "SELECT phone, password, username, email FROM users WHERE serial = '$serial_number' LIMIT 1";
@@ -273,6 +293,23 @@ if (!empty($serial_number)) {
     $legacy_upd = [
         "P='$cust_p'", "Today='$cust_today'", "Va='$cust_vgrid'", "Ia='$cust_igrid'", "Vp='$cust_vpan'", "Ip='$cust_ipan'", "f='$cust_freq'", "Fault='$cust_fault'", "Date='$cust_date'", "Time='$cust_time'"
     ];
+
+    if (floatval($cust_vgrid) > 50) {
+        $legacy_cols[] = "`Va_max`";
+        $legacy_vals[] = "'$cust_vgrid'";
+        $legacy_upd[]  = "`Va_max`=IF(Date != '$cust_date' OR Va_max IS NULL OR Va_max = 0, '$cust_vgrid', GREATEST(Va_max, '$cust_vgrid'))";
+        $legacy_cols[] = "`Va_min`";
+        $legacy_vals[] = "'$cust_vgrid'";
+        $legacy_upd[]  = "`Va_min`=IF(Date != '$cust_date' OR Va_min IS NULL OR Va_min = 0, '$cust_vgrid', LEAST(Va_min, '$cust_vgrid'))";
+    }
+    if (floatval($cust_freq) > 30) {
+        $legacy_cols[] = "`f_max`";
+        $legacy_vals[] = "'$cust_freq'";
+        $legacy_upd[]  = "`f_max`=IF(Date != '$cust_date' OR f_max IS NULL OR f_max = 0, '$cust_freq', GREATEST(f_max, '$cust_freq'))";
+        $legacy_cols[] = "`f_min`";
+        $legacy_vals[] = "'$cust_freq'";
+        $legacy_upd[]  = "`f_min`=IF(Date != '$cust_date' OR f_min IS NULL OR f_min = 0, '$cust_freq', LEAST(f_min, '$cust_freq'))";
+    }
 
     foreach ($cuts as $ck => $cv) {
         $cvEsc = $mysqli->real_escape_string($cv);
