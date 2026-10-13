@@ -3,26 +3,51 @@ header('Content-Type: application/json');
 require_once __DIR__ . '/db_config.php';
 
 try {
-     = new PDO('mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4', DB_USER, DB_PASS);
+    $conn = getDbConnection();
     
     // 1. Show tables
-     = ->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN);
+    $tables = [];
+    $res = $conn->query('SHOW TABLES');
+    if ($res) {
+        while ($row = $res->fetch_row()) {
+            $tables[] = $row[0];
+        }
+    }
     
     // 2. Sample from inverter_data_now
-     = ->query('SELECT serial, model, power, vgrid, freq, echo, toinverter FROM inverter_data_now LIMIT 5')->fetchAll(PDO::FETCH_ASSOC);
+    $sampleNow = [];
+    $res = $conn->query('SELECT serial, model, power, vgrid, freq, echo, toinverter FROM inverter_data_now ORDER BY serial DESC LIMIT 5');
+    if ($res) {
+        while ($row = $res->fetch_assoc()) {
+            $sampleNow[] = $row;
+        }
+    }
     
     // 3. Columns of customer_data
-     = ->query('DESCRIBE customer_data')->fetchAll(PDO::FETCH_ASSOC);
+    $colsCust = [];
+    $res = $conn->query('DESCRIBE customer_data');
+    if ($res) {
+        while ($row = $res->fetch_assoc()) {
+            $colsCust[] = $row['Field'];
+        }
+    }
     
     // 4. Sample from customer_data
-     = ->query('SELECT * FROM customer_data LIMIT 3')->fetchAll(PDO::FETCH_ASSOC);
+    $sampleCust = [];
+    $res = $conn->query('SELECT Serial, Phone, Customer, mainshighcut, mainslowcut, fhighcut, flowcut, restartdelay, echo FROM customer_data ORDER BY Serial DESC LIMIT 5');
+    if ($res) {
+        while ($row = $res->fetch_assoc()) {
+            $sampleCust[] = $row;
+        }
+    }
     
     echo json_encode([
-        'tables' => ,
-        'sample_now' => ,
-        'cols_cust' => array_column(, 'Field'),
-        'sample_cust' => 
+        'tables' => $tables,
+        'cols_cust' => $colsCust,
+        'sample_now' => $sampleNow,
+        'sample_cust' => $sampleCust
     ], JSON_PRETTY_PRINT);
-} catch (Exception ) {
-    echo json_encode(['error' => ->getMessage()]);
+} catch (Throwable $e) {
+    http_response_code(200);
+    echo json_encode(['error' => $e->getMessage()]);
 }
