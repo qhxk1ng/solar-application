@@ -169,7 +169,7 @@ if (strpos($_SERVER['REQUEST_URI'] ?? '', '.php') !== false) {
 
 <main class="wrapper">
 
-    <a href="/privacy" class="home-link">← All Privacy Policies</a>
+    <a href="/privacy-policy" class="home-link">← All Privacy Policies</a>
 
     <div class="card toc">
         <h3>On this page</h3>

@@ -4,9 +4,11 @@ RewriteEngine On
 # Clean URL Rewrites for Privacy & Terms
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
-RewriteRule ^privacy-policy/?$ privacy_policy_index_cloud.php [L,QSA]
+RewriteRule ^privacy-policy/?$ privacy_policy.php [L,QSA]
+RewriteRule ^privacy/?$ privacy_policy.php [L,QSA]
+RewriteRule ^privacy_policy/?$ privacy_policy.php [L,QSA]
 RewriteRule ^privacy_policy_index_cloud/?$ privacy_policy_index_cloud.php [L,QSA]
-RewriteRule ^privacy/?$ privacy_policy_index_cloud.php [L,QSA]
+RewriteRule ^privacy-cloud/?$ privacy_policy_index_cloud.php [L,QSA]
 RewriteRule ^privacy-care/?$ privacy_policy_index_care.php [L,QSA]
 RewriteRule ^privacy_policy_index_care/?$ privacy_policy_index_care.php [L,QSA]
 RewriteRule ^terms/?$ terms_and_conditions.php [L,QSA]

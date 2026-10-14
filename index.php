@@ -17,13 +17,21 @@ $path = parse_url($request_uri, PHP_URL_PATH);
 $route = trim(strtolower($path ?? ''), '/');
 
 // Clean URLs for Privacy Policies
-if (in_array($route, ['privacy-policy', 'privacy_policy', 'privacy_policy_index_cloud', 'privacy', 'index-cloud-privacy'])) {
+// 1. Direct Index Cloud Privacy Policy
+if (in_array($route, ['privacy_policy_index_cloud', 'privacy-cloud', 'index-cloud-privacy'])) {
     require_once __DIR__ . '/privacy_policy_index_cloud.php';
     exit();
 }
 
-if (in_array($route, ['privacy-care', 'privacy_policy_index_care', 'index-care-privacy'])) {
+// 2. Direct Index Care Privacy Policy
+if (in_array($route, ['privacy-care', 'privacy_policy_index_care', 'index-care-privacy', 'privacy-policy-care'])) {
     require_once __DIR__ . '/privacy_policy_index_care.php';
+    exit();
+}
+
+// 3. Privacy Policy Hub (Shows both Index Cloud & Index Care)
+if (in_array($route, ['privacy', 'privacy-policy', 'privacy_policy', 'privacy-policies', 'all-policies'])) {
+    require_once __DIR__ . '/privacy_policy.php';
     exit();
 }
 

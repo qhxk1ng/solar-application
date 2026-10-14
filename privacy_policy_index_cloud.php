@@ -1,7 +1,7 @@
 <?php
 // Canonical 301 redirect if accessed directly with .php
 if (strpos($_SERVER['REQUEST_URI'] ?? '', '.php') !== false) {
-    header("Location: /privacy-policy", true, 301);
+    header("Location: /privacy_policy_index_cloud", true, 301);
     exit();
 }
 ?>
@@ -167,7 +167,7 @@ if (strpos($_SERVER['REQUEST_URI'] ?? '', '.php') !== false) {
         <span class="nav-brand-icon">☁️</span> Index Cloud
     </div>
     <div>
-        <a href="/privacy">All Policies</a>
+        <a href="/privacy-policy">All Policies</a>
         <a href="/terms">Terms</a>
     </div>
 </nav>

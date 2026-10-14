@@ -1,7 +1,7 @@
 <?php
 // Canonical 301 redirect if accessed directly with .php
 if (strpos($_SERVER['REQUEST_URI'] ?? '', '.php') !== false) {
-    header("Location: /privacy", true, 301);
+    header("Location: /privacy-policy", true, 301);
     exit();
 }
 ?>
@@ -203,7 +203,7 @@ if (strpos($_SERVER['REQUEST_URI'] ?? '', '.php') !== false) {
 
     <div class="cards">
 
-        <a href="/privacy-policy" class="card card-cloud">
+        <a href="/privacy_policy_index_cloud" class="card card-cloud">
             <div class="card-icon">☁️</div>
             <span class="card-tag">Solar Monitoring</span>
             <h2>Index Cloud</h2>
