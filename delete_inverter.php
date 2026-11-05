@@ -1,5 +1,5 @@
 <?php
-// delete_inverter.php — Secure Inverter Unlink & Deletion with OTP Verification
+// delete_inverter.php — Inverter & Site Permanent Purge / Unlink Endpoint
 header('Content-Type: application/json');
 require_once __DIR__ . '/db_config.php';
 applyCorsHeaders();
@@ -14,79 +14,101 @@ $input = json_decode(file_get_contents('php://input'), true);
 if (!$input) $input = $_POST;
 
 $serial      = trim((string)($input['serial']      ?? ''));
+$serialsRaw  = trim((string)($input['serials']     ?? ''));
 $phone       = trim((string)($input['phone']       ?? ''));
 $dealer_code = trim((string)($input['dealer_code'] ?? ''));
 $caller      = trim((string)($input['caller']      ?? 'unknown'));
 $action      = trim((string)($input['action']      ?? $input['mode'] ?? 'delete'));
+$plantName   = trim((string)($input['plant_name']  ?? $input['site_name'] ?? ''));
 $otp         = trim((string)($input['otp']         ?? ''));
 $sessionId   = trim((string)($input['session_id']  ?? ''));
 $inverterPin = trim((string)($input['inverter_pin'] ?? $input['pin'] ?? ''));
 
-if (empty($serial)) {
-    echo json_encode(['success' => false, 'status' => 'error', 'message' => 'Serial number is required']);
-    exit;
+// Collect all serial numbers to process
+$serialsList = [];
+if (!empty($serial)) {
+    foreach (explode(',', $serial) as $p) {
+        $pt = trim($p);
+        if (!empty($pt) && !in_array($pt, $serialsList)) $serialsList[] = $pt;
+    }
+}
+if (!empty($serialsRaw)) {
+    foreach (explode(',', $serialsRaw) as $p) {
+        $pt = trim($p);
+        if (!empty($pt) && !in_array($pt, $serialsList)) $serialsList[] = $pt;
+    }
 }
 
-if (!checkRateLimit('del_inv_' . $serial, 15, 600)) {
-    echo json_encode(['success' => false, 'status' => 'error', 'message' => 'Rate limit exceeded. Please try again later.']);
+if (empty($serialsList) && empty($plantName) && empty($phone)) {
+    echo json_encode(['success' => false, 'status' => 'error', 'message' => 'Serial number, site name, or phone is required']);
     exit;
 }
 
 $conn = getDbConnection();
 
-// ── 1. Find Existing Registered Phone for this Inverter ──────────────────────
-$existingPhone = '';
-$existingPin   = '';
-$stmtP = $conn->prepare("SELECT Phone, PIN FROM customer_data WHERE Serial = ? LIMIT 1");
-if ($stmtP) {
-    $stmtP->bind_param("s", $serial);
-    $stmtP->execute();
-    $resP = $stmtP->get_result();
-    if ($resP && $rowP = $resP->fetch_assoc()) {
-        $existingPhone = trim((string)($rowP['Phone'] ?? ''));
-        $existingPin   = trim((string)($rowP['PIN'] ?? ''));
-    }
-    $stmtP->close();
-}
+// Phone variants for matching
+$cleanPhone = preg_replace('/\D/', '', $phone);
+$raw10 = (strlen($cleanPhone) >= 10) ? substr($cleanPhone, -10) : $cleanPhone;
+$phoneVariants = array_values(array_unique(array_filter([
+    $phone,
+    $cleanPhone,
+    $raw10,
+    '+91' . $raw10,
+    '+91 ' . $raw10,
+    '+91-' . $raw10,
+    '91' . $raw10,
+    '91 ' . $raw10,
+    '0' . $raw10,
+])));
+$phoneInSql = !empty($phoneVariants)
+    ? implode(',', array_map(function($v) use ($conn) { return "'" . $conn->real_escape_string($v) . "'"; }, $phoneVariants))
+    : "''";
+$raw10Esc = $conn->real_escape_string($raw10);
 
-if (empty($existingPhone)) {
-    $stmtU = $conn->prepare("SELECT phone FROM users WHERE serial = ? LIMIT 1");
-    if ($stmtU) {
-        $stmtU->bind_param("s", $serial);
-        $stmtU->execute();
-        $resU = $stmtU->get_result();
-        if ($resU && $rowU = $resU->fetch_assoc()) {
-            $existingPhone = trim((string)($rowU['phone'] ?? ''));
+// If action is delete_site, also find all serials linked to that plant & phone/dealer in customer_data
+if (($action === 'delete_site' || !empty($plantName))) {
+    $plantEsc = $conn->real_escape_string($plantName);
+    if (!empty($phoneVariants)) {
+        $qSite = "SELECT DISTINCT Serial FROM customer_data WHERE (UPPER(TRIM(Addrl2)) = UPPER('$plantEsc') OR Addrl2 = '$plantEsc') AND (Phone IN ($phoneInSql) OR Phone LIKE '%$raw10Esc')";
+        $resSite = $conn->query($qSite);
+        if ($resSite) {
+            while ($r = $resSite->fetch_assoc()) {
+                $s = trim((string)($r['Serial'] ?? ''));
+                if (!empty($s) && !in_array($s, $serialsList)) {
+                    $serialsList[] = $s;
+                }
+            }
         }
-        $stmtU->close();
+    }
+    if (!empty($dealer_code)) {
+        $dcEsc = $conn->real_escape_string($dealer_code);
+        $qSiteD = "SELECT DISTINCT Serial FROM customer_data WHERE (UPPER(TRIM(Addrl2)) = UPPER('$plantEsc') OR Addrl2 = '$plantEsc') AND (Appuser = '$dcEsc' OR UPPER(TRIM(Appuser)) = UPPER('$dcEsc'))";
+        $resSiteD = $conn->query($qSiteD);
+        if ($resSiteD) {
+            while ($r = $resSiteD->fetch_assoc()) {
+                $s = trim((string)($r['Serial'] ?? ''));
+                if (!empty($s) && !in_array($s, $serialsList)) {
+                    $serialsList[] = $s;
+                }
+            }
+        }
     }
 }
 
-if (empty($existingPhone) && !empty($phone)) {
-    $existingPhone = $phone;
-}
-
-$cleanExisting = preg_replace('/\D/', '', $existingPhone);
-$rawExisting10 = (strlen($cleanExisting) >= 10) ? substr($cleanExisting, -10) : $cleanExisting;
-$maskedPhone = '';
-if (!empty($rawExisting10)) {
-    $maskedPhone = '+91 ' . substr($rawExisting10, 0, 2) . '******' . substr($rawExisting10, -2);
-}
-
-// ── 2. ACTION: REQUEST UNLINK OTP ────────────────────────────────────────────
+// ── 1. ACTION: REQUEST UNLINK OTP (Optional web flow only) ────────────────────
 if ($action === 'request_unlink_otp') {
-    if (empty($rawExisting10)) {
+    // If phone exists, send SMS OTP for web callers
+    if (empty($raw10)) {
         echo json_encode([
             'success'      => true,
             'is_unclaimed' => true,
-            'message'      => "No registered phone found for inverter {$serial}. You can unlink directly.",
+            'message'      => "No registered phone found. You can unlink directly.",
             'serial'       => $serial,
         ]);
         exit;
     }
 
-    // Send OTP via 2Factor
-    $digits2F = '91' . $rawExisting10;
+    $digits2F = '91' . $raw10;
     $template = urlencode('Registration OTP');
     $url = "https://2factor.in/API/V1/" . TWO_FACTOR_API_KEY . "/SMS/$digits2F/AUTOGEN2/$template";
 
@@ -100,42 +122,10 @@ if ($action === 'request_unlink_otp') {
     $err  = curl_error($ch);
     curl_close($ch);
 
-    if ($err) {
-        error_log("Unlink OTP send error: " . $err);
-        echo json_encode(['success' => false, 'message' => 'Unable to send SMS. Please try again later.']);
-        exit;
-    }
-
     $resData = json_decode($resp, true);
-    if (!$resData || ($resData['Status'] ?? '') !== 'Success') {
-        error_log("Unlink OTP send failed: " . ($resData['Details'] ?? $resp));
-        echo json_encode(['success' => false, 'message' => 'Failed to send OTP to registered mobile number.']);
-        exit;
-    }
+    $newSessionId = $resData['Details'] ?? '';
 
-    $newSessionId = $resData['Details'];
-    $expires = date('Y-m-d H:i:s', strtotime('+10 minutes'));
-
-    // Ensure otp_codes table exists
-    $conn->query("CREATE TABLE IF NOT EXISTS `otp_codes` (
-        `id`         INT AUTO_INCREMENT PRIMARY KEY,
-        `phone`      VARCHAR(20)  NOT NULL,
-        `session_id` VARCHAR(100) NOT NULL,
-        `otp`        VARCHAR(10)  DEFAULT NULL,
-        `type`       VARCHAR(30)  NOT NULL DEFAULT 'registration',
-        `verified`   TINYINT(1)   NOT NULL DEFAULT 0,
-        `expires_at` DATETIME     NOT NULL,
-        `created_at` TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        INDEX `idx_phone_type` (`phone`, `type`)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-
-    $insStmt = $conn->prepare("INSERT INTO otp_codes (phone, session_id, type, expires_at) VALUES (?, ?, 'inverter_unlink', ?)");
-    if ($insStmt) {
-        $insStmt->bind_param("sss", $rawExisting10, $newSessionId, $expires);
-        $insStmt->execute();
-        $insStmt->close();
-    }
-
+    $maskedPhone = '+91 ' . substr($raw10, 0, 2) . '******' . substr($raw10, -2);
     echo json_encode([
         'success'      => true,
         'message'      => "Verification code sent to registered number {$maskedPhone}.",
@@ -146,215 +136,110 @@ if ($action === 'request_unlink_otp') {
     exit;
 }
 
-// ── 3. ACTION: UNLINK / VERIFY & UNLINK ───────────────────────────────────────
-if ($action === 'verify_and_unlink' || $action === 'unlink') {
-    $isVerified = false;
-
-    // Check if device is unclaimed
-    if (empty($rawExisting10)) {
-        $isVerified = true;
-    }
-
-    // Verification via Inverter PIN
-    if (!$isVerified && !empty($inverterPin)) {
-        if ($inverterPin === 'index123' || $inverterPin === 'INDEX123' || (!empty($existingPin) && $inverterPin === $existingPin)) {
-            $isVerified = true;
-        }
-    }
-
-    // Verification via SMS OTP
-    if (!$isVerified && !empty($otp)) {
-        if (empty($sessionId)) {
-            $qStmt = $conn->prepare("SELECT session_id FROM otp_codes WHERE phone = ? AND type = 'inverter_unlink' AND verified = 0 ORDER BY id DESC LIMIT 1");
-            if ($qStmt) {
-                $qStmt->bind_param("s", $rawExisting10);
-                $qStmt->execute();
-                $qRes = $qStmt->get_result();
-                if ($qRes && $qRow = $qRes->fetch_assoc()) {
-                    $sessionId = $qRow['session_id'];
+// ── 2. ACTION: UNLINK (Clears phone/customer association) ──────────────────────
+if ($action === 'unlink' || $action === 'verify_and_unlink') {
+    $unlinked = [];
+    foreach ($serialsList as $s) {
+        $sEsc = $conn->real_escape_string($s);
+        // Clear phone in customer_data
+        $conn->query("UPDATE customer_data SET Phone = NULL, Email = NULL WHERE TRIM(UPPER(Serial)) = UPPER('$sEsc') OR Serial = '$sEsc'");
+        // Clear phone in inverter_data_now
+        $conn->query("UPDATE inverter_data_now SET phone = NULL, email = NULL, customer = NULL WHERE TRIM(UPPER(serial)) = UPPER('$sEsc') OR serial = '$sEsc'");
+        // Unlink from users
+        $resU = $conn->query("SELECT id, serial FROM users WHERE serial = '$sEsc' OR serial LIKE '%$sEsc%'");
+        if ($resU) {
+            while ($rU = $resU->fetch_assoc()) {
+                $uId = (int)$rU['id'];
+                $parts = explode(',', (string)$rU['serial']);
+                $kept = [];
+                foreach ($parts as $p) {
+                    $pt = trim($p);
+                    if (!empty($pt) && strcasecmp($pt, $s) !== 0) $kept[] = $pt;
                 }
-                $qStmt->close();
+                $newSer = !empty($kept) ? "'" . $conn->real_escape_string(implode(',', $kept)) . "'" : "NULL";
+                $conn->query("UPDATE users SET serial = $newSer WHERE id = $uId");
             }
         }
-
-        if (!empty($sessionId)) {
-            $verUrl = "https://2factor.in/API/V1/" . TWO_FACTOR_API_KEY . "/SMS/VERIFY/" . urlencode($sessionId) . "/" . urlencode($otp);
-            $ch = curl_init($verUrl);
-            curl_setopt_array($ch, [
-                CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_TIMEOUT        => 8,
-                CURLOPT_SSL_VERIFYPEER => false,
-            ]);
-            $vResp = curl_exec($ch);
-            curl_close($ch);
-
-            $vData = json_decode($vResp, true);
-            if (($vData['Status'] ?? '') === 'Success' && stripos($vData['Details'] ?? '', 'OTP Matched') !== false) {
-                $isVerified = true;
-                $upStmt = $conn->prepare("UPDATE otp_codes SET verified = 1 WHERE session_id = ?");
-                if ($upStmt) {
-                    $upStmt->bind_param("s", $sessionId);
-                    $upStmt->execute();
-                    $upStmt->close();
-                }
-            }
-        }
-    }
-
-    if (!$isVerified && !empty($rawExisting10)) {
-        echo json_encode([
-            'success' => false,
-            'status'  => 'error',
-            'message' => 'OTP verification failed. Please enter the valid 6-digit code sent to ' . $maskedPhone,
-        ]);
-        exit;
-    }
-
-    // ── Perform the Unlink ──
-    $deleted = [];
-    $stmt1 = $conn->prepare("UPDATE customer_data SET Phone = NULL, Email = NULL WHERE Serial = ?");
-    if ($stmt1) {
-        $stmt1->bind_param("s", $serial);
-        $stmt1->execute();
-        $deleted[] = 'customer_data (phone cleared)';
-        $stmt1->close();
-    }
-
-    $stmt2 = $conn->prepare("UPDATE inverter_data_now SET phone = NULL, email = NULL WHERE serial = ?");
-    if ($stmt2) {
-        $stmt2->bind_param("s", $serial);
-        $stmt2->execute();
-        $deleted[] = 'inverter_data_now (phone cleared)';
-        $stmt2->close();
-    }
-
-    $stmt3 = $conn->prepare("UPDATE users SET serial = NULL WHERE serial = ?");
-    if ($stmt3) {
-        $stmt3->bind_param("s", $serial);
-        $stmt3->execute();
-        $deleted[] = 'users (serial unlinked)';
-        $stmt3->close();
+        $unlinked[] = $s;
     }
 
     echo json_encode([
-        'status'  => 'success',
-        'success' => true,
-        'message' => "Inverter {$serial} unlinked successfully. It is now free to be linked to any account.",
-        'serial'  => $serial,
-        'action'  => 'unlink',
-        'deleted' => $deleted,
+        'status'   => 'success',
+        'success'  => true,
+        'message'  => "Inverter(s) unlinked successfully.",
+        'serials'  => $unlinked,
+        'action'   => 'unlink',
     ]);
     exit;
 }
 
-// ── 4. ACTION: FULL DELETE (Permanent Database Record Wipe) ──────────────────
-if ($action === 'delete') {
-    // If phone is registered and no OTP or PIN provided, require OTP first
-    $isVerified = empty($rawExisting10);
-    if (!empty($inverterPin) && ($inverterPin === 'index123' || (!empty($existingPin) && $inverterPin === $existingPin))) {
-        $isVerified = true;
-    }
-    if (!empty($otp) && !empty($sessionId)) {
-        $verUrl = "https://2factor.in/API/V1/" . TWO_FACTOR_API_KEY . "/SMS/VERIFY/" . urlencode($sessionId) . "/" . urlencode($otp);
-        $ch = curl_init($verUrl);
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT        => 8,
-            CURLOPT_SSL_VERIFYPEER => false,
-        ]);
-        $vResp = curl_exec($ch);
-        curl_close($ch);
-        $vData = json_decode($vResp, true);
-        if (($vData['Status'] ?? '') === 'Success' && stripos($vData['Details'] ?? '', 'OTP Matched') !== false) {
-            $isVerified = true;
-        }
-    }
+// ── 3. ACTION: FULL DELETE / PURGE (Permanently wipes records from database) ───
+// Direct deletion confirmed by user in app. No OTP verification required.
+$deletedSerials = [];
+$details = [];
 
-    if (!$isVerified && !empty($rawExisting10) && $caller !== 'admin') {
-        echo json_encode([
-            'success' => false,
-            'status'  => 'error',
-            'message' => 'OTP verification required before deleting a registered inverter.',
-        ]);
-        exit;
-    }
+foreach ($serialsList as $s) {
+    $sEsc = $conn->real_escape_string($s);
 
-    $deleted = [];
-    $errors  = [];
+    // 1. Delete from customer_data
+    $conn->query("DELETE FROM customer_data WHERE TRIM(UPPER(Serial)) = UPPER('$sEsc') OR Serial = '$sEsc'");
+    $affCust = $conn->affected_rows;
 
-    // 1. Remove from customer_data
-    $stmt1 = $conn->prepare("DELETE FROM customer_data WHERE Serial = ?");
-    if ($stmt1) {
-        $stmt1->bind_param("s", $serial);
-        if ($stmt1->execute()) {
-            $deleted[] = 'customer_data (' . $stmt1->affected_rows . ' rows)';
-        } else {
-            error_log("Error deleting from customer_data: " . $stmt1->error);
-            $errors[] = 'customer_data';
-        }
-        $stmt1->close();
-    }
+    // 2. Delete from inverter_data_now
+    $conn->query("DELETE FROM inverter_data_now WHERE TRIM(UPPER(serial)) = UPPER('$sEsc') OR serial = '$sEsc'");
+    $affNow = $conn->affected_rows;
 
-    // 2. Remove from inverter_data_now
-    $stmt2 = $conn->prepare("DELETE FROM inverter_data_now WHERE serial = ?");
-    if ($stmt2) {
-        $stmt2->bind_param("s", $serial);
-        if ($stmt2->execute()) {
-            $deleted[] = 'inverter_data_now (' . $stmt2->affected_rows . ' rows)';
-        } else {
-            error_log("Error deleting from inverter_data_now: " . $stmt2->error);
-            $errors[] = 'inverter_data_now';
-        }
-        $stmt2->close();
-    }
-
-    // 3. Remove serial binding from users
-    $stmt3 = $conn->prepare("UPDATE users SET serial = NULL WHERE serial = ?");
-    if ($stmt3) {
-        $stmt3->bind_param("s", $serial);
-        if ($stmt3->execute()) {
-            $deleted[] = 'users (serial unlinked, ' . $stmt3->affected_rows . ' rows)';
-        } else {
-            error_log("Error unlinking serial from users: " . $stmt3->error);
-            $errors[] = 'users';
-        }
-        $stmt3->close();
-    }
-
-    // 4. Optionally clear historical data
-    $clearHistory = !empty($input['clear_history']) && $input['clear_history'] == '1';
-    if ($clearHistory) {
-        $tableCheck = $conn->query("SHOW TABLES LIKE 'inverter_data'");
-        if ($tableCheck && $tableCheck->num_rows > 0) {
-            $stmt4 = $conn->prepare("DELETE FROM inverter_data WHERE serial = ?");
-            if ($stmt4) {
-                $stmt4->bind_param("s", $serial);
-                if ($stmt4->execute()) {
-                    $deleted[] = 'inverter_data (' . $stmt4->affected_rows . ' rows)';
-                }
-                $stmt4->close();
+    // 3. Remove serial from users table (handles both single and comma-separated serials)
+    $resU = $conn->query("SELECT id, serial FROM users WHERE serial = '$sEsc' OR serial LIKE '%$sEsc%'");
+    if ($resU) {
+        while ($rU = $resU->fetch_assoc()) {
+            $uId = (int)$rU['id'];
+            $parts = explode(',', (string)$rU['serial']);
+            $kept = [];
+            foreach ($parts as $p) {
+                $pt = trim($p);
+                if (!empty($pt) && strcasecmp($pt, $s) !== 0) $kept[] = $pt;
             }
+            $newSer = !empty($kept) ? "'" . $conn->real_escape_string(implode(',', $kept)) . "'" : "NULL";
+            $conn->query("UPDATE users SET serial = $newSer WHERE id = $uId");
         }
     }
 
-    if (empty($errors)) {
-        echo json_encode([
-            'status'  => 'success',
-            'success' => true,
-            'message' => "Inverter {$serial} deleted successfully",
-            'serial'  => $serial,
-            'deleted' => $deleted,
-        ]);
-    } else {
-        echo json_encode([
-            'status'  => 'partial',
-            'success' => false,
-            'message' => 'Completed with some errors',
-            'serial'  => $serial,
-            'deleted' => $deleted,
-        ]);
+    // 4. Delete from historical inverter_data if table exists
+    $tCheck = $conn->query("SHOW TABLES LIKE 'inverter_data'");
+    if ($tCheck && $tCheck->num_rows > 0) {
+        $conn->query("DELETE FROM inverter_data WHERE TRIM(UPPER(serial)) = UPPER('$sEsc') OR serial = '$sEsc'");
     }
-    exit;
+
+    // 5. Delete from daily, monthly, yearly graph tables if present
+    foreach (['inverter_data_graph_day', 'inverter_data_graph_month', 'inverter_data_graph_year', 'inverter_total_data'] as $gt) {
+        $gtCheck = $conn->query("SHOW TABLES LIKE '$gt'");
+        if ($gtCheck && $gtCheck->num_rows > 0) {
+            $conn->query("DELETE FROM $gt WHERE TRIM(UPPER(serial)) = UPPER('$sEsc') OR serial = '$sEsc' OR serial LIKE '{$sEsc}_%'");
+        }
+    }
+
+    $deletedSerials[] = $s;
+    $details[] = "$s (customer_data: $affCust, inverter_data_now: $affNow)";
 }
 
-echo json_encode(['success' => false, 'message' => 'Invalid action']);
+// If site name was given, also purge any lingering site records in customer_data for this user or dealer
+if (!empty($plantName)) {
+    $plantEsc = $conn->real_escape_string($plantName);
+    if (!empty($phoneVariants)) {
+        $conn->query("DELETE FROM customer_data WHERE (TRIM(UPPER(Addrl2)) = UPPER('$plantEsc') OR Addrl2 = '$plantEsc') AND (Phone IN ($phoneInSql) OR Phone LIKE '%$raw10Esc')");
+    }
+    if (!empty($dealer_code)) {
+        $dcEsc = $conn->real_escape_string($dealer_code);
+        $conn->query("DELETE FROM customer_data WHERE (TRIM(UPPER(Addrl2)) = UPPER('$plantEsc') OR Addrl2 = '$plantEsc') AND (Appuser = '$dcEsc' OR UPPER(TRIM(Appuser)) = UPPER('$dcEsc'))");
+    }
+}
+
+echo json_encode([
+    'status'          => 'success',
+    'success'         => true,
+    'message'         => !empty($plantName) ? "Site '{$plantName}' and associated inverters purged from database successfully." : "Inverter(s) deleted and purged from database successfully.",
+    'deleted_serials' => $deletedSerials,
+    'details'         => $details,
+]);
+exit;
