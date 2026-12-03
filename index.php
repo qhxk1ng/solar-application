@@ -48,5 +48,15 @@ if (in_array($route, ['delete-account', 'account-deletion', 'account_deletion'])
     exit();
 }
 
-header("Location: login_new.php");
+// Clean URLs for Login
+if ($route === 'login') {
+    require_once __DIR__ . '/login.php';
+    exit();
+}
+if (in_array($route, ['login_new', 'login_new.php'], true)) {
+    header("Location: /login", true, 301);
+    exit();
+}
+
+header("Location: /login");
 exit();

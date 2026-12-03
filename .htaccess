@@ -1,9 +1,13 @@
 # Enable Rewrite Engine
 RewriteEngine On
 
-# Clean URL Rewrites for Privacy & Terms
+# Redirect legacy login_new URLs to canonical /login
+RewriteRule ^login_new(?:\.php)?/?$ /login [R=301,L]
+
+# Clean URL Rewrites for Login, Privacy & Terms
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^login/?$ login.php [L,QSA]
 RewriteRule ^privacy-policy/?$ privacy_policy.php [L,QSA]
 RewriteRule ^privacy/?$ privacy_policy.php [L,QSA]
 RewriteRule ^privacy_policy/?$ privacy_policy.php [L,QSA]
