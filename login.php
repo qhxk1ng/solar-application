@@ -1001,21 +1001,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             color: var(--text-muted);
         }
 
-        .legal-copy a,
-        .signup-copy a {
+        .legal-copy a {
             color: var(--brand-indigo);
             font-weight: 600;
             text-decoration: none;
         }
 
-        .legal-copy a:hover,
-        .signup-copy a:hover {
+        .legal-copy a:hover {
             text-decoration: underline;
-        }
-
-        .signup-copy {
-            font-size: 0.875rem;
-            color: var(--text-secondary);
         }
 
         .utility-links {
@@ -1362,9 +1355,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 <footer class="auth-footer">
                     <p class="legal-copy">
                         By signing in, you agree to our <a href="/terms">Terms of Service</a> and <a href="/privacy-policy">Privacy Policy</a>.
-                    </p>
-                    <p class="signup-copy">
-                        New to Index Solar? <a href="/register.php">Create an account</a>
                     </p>
                     <div class="utility-links">
                         <a href="/delete-account">Delete account</a>
