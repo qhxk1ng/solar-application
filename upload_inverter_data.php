@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/inverter_param_config.php';
 // Set timezone
 date_default_timezone_set('Asia/Kolkata');
 
@@ -334,6 +335,25 @@ if (!empty($serial_number)) {
     } catch (Throwable $e) {
         error_log("Legacy sync error: " . $e->getMessage());
     }
+
+    // Record time-series snapshot (power in W -> kW) & any active EEPROM parameter report
+    recordInverterTelemetryHistory(
+        $mysqli,
+        $serial_number,
+        isset($data[0]['power']) && is_numeric($data[0]['power']) ? floatval($data[0]['power']) / 1000.0 : null,
+        isset($data[0]['today']) && is_numeric($data[0]['today']) ? floatval($data[0]['today']) : null,
+        isset($data[0]['vgrid']) && is_numeric($data[0]['vgrid']) ? floatval($data[0]['vgrid']) : null,
+        isset($data[0]['igrid']) && is_numeric($data[0]['igrid']) ? floatval($data[0]['igrid']) : null,
+        isset($data[0]['vpanel']) && is_numeric($data[0]['vpanel']) ? floatval($data[0]['vpanel']) : null,
+        isset($data[0]['ipanel']) && is_numeric($data[0]['ipanel']) ? floatval($data[0]['ipanel']) : null,
+        (isset($data[0]['freq']) && is_numeric($data[0]['freq'])) ? floatval($data[0]['freq']) : (isset($data[0]['f']) && is_numeric($data[0]['f']) ? floatval($data[0]['f']) : null),
+        (isset($data[0]['temp']) && is_numeric($data[0]['temp'])) ? floatval($data[0]['temp']) : (isset($data[0]['t']) && is_numeric($data[0]['t']) ? floatval($data[0]['t']) : null)
+    );
+
+    $paramReport = extractMicrocontrollerParamReport($data[0], '');
+    if (!empty($paramReport['params'])) {
+        processMicrocontrollerParamReport($mysqli, $serial_number, $paramReport['params'], $paramReport['cmd_id']);
+    }
 }
 
 // Microcontroller expected output response
@@ -344,17 +364,22 @@ $c_time = date('H:i:s');
 echo '<p>SDate=' . $c_date . '</p>';
 echo '<p>STime=' . $c_time . '</p>';
 
-// Echo `toinverter` commands if pending
+// Echo structured param command first, else legacy `toinverter` commands if pending
 if (!empty($serial_number)) {
-    $query = "SELECT toinverter FROM inverter_data_now WHERE serial = '$serial_number' LIMIT 1";
-    $result = $mysqli->query($query);
+    $paramCmd = popNextQueuedParamCommand($mysqli, $serial_number);
+    if ($paramCmd !== '') {
+        echo $paramCmd;
+    } else {
+        $query = "SELECT toinverter FROM inverter_data_now WHERE serial = '$serial_number' LIMIT 1";
+        $result = $mysqli->query($query);
 
-    if ($result && $row = $result->fetch_assoc()) {
-        $toinverter = trim($row['toinverter'] ?? '');
-        if ($toinverter !== '') {
-            echo $toinverter;
-            $clear_sql = "UPDATE inverter_data_now SET toinverter = '' WHERE serial = '$serial_number'";
-            $mysqli->query($clear_sql);
+        if ($result && $row = $result->fetch_assoc()) {
+            $toinverter = trim($row['toinverter'] ?? '');
+            if ($toinverter !== '') {
+                echo $toinverter;
+                $clear_sql = "UPDATE inverter_data_now SET toinverter = '' WHERE serial = '$serial_number'";
+                $mysqli->query($clear_sql);
+            }
         }
     }
 }

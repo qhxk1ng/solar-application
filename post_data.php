@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/db_config.php';
+require_once __DIR__ . '/inverter_param_config.php';
 
 $conn = getDbConnection();
 
@@ -435,18 +436,40 @@ if (isset($dataArray['Serial'])) {
             last_update = NOW()
     ";
     $conn->query($sqlNowSync);
+
+    // Record time-series snapshot (power in W -> kW) & any microcontroller parameter reply
+    recordInverterTelemetryHistory(
+        $conn,
+        $serial,
+        isset($dataArray['P']) && is_numeric($dataArray['P']) ? floatval($dataArray['P']) / 1000.0 : null,
+        isset($dataArray['Today']) && is_numeric($dataArray['Today']) ? floatval($dataArray['Today']) : null,
+        isset($dataArray['Va']) && is_numeric($dataArray['Va']) ? floatval($dataArray['Va']) : null,
+        isset($dataArray['Ia']) && is_numeric($dataArray['Ia']) ? floatval($dataArray['Ia']) : null,
+        isset($dataArray['Vp']) && is_numeric($dataArray['Vp']) ? floatval($dataArray['Vp']) : null,
+        isset($dataArray['Ip']) && is_numeric($dataArray['Ip']) ? floatval($dataArray['Ip']) : null,
+        isset($dataArray['f']) && is_numeric($dataArray['f']) ? floatval($dataArray['f']) : null,
+        isset($dataArray['T']) && is_numeric($dataArray['T']) ? floatval($dataArray['T']) : null
+    );
+
+    $paramReport = extractMicrocontrollerParamReport($dataArray, '');
+    if (!empty($paramReport['params'])) {
+        processMicrocontrollerParamReport($conn, $serial, $paramReport['params'], $paramReport['cmd_id']);
+    }
 }
 
 // =================== Echo web instructions if available ===================
 if (!empty($serial)) {
-    $toSend = '';
-    $checkEcho = "SELECT echo FROM customer_data WHERE Serial = '$serial' AND echo IS NOT NULL AND echo != ''";
-    $res = $conn->query($checkEcho);
+    $toSend = popNextQueuedParamCommand($conn, $serial);
 
-    if ($res && $res->num_rows > 0) {
-        $row = $res->fetch_assoc();
-        $toSend = $row['echo'];
-        $conn->query("UPDATE customer_data SET echo = NULL WHERE Serial = '$serial'");
+    if (empty($toSend)) {
+        $checkEcho = "SELECT echo FROM customer_data WHERE Serial = '$serial' AND echo IS NOT NULL AND echo != ''";
+        $res = $conn->query($checkEcho);
+
+        if ($res && $res->num_rows > 0) {
+            $row = $res->fetch_assoc();
+            $toSend = $row['echo'];
+            $conn->query("UPDATE customer_data SET echo = NULL WHERE Serial = '$serial'");
+        }
     }
 
     if (empty($toSend)) {
