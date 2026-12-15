@@ -129,23 +129,72 @@ if ($action === 'read') {
     // Expire stale pending commands
     @$conn->query("UPDATE `inverter_param_commands` SET `status` = 'timeout' WHERE `serial` = '$sEsc' AND `status` IN ('queued', 'dispatched') AND `expires_at` < NOW()");
 
-    $dealerEsc = $conn->real_escape_string($dealerId);
-    $sql = "INSERT INTO `inverter_param_commands` (`serial`, `command_type`, `status`, `dealer_user_id`, `expires_at`)
-            VALUES ('$sEsc', 'READ', 'queued', '$dealerEsc', DATE_ADD(NOW(), INTERVAL 30 SECOND))";
-    if (!$conn->query($sql)) {
-        http_response_code(500);
-        echo json_encode(['status' => 'error', 'message' => 'Failed to queue read command']);
+    $state = readStoredState($conn, $serial);
+    $statePayload = $state ? [
+        'ovp' => $state['ovp'],
+        'uvp' => $state['uvp'],
+        'fh'  => $state['fh'],
+        'fl'  => $state['fl'],
+    ] : null;
+
+    // Fast offline check so UI does not stall 30s waiting on an offline microcontroller
+    $ageSec = null;
+    $devRes = @$conn->query("SELECT TIMESTAMPDIFF(SECOND, `last_update`, NOW()) AS `age_sec` FROM `inverter_data_now` WHERE `serial` = '$sEsc' LIMIT 1");
+    if ($devRes && $devRes->num_rows > 0) {
+        $devRow = $devRes->fetch_assoc();
+        if ($devRow['age_sec'] !== null) {
+            $ageSec = intval($devRow['age_sec']);
+        }
+    }
+    $isOffline = ($ageSec === null || $ageSec > 600);
+    if ($isOffline) {
+        echo json_encode([
+            'status'              => 'offline',
+            'serial'              => $serial,
+            'device_online'       => false,
+            'last_update_age_sec' => $ageSec,
+            'params'              => $statePayload,
+            'last_read_at'        => $state['last_read_at'] ?? null,
+            'last_read_ms'        => $state['last_read_ms'] ?? null,
+            'message'             => 'Inverter not responding',
+            'config'              => buildConfigResponse(),
+        ]);
         $conn->close();
         exit;
     }
-    $cmdId = intval($conn->insert_id);
+
+    // Reuse an existing fresh queued READ command (< 10s old) to avoid duplicate queue spam
+    $cmdId = 0;
+    $reuseRes = @$conn->query("SELECT `id` FROM `inverter_param_commands`
+                               WHERE `serial` = '$sEsc' AND `command_type` = 'READ' AND `status` = 'queued'
+                                 AND `created_at` >= DATE_SUB(NOW(), INTERVAL 10 SECOND)
+                               ORDER BY `id` DESC LIMIT 1");
+    if ($reuseRes && $reuseRes->num_rows > 0) {
+        $cmdId = intval($reuseRes->fetch_assoc()['id']);
+    } else {
+        $dealerEsc = $conn->real_escape_string($dealerId);
+        $sql = "INSERT INTO `inverter_param_commands` (`serial`, `command_type`, `status`, `dealer_user_id`, `expires_at`)
+                VALUES ('$sEsc', 'READ', 'queued', '$dealerEsc', DATE_ADD(NOW(), INTERVAL 30 SECOND))";
+        if (!$conn->query($sql)) {
+            http_response_code(500);
+            echo json_encode(['status' => 'error', 'message' => 'Failed to queue read command']);
+            $conn->close();
+            exit;
+        }
+        $cmdId = intval($conn->insert_id);
+    }
 
     echo json_encode([
-        'status'         => 'queued',
-        'command_id'     => $cmdId,
-        'serial'         => $serial,
-        'expires_in_sec' => 30,
-        'config'         => buildConfigResponse(),
+        'status'              => 'queued',
+        'command_id'          => $cmdId,
+        'serial'              => $serial,
+        'device_online'       => true,
+        'last_update_age_sec' => $ageSec,
+        'params'              => $statePayload,
+        'last_read_at'        => $state['last_read_at'] ?? null,
+        'last_read_ms'        => $state['last_read_ms'] ?? null,
+        'expires_in_sec'      => 30,
+        'config'              => buildConfigResponse(),
     ]);
     $conn->close();
     exit;
