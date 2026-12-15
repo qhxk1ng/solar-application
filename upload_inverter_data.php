@@ -169,6 +169,23 @@ foreach ($tables as $i => $info) {
         die(json_encode(["status" => "error", "message" => "Missing primary key '{$keyName}' in set $i"]));
     }
 
+    // Fetch real columns for target table so optional metadata (e.g. kind==9) never breaks INSERT
+    static $tableColsCache = [];
+    $tblName = $info["table"];
+    if (!isset($tableColsCache[$tblName])) {
+        $colsMap = [];
+        $colRes = @$mysqli->query("SHOW COLUMNS FROM `$tblName`");
+        if ($colRes) {
+            while ($cr = $colRes->fetch_assoc()) {
+                if (!empty($cr['Field'])) {
+                    $colsMap[strtolower($cr['Field'])] = $cr['Field'];
+                }
+            }
+        }
+        $tableColsCache[$tblName] = $colsMap;
+    }
+    $validCols = $tableColsCache[$tblName];
+
     $columns = [];
     $values = [];
     $updates = [];
@@ -186,18 +203,26 @@ foreach ($tables as $i => $info) {
         if (in_array($keyLower, $disallowedFromMicrocontroller)) {
             continue;
         }
+        if (!empty($validCols) && !isset($validCols[$keyLower])) {
+            continue;
+        }
 
-        $safe_key = $mysqli->real_escape_string($key);
+        $actualCol = !empty($validCols) ? $validCols[$keyLower] : $key;
+        $safe_key = $mysqli->real_escape_string($actualCol);
         $safe_val = $mysqli->real_escape_string((string)$value);
         $columns[] = "`$safe_key`";
         $values[] = "'$safe_val'";
-        if ($key !== $keyName) {
+        if (strcasecmp($actualCol, $keyName) !== 0) {
             $updates[] = "`$safe_key`='$safe_val'";
         }
     }
 
     if ($info["table"] === "inverter_data_now") {
         $updates[] = "`last_update`=NOW()";
+    }
+    if (empty($updates)) {
+        $safeKeyName = $mysqli->real_escape_string($keyName);
+        $updates[] = "`$safeKeyName`=`$safeKeyName`";
     }
 
     $sql = "INSERT INTO `{$info["table"]}` (" . implode(", ", $columns) . ") 

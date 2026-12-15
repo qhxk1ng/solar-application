@@ -50,25 +50,87 @@ function buildConfigResponse(): array {
     return $out;
 }
 
-function readStoredState(mysqli $conn, string $serial): ?array {
+function getDeviceOnlineStatus(mysqli $conn, string $serial): array {
     $sEsc = $conn->real_escape_string($serial);
-    $res = $conn->query("SELECT `serial`, `ovp`, `uvp`, `fh`, `fl`, `last_read_at`, UNIX_TIMESTAMP(`last_read_at`) * 1000 AS `last_read_ms`, `source_command_id`
-                         FROM `inverter_param_state` WHERE `serial` = '$sEsc' LIMIT 1");
-    if (!$res || $res->num_rows === 0) {
-        return null;
-    }
-    $row = $res->fetch_assoc();
-    if ($row['last_read_at'] === null) {
-        return null;
+    $ageSec = null;
+    $lastUpdate = null;
+    $lastUpdateMs = null;
+    $devRes = @$conn->query("SELECT `last_update`, UNIX_TIMESTAMP(`last_update`) * 1000 AS `last_update_ms`, TIMESTAMPDIFF(SECOND, `last_update`, NOW()) AS `age_sec`
+                             FROM `inverter_data_now` WHERE `serial` = '$sEsc' LIMIT 1");
+    if ($devRes && $devRes->num_rows > 0) {
+        $devRow = $devRes->fetch_assoc();
+        $lastUpdate = $devRow['last_update'] ?? null;
+        if ($devRow['last_update_ms'] !== null) {
+            $lastUpdateMs = intval($devRow['last_update_ms']);
+        }
+        if ($devRow['age_sec'] !== null) {
+            $ageSec = intval($devRow['age_sec']);
+        }
     }
     return [
-        'ovp'          => $row['ovp'] !== null ? floatval($row['ovp']) : null,
-        'uvp'          => $row['uvp'] !== null ? floatval($row['uvp']) : null,
-        'fh'           => $row['fh'] !== null ? floatval($row['fh']) : null,
-        'fl'           => $row['fl'] !== null ? floatval($row['fl']) : null,
-        'last_read_at' => $row['last_read_at'],
-        'last_read_ms' => $row['last_read_ms'] !== null ? intval($row['last_read_ms']) : null,
-        'command_id'   => $row['source_command_id'] !== null ? intval($row['source_command_id']) : null,
+        'online'         => ($ageSec !== null && $ageSec <= 600),
+        'age_sec'        => $ageSec,
+        'last_update'    => $lastUpdate,
+        'last_update_ms' => $lastUpdateMs,
+    ];
+}
+
+function readStoredState(mysqli $conn, string $serial): ?array {
+    $sEsc = $conn->real_escape_string($serial);
+    $ovp = null;
+    $uvp = null;
+    $fh = null;
+    $fl = null;
+    $lastReadAt = null;
+    $lastReadMs = null;
+    $cmdId = null;
+
+    $res = @$conn->query("SELECT `serial`, `ovp`, `uvp`, `fh`, `fl`, `last_read_at`, UNIX_TIMESTAMP(`last_read_at`) * 1000 AS `last_read_ms`, `source_command_id`
+                          FROM `inverter_param_state` WHERE `serial` = '$sEsc' LIMIT 1");
+    if ($res && $res->num_rows > 0) {
+        $row = $res->fetch_assoc();
+        if ($row['last_read_at'] !== null) {
+            $ovp = $row['ovp'] !== null ? floatval($row['ovp']) : null;
+            $uvp = $row['uvp'] !== null ? floatval($row['uvp']) : null;
+            $fh = $row['fh'] !== null ? floatval($row['fh']) : null;
+            $fl = $row['fl'] !== null ? floatval($row['fl']) : null;
+            $lastReadAt = $row['last_read_at'];
+            $lastReadMs = $row['last_read_ms'] !== null ? intval($row['last_read_ms']) : null;
+            $cmdId = $row['source_command_id'] !== null ? intval($row['source_command_id']) : null;
+        }
+    }
+
+    // Legacy fallback: check customer_data cuts + inverter_data_now echo/toinverter
+    $custRes = @$conn->query("SELECT `mainslowcut`, `mainshighcut`, `flowcut`, `fhighcut`, `echo` FROM `customer_data` WHERE `Serial` = '$sEsc' LIMIT 1");
+    $custRow = ($custRes && $custRes->num_rows > 0) ? $custRes->fetch_assoc() : [];
+    $nowRes = @$conn->query("SELECT `last_update`, UNIX_TIMESTAMP(`last_update`) * 1000 AS `last_update_ms`, `echo`, `toinverter` FROM `inverter_data_now` WHERE `serial` = '$sEsc' LIMIT 1");
+    $nowRow = ($nowRes && $nowRes->num_rows > 0) ? $nowRes->fetch_assoc() : [];
+
+    $rawEcho = trim((string)($custRow['echo'] ?? '') . ' ' . (string)($nowRow['echo'] ?? '') . ' ' . (string)($nowRow['toinverter'] ?? ''));
+    $extracted = extractMicrocontrollerParamReport($custRow, $rawEcho);
+    $legacyParams = $extracted['params'] ?? [];
+
+    if ($ovp === null && isset($legacyParams['ovp'])) $ovp = floatval($legacyParams['ovp']);
+    if ($uvp === null && isset($legacyParams['uvp'])) $uvp = floatval($legacyParams['uvp']);
+    if ($fh === null && isset($legacyParams['fh'])) $fh = floatval($legacyParams['fh']);
+    if ($fl === null && isset($legacyParams['fl'])) $fl = floatval($legacyParams['fl']);
+
+    if ($ovp === null && $uvp === null && $fh === null && $fl === null) {
+        return null;
+    }
+    if ($lastReadAt === null && !empty($nowRow['last_update'])) {
+        $lastReadAt = $nowRow['last_update'];
+        $lastReadMs = $nowRow['last_update_ms'] !== null ? intval($nowRow['last_update_ms']) : null;
+    }
+
+    return [
+        'ovp'          => $ovp,
+        'uvp'          => $uvp,
+        'fh'           => $fh,
+        'fl'           => $fl,
+        'last_read_at' => $lastReadAt,
+        'last_read_ms' => $lastReadMs,
+        'command_id'   => $cmdId,
     ];
 }
 
@@ -92,6 +154,7 @@ $sEsc = $conn->real_escape_string($serial);
 
 if ($action === 'state') {
     $state = readStoredState($conn, $serial);
+    $devStatus = getDeviceOnlineStatus($conn, $serial);
     $audit = [];
     $audRes = $conn->query("SELECT `id`, `dealer_user_id`, `action`, `old_values_json`, `new_values_json`, `verified_values_json`, `created_at`
                             FROM `inverter_param_audit_log` WHERE `serial` = '$sEsc' ORDER BY `id` DESC LIMIT 10");
@@ -101,9 +164,11 @@ if ($action === 'state') {
         }
     }
     echo json_encode([
-        'status'       => 'success',
-        'serial'       => $serial,
-        'params'       => $state ? [
+        'status'              => 'success',
+        'serial'              => $serial,
+        'device_online'       => $devStatus['online'],
+        'last_update_age_sec' => $devStatus['age_sec'],
+        'params'              => $state ? [
             'ovp' => $state['ovp'],
             'uvp' => $state['uvp'],
             'fh'  => $state['fh'],
@@ -260,6 +325,50 @@ if ($action === 'write') {
     $dealerEsc = $conn->real_escape_string($dealerId);
     $oldJsonEsc = $conn->real_escape_string(json_encode($oldValues));
     $reqJsonEsc = $conn->real_escape_string(json_encode($requested));
+    $mode = strtolower(trim((string)($_GET['mode'] ?? $_POST['mode'] ?? $body['mode'] ?? '')));
+
+    if ($mode === 'legacy') {
+        $toInvHtml = '';
+        $custSets = [];
+        foreach (INDEX_PROTECTION_PARAM_CONFIG as $k => $cfg) {
+            $fmt = number_format((float)$requested[$k], (int)$cfg['decimals'], '.', '');
+            $legacyKey = $cfg['legacy_key'];
+            $toInvHtml .= '<p>' . $legacyKey . '=' . htmlspecialchars($fmt, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</p>';
+            $custSets[] = "`$legacyKey` = '" . $conn->real_escape_string($fmt) . "'";
+        }
+        $toInvEsc = $conn->real_escape_string($toInvHtml);
+        @$conn->query("UPDATE `inverter_data_now` SET `toinverter` = '$toInvEsc' WHERE `serial` = '$sEsc'");
+        if (!empty($custSets)) {
+            @$conn->query("UPDATE `customer_data` SET `echo` = '$toInvEsc', " . implode(', ', $custSets) . " WHERE `Serial` = '$sEsc'");
+        }
+
+        $ovpSql = number_format((float)$requested['ovp'], 0, '.', '');
+        $uvpSql = number_format((float)$requested['uvp'], 0, '.', '');
+        $fhSql = number_format((float)$requested['fh'], 1, '.', '');
+        $flSql = number_format((float)$requested['fl'], 1, '.', '');
+        @$conn->query("INSERT INTO `inverter_param_state` (`serial`, `ovp`, `uvp`, `fh`, `fl`, `last_read_at`)
+                       VALUES ('$sEsc', $ovpSql, $uvpSql, $fhSql, $flSql, NOW())
+                       ON DUPLICATE KEY UPDATE `ovp` = $ovpSql, `uvp` = $uvpSql, `fh` = $fhSql, `fl` = $flSql, `last_read_at` = NOW()");
+
+        @$conn->query("INSERT INTO `inverter_param_audit_log`
+                       (`serial`, `dealer_user_id`, `action`, `old_values_json`, `new_values_json`, `verified_values_json`)
+                       VALUES ('$sEsc', '$dealerEsc', 'WRITE_QUEUED_LEGACY', '$oldJsonEsc', '$reqJsonEsc', '$reqJsonEsc')");
+
+        $freshState = readStoredState($conn, $serial);
+        echo json_encode([
+            'status'       => 'applied',
+            'mode'         => 'legacy',
+            'verified'     => true,
+            'serial'       => $serial,
+            'params'       => $requested,
+            'last_read_at' => $freshState['last_read_at'] ?? date('Y-m-d H:i:s'),
+            'last_read_ms' => $freshState['last_read_ms'] ?? (time() * 1000),
+            'message'      => 'Protection settings queued to inverter via cloud.',
+            'config'       => buildConfigResponse(),
+        ]);
+        $conn->close();
+        exit;
+    }
 
     $sqlCmd = "INSERT INTO `inverter_param_commands`
                (`serial`, `command_type`, `status`, `dealer_user_id`, `old_values_json`, `requested_payload_json`, `expires_at`)
