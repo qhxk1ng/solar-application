@@ -54,6 +54,18 @@ const INDEX_PROTECTION_PARAM_CONFIG = [
         'decimals'   => 1,
         'tolerance'  => 0.05,
     ],
+    'restart' => [
+        'key'        => 'restart',
+        'legacy_key' => 'restartdelay',
+        'code'       => 'RST',
+        'label'      => 'Restart Delay',
+        'unit'       => 's',
+        'min'        => 60.0,
+        'max'        => 200.0,
+        'step'       => 1.0,
+        'decimals'   => 0,
+        'tolerance'  => 1.0,
+    ],
 ];
 
 function ensureInverterParamTables(mysqli $conn): void {
@@ -69,11 +81,17 @@ function ensureInverterParamTables(mysqli $conn): void {
         `uvp` DECIMAL(7,2) DEFAULT NULL,
         `fh` DECIMAL(6,2) DEFAULT NULL,
         `fl` DECIMAL(6,2) DEFAULT NULL,
+        `restart` DECIMAL(7,2) DEFAULT NULL,
         `last_read_at` DATETIME DEFAULT NULL,
         `source_command_id` BIGINT DEFAULT NULL,
         `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         PRIMARY KEY (`serial`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+    $colChk = @$conn->query("SHOW COLUMNS FROM `inverter_param_state` LIKE 'restart'");
+    if ($colChk && $colChk->num_rows === 0) {
+        @$conn->query("ALTER TABLE `inverter_param_state` ADD COLUMN `restart` DECIMAL(7,2) DEFAULT NULL AFTER `fl`");
+    }
 
     @$conn->query("CREATE TABLE IF NOT EXISTS `inverter_param_commands` (
         `id` BIGINT NOT NULL AUTO_INCREMENT,
@@ -149,10 +167,11 @@ function extractMicrocontrollerParamReport(array $payload, string $rawBody = '')
     }
 
     $aliases = [
-        'ovp' => ['ovp', 'mainshighcut', 'grid_ovp'],
-        'uvp' => ['uvp', 'mainslowcut', 'grid_uvp'],
-        'fh'  => ['fh', 'fhighcut', 'freq_high'],
-        'fl'  => ['fl', 'flowcut', 'freq_low'],
+        'ovp'     => ['ovp', 'mainshighcut', 'grid_ovp'],
+        'uvp'     => ['uvp', 'mainslowcut', 'grid_uvp'],
+        'fh'      => ['fh', 'fhighcut', 'freq_high'],
+        'fl'      => ['fl', 'flowcut', 'freq_low'],
+        'restart' => ['restart', 'restartdelay', 'rst'],
     ];
 
     $out = [];
@@ -221,7 +240,7 @@ function processMicrocontrollerParamReport(mysqli $conn, string $serial, array $
     $vals = ["'$sEsc'", 'NOW()'];
     $upds = ['`last_read_at` = NOW()'];
 
-    foreach (['ovp', 'uvp', 'fh', 'fl'] as $k) {
+    foreach (['ovp', 'uvp', 'fh', 'fl', 'restart'] as $k) {
         if (isset($reported[$k])) {
             $num = number_format((float)$reported[$k], INDEX_PROTECTION_PARAM_CONFIG[$k]['decimals'], '.', '');
             $cols[] = "`$k`";
@@ -320,7 +339,7 @@ function popNextQueuedParamCommand(mysqli $conn, string $serial): string {
         "<p>CMD_ID={$cid}</p>",
     ];
     if (is_array($req)) {
-        foreach (['ovp', 'uvp', 'fh', 'fl'] as $k) {
+        foreach (['ovp', 'uvp', 'fh', 'fl', 'restart'] as $k) {
             if (isset($req[$k])) {
                 $legacy = INDEX_PROTECTION_PARAM_CONFIG[$k]['legacy_key'];
                 $val = number_format((float)$req[$k], INDEX_PROTECTION_PARAM_CONFIG[$k]['decimals'], '.', '');

@@ -81,11 +81,12 @@ function readStoredState(mysqli $conn, string $serial): ?array {
     $uvp = null;
     $fh = null;
     $fl = null;
+    $restart = null;
     $lastReadAt = null;
     $lastReadMs = null;
     $cmdId = null;
 
-    $res = @$conn->query("SELECT `serial`, `ovp`, `uvp`, `fh`, `fl`, `last_read_at`, UNIX_TIMESTAMP(`last_read_at`) * 1000 AS `last_read_ms`, `source_command_id`
+    $res = @$conn->query("SELECT `serial`, `ovp`, `uvp`, `fh`, `fl`, `restart`, `last_read_at`, UNIX_TIMESTAMP(`last_read_at`) * 1000 AS `last_read_ms`, `source_command_id`
                           FROM `inverter_param_state` WHERE `serial` = '$sEsc' LIMIT 1");
     if ($res && $res->num_rows > 0) {
         $row = $res->fetch_assoc();
@@ -94,6 +95,7 @@ function readStoredState(mysqli $conn, string $serial): ?array {
             $uvp = $row['uvp'] !== null ? floatval($row['uvp']) : null;
             $fh = $row['fh'] !== null ? floatval($row['fh']) : null;
             $fl = $row['fl'] !== null ? floatval($row['fl']) : null;
+            $restart = isset($row['restart']) && $row['restart'] !== null ? floatval($row['restart']) : null;
             $lastReadAt = $row['last_read_at'];
             $lastReadMs = $row['last_read_ms'] !== null ? intval($row['last_read_ms']) : null;
             $cmdId = $row['source_command_id'] !== null ? intval($row['source_command_id']) : null;
@@ -101,7 +103,7 @@ function readStoredState(mysqli $conn, string $serial): ?array {
     }
 
     // Legacy fallback: check customer_data cuts + inverter_data_now echo/toinverter
-    $custRes = @$conn->query("SELECT `mainslowcut`, `mainshighcut`, `flowcut`, `fhighcut`, `echo` FROM `customer_data` WHERE `Serial` = '$sEsc' LIMIT 1");
+    $custRes = @$conn->query("SELECT `mainslowcut`, `mainshighcut`, `flowcut`, `fhighcut`, `restartdelay`, `echo` FROM `customer_data` WHERE `Serial` = '$sEsc' LIMIT 1");
     $custRow = ($custRes && $custRes->num_rows > 0) ? $custRes->fetch_assoc() : [];
     $nowRes = @$conn->query("SELECT `last_update`, UNIX_TIMESTAMP(`last_update`) * 1000 AS `last_update_ms`, `echo`, `toinverter` FROM `inverter_data_now` WHERE `serial` = '$sEsc' LIMIT 1");
     $nowRow = ($nowRes && $nowRes->num_rows > 0) ? $nowRes->fetch_assoc() : [];
@@ -114,8 +116,9 @@ function readStoredState(mysqli $conn, string $serial): ?array {
     if ($uvp === null && isset($legacyParams['uvp'])) $uvp = floatval($legacyParams['uvp']);
     if ($fh === null && isset($legacyParams['fh'])) $fh = floatval($legacyParams['fh']);
     if ($fl === null && isset($legacyParams['fl'])) $fl = floatval($legacyParams['fl']);
+    if ($restart === null && isset($legacyParams['restart'])) $restart = floatval($legacyParams['restart']);
 
-    if ($ovp === null && $uvp === null && $fh === null && $fl === null) {
+    if ($ovp === null && $uvp === null && $fh === null && $fl === null && $restart === null) {
         return null;
     }
     if ($lastReadAt === null && !empty($nowRow['last_update'])) {
@@ -128,6 +131,7 @@ function readStoredState(mysqli $conn, string $serial): ?array {
         'uvp'          => $uvp,
         'fh'           => $fh,
         'fl'           => $fl,
+        'restart'      => $restart,
         'last_read_at' => $lastReadAt,
         'last_read_ms' => $lastReadMs,
         'command_id'   => $cmdId,
@@ -169,10 +173,11 @@ if ($action === 'state') {
         'device_online'       => $devStatus['online'],
         'last_update_age_sec' => $devStatus['age_sec'],
         'params'              => $state ? [
-            'ovp' => $state['ovp'],
-            'uvp' => $state['uvp'],
-            'fh'  => $state['fh'],
-            'fl'  => $state['fl'],
+            'ovp'     => $state['ovp'],
+            'uvp'     => $state['uvp'],
+            'fh'      => $state['fh'],
+            'fl'      => $state['fl'],
+            'restart' => $state['restart'],
         ] : null,
         'last_read_at' => $state['last_read_at'] ?? null,
         'last_read_ms' => $state['last_read_ms'] ?? null,
@@ -196,10 +201,11 @@ if ($action === 'read') {
 
     $state = readStoredState($conn, $serial);
     $statePayload = $state ? [
-        'ovp' => $state['ovp'],
-        'uvp' => $state['uvp'],
-        'fh'  => $state['fh'],
-        'fl'  => $state['fl'],
+        'ovp'     => $state['ovp'],
+        'uvp'     => $state['uvp'],
+        'fh'      => $state['fh'],
+        'fl'      => $state['fl'],
+        'restart' => $state['restart'],
     ] : null;
 
     // Fast offline check so UI does not stall 30s waiting on an offline microcontroller
@@ -283,6 +289,10 @@ if ($action === 'write') {
     $errors = [];
     foreach (INDEX_PROTECTION_PARAM_CONFIG as $k => $cfg) {
         $rawVal = $_POST[$k] ?? $body[$k] ?? $_POST[$cfg['legacy_key']] ?? $body[$cfg['legacy_key']] ?? null;
+        if ($k === 'restart' && ($rawVal === null || trim((string)$rawVal) === '')) {
+            // Optional for older clients that do not send restart delay yet
+            continue;
+        }
         if ($rawVal === null || trim((string)$rawVal) === '' || !is_numeric((string)$rawVal)) {
             $errors[$k] = "{$cfg['code']} must be a numeric value";
             continue;
@@ -316,10 +326,11 @@ if ($action === 'write') {
 
     $currentState = readStoredState($conn, $serial);
     $oldValues = $currentState ? [
-        'ovp' => $currentState['ovp'],
-        'uvp' => $currentState['uvp'],
-        'fh'  => $currentState['fh'],
-        'fl'  => $currentState['fl'],
+        'ovp'     => $currentState['ovp'],
+        'uvp'     => $currentState['uvp'],
+        'fh'      => $currentState['fh'],
+        'fl'      => $currentState['fl'],
+        'restart' => $currentState['restart'],
     ] : null;
 
     $dealerEsc = $conn->real_escape_string($dealerId);
@@ -330,8 +341,10 @@ if ($action === 'write') {
     if ($mode === 'legacy') {
         $toInvHtml = '';
         $custSets = [];
-        foreach (INDEX_PROTECTION_PARAM_CONFIG as $k => $cfg) {
-            $fmt = number_format((float)$requested[$k], (int)$cfg['decimals'], '.', '');
+        foreach ($requested as $k => $valNum) {
+            if (!isset(INDEX_PROTECTION_PARAM_CONFIG[$k])) continue;
+            $cfg = INDEX_PROTECTION_PARAM_CONFIG[$k];
+            $fmt = number_format((float)$valNum, (int)$cfg['decimals'], '.', '');
             $legacyKey = $cfg['legacy_key'];
             $toInvHtml .= '<p>' . $legacyKey . '=' . htmlspecialchars($fmt, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</p>';
             $custSets[] = "`$legacyKey` = '" . $conn->real_escape_string($fmt) . "'";
@@ -346,9 +359,16 @@ if ($action === 'write') {
         $uvpSql = number_format((float)$requested['uvp'], 0, '.', '');
         $fhSql = number_format((float)$requested['fh'], 1, '.', '');
         $flSql = number_format((float)$requested['fl'], 1, '.', '');
-        @$conn->query("INSERT INTO `inverter_param_state` (`serial`, `ovp`, `uvp`, `fh`, `fl`, `last_read_at`)
-                       VALUES ('$sEsc', $ovpSql, $uvpSql, $fhSql, $flSql, NOW())
-                       ON DUPLICATE KEY UPDATE `ovp` = $ovpSql, `uvp` = $uvpSql, `fh` = $fhSql, `fl` = $flSql, `last_read_at` = NOW()");
+        if (isset($requested['restart'])) {
+            $rstSql = number_format((float)$requested['restart'], 0, '.', '');
+            @$conn->query("INSERT INTO `inverter_param_state` (`serial`, `ovp`, `uvp`, `fh`, `fl`, `restart`, `last_read_at`)
+                           VALUES ('$sEsc', $ovpSql, $uvpSql, $fhSql, $flSql, $rstSql, NOW())
+                           ON DUPLICATE KEY UPDATE `ovp` = $ovpSql, `uvp` = $uvpSql, `fh` = $fhSql, `fl` = $flSql, `restart` = $rstSql, `last_read_at` = NOW()");
+        } else {
+            @$conn->query("INSERT INTO `inverter_param_state` (`serial`, `ovp`, `uvp`, `fh`, `fl`, `last_read_at`)
+                           VALUES ('$sEsc', $ovpSql, $uvpSql, $fhSql, $flSql, NOW())
+                           ON DUPLICATE KEY UPDATE `ovp` = $ovpSql, `uvp` = $uvpSql, `fh` = $fhSql, `fl` = $flSql, `last_read_at` = NOW()");
+        }
 
         @$conn->query("INSERT INTO `inverter_param_audit_log`
                        (`serial`, `dealer_user_id`, `action`, `old_values_json`, `new_values_json`, `verified_values_json`)
@@ -444,10 +464,11 @@ if ($action === 'poll') {
         'verified'     => $st === 'verified',
         'mismatches'   => is_array($mismatches) ? $mismatches : [],
         'params'       => is_array($readback) ? $readback : ($state ? [
-            'ovp' => $state['ovp'],
-            'uvp' => $state['uvp'],
-            'fh'  => $state['fh'],
-            'fl'  => $state['fl'],
+            'ovp'     => $state['ovp'],
+            'uvp'     => $state['uvp'],
+            'fh'      => $state['fh'],
+            'fl'      => $state['fl'],
+            'restart' => $state['restart'],
         ] : null),
         'last_read_at' => $cmd['responded_at'] ?? ($state['last_read_at'] ?? null),
         'last_read_ms' => $cmd['responded_ms'] !== null ? intval($cmd['responded_ms']) : ($state['last_read_ms'] ?? null),
