@@ -173,11 +173,11 @@ foreach ($tables as $i => $info) {
     $values = [];
     $updates = [];
 
-    // Fields that must NEVER be modified by microcontroller payloads
+    // Fields that must NEVER be written as columns by microcontroller payloads
     $disallowedFromMicrocontroller = [
         'customer', 'plant_name', 'site_name', 'device_name',
         'addrl1', 'addrl2', 'city', 'district', 'state', 'pincode',
-        'apppass'
+        'apppass', 'cmd_id', 'command_id', 'param_report'
     ];
 
     foreach ($row as $key => $value) {
