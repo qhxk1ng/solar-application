@@ -55,12 +55,12 @@ if ($range === 'yesterday') {
     $dayStartTs = strtotime('yesterday 00:00:00');
     $dayEndTs   = strtotime('yesterday 23:59:59');
     $title      = 'Yesterday, ' . date('d M', $dayStartTs);
-    $gapSec     = 1200; // >20 min offline gap breaks the line
+    $gapSec     = 3600; // >60 min offline gap breaks the line
 } elseif ($range === '7d') {
     $dayStartTs = strtotime('-6 days 00:00:00');
     $dayEndTs   = $nowTs;
     $title      = 'Last 7 days';
-    $gapSec     = 10800; // >3 hour offline gap breaks the line
+    $gapSec     = 14400; // >4 hour offline gap breaks the line
     if ($metric === 'production') {
         $metricMeta['production']['unit'] = 'kWh';
     }
@@ -68,13 +68,13 @@ if ($range === 'yesterday') {
     $dayStartTs = strtotime($customDate . ' 00:00:00');
     $dayEndTs   = strtotime($customDate . ' 23:59:59');
     $title      = date('D, d M Y', $dayStartTs);
-    $gapSec     = 1200;
+    $gapSec     = 3600;
 } else {
     $range      = 'today';
     $dayStartTs = strtotime('today 00:00:00');
     $dayEndTs   = $nowTs;
     $title      = 'Today, ' . date('d M', $dayStartTs);
-    $gapSec     = 1200;
+    $gapSec     = 3600;
 }
 
 $meta = $metricMeta[$metric];
