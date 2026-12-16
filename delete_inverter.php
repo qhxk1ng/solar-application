@@ -136,16 +136,16 @@ if ($action === 'request_unlink_otp') {
     exit;
 }
 
-// ── 2. ACTION: UNLINK (Clears phone/customer association) ──────────────────────
+// ── 2. ACTION: UNLINK (Clears customer + dealer association, keeps customer account) ──
 if ($action === 'unlink' || $action === 'verify_and_unlink') {
     $unlinked = [];
     foreach ($serialsList as $s) {
         $sEsc = $conn->real_escape_string($s);
-        // Clear phone in customer_data
-        $conn->query("UPDATE customer_data SET Phone = NULL, Email = NULL WHERE TRIM(UPPER(Serial)) = UPPER('$sEsc') OR Serial = '$sEsc'");
-        // Clear phone in inverter_data_now
-        $conn->query("UPDATE inverter_data_now SET phone = NULL, email = NULL, customer = NULL WHERE TRIM(UPPER(serial)) = UPPER('$sEsc') OR serial = '$sEsc'");
-        // Unlink from users
+        // Clear customer + dealer association in customer_data
+        $conn->query("UPDATE customer_data SET Phone = NULL, Email = NULL, Appuser = NULL WHERE TRIM(UPPER(Serial)) = UPPER('$sEsc') OR Serial = '$sEsc'");
+        // Clear customer + dealer association in inverter_data_now
+        $conn->query("UPDATE inverter_data_now SET phone = NULL, email = NULL, customer = NULL, dealercode = NULL WHERE TRIM(UPPER(serial)) = UPPER('$sEsc') OR serial = '$sEsc'");
+        // Remove serial from customer's users row without deleting the user account
         $resU = $conn->query("SELECT id, serial FROM users WHERE serial = '$sEsc' OR serial LIKE '%$sEsc%'");
         if ($resU) {
             while ($rU = $resU->fetch_assoc()) {
